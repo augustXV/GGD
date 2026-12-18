@@ -1,0 +1,12 @@
+class_name PlayerConfig
+extends Resource
+
+@export_group("Движение")
+@export var move_speed: float = 5.0
+@export var acceleration: float = 25.0
+@export var rotation_speed: float = 15.0
+
+@export_group("Изометрическая камера")
+@export var camera_follow_speed: float = 8.0
+@export var floor_switch_speed: float = 10.0
+@export var raycast_length: float = 1000.0

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BuildingConfig" format=3 uid="uid://cq431f77ulcs4"]
+
+[ext_resource type="Script" uid="uid://dphejsp5k7xbt" path="res://scripts/resources/building_config.gd" id="1_2g34n"]
+
+[resource]
+script = ExtResource("1_2g34n")
+metadata/_custom_type_script = "uid://dphejsp5k7xbt"

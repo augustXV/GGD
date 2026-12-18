@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://dsy3ps13vdwpv"]
+
+[ext_resource type="Script" uid="uid://c8b6ggniqjgtc" path="res://scripts/camera/iso_camera_rig.gd" id="1_spi4d"]
+[ext_resource type="Resource" uid="uid://cq431f77ulcs4" path="res://data/default_building_config.tres" id="2_bsx58"]
+[ext_resource type="Resource" uid="uid://cclrr16utvp3k" path="res://data/default_player_config.tres" id="3_mm2pu"]
+
+[node name="IsoCameraRig" type="Node3D" unique_id=1695055027 node_paths=PackedStringArray("target")]
+script = ExtResource("1_spi4d")
+building_config = ExtResource("2_bsx58")
+player_config = ExtResource("3_mm2pu")
+target = NodePath("Camera3D")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1620039227]
+transform = Transform3D(0.7071067, -0.40860704, 0.5770964, 0, 0.8161376, 0.5778576, -0.7071067, -0.40860704, 0.5770964, 10, 12, 10)
+projection = 1
+current = true
+size = 14.0
