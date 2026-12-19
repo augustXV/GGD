@@ -1,0 +1,45 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/npc/resident_controller.gd" id="1_res_ctrl"]
+[ext_resource type="Resource" path="res://data/semyonich_data.tres" id="2_sem_data"]
+[ext_resource type="Script" path="res://scripts/npc/resident_interactable.gd" id="3_res_inter"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_res"]
+radius = 0.38
+height = 1.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_res"]
+albedo_color = Color(0.26, 0.45, 0.62, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_res"]
+material = SubResource("StandardMaterial3D_res")
+radius = 0.38
+height = 1.75
+
+[node name="Resident" type="CharacterBody3D"]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("1_res_ctrl")
+data = ExtResource("2_sem_data")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_res")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+mesh = SubResource("CapsuleMesh_res")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.4
+target_desired_distance = 0.5
+
+[node name="ResidentInteractable" type="Area3D" parent="." node_paths=PackedStringArray("resident")]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("3_res_inter")
+resident = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ResidentInteractable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_res")

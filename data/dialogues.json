@@ -1,0 +1,70 @@
+{
+	"semyonich_intro": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Начальник, в стояке за 404-й опять гудит. Если давление не стравить — рванёт к вечеру. Но у меня руки трясутся с голодухи, да и без паяльной лампы туда лезть — верная смерть.",
+		"choices": [
+			{
+				"label": "Выдать паёк и детали на ремонт",
+				"cost": {"food": 1, "parts": 2},
+				"sanity_delta": 15,
+				"hunger_delta": 25,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "semyonich_thanks",
+				"result_message": "Семёныч воспрял духом и пошёл чинить стояк."
+			},
+			{
+				"label": "Приказать лезть так (Без ресурсов)",
+				"cost": {},
+				"sanity_delta": -20,
+				"hunger_delta": -10,
+				"contamination_delta": 15,
+				"reward": {"parts": 1},
+				"next_dialogue": "semyonich_bitter",
+				"result_message": "Семёныч скрипнул зубами, но пошёл в шахту без защиты."
+			},
+			{
+				"label": "Позже разберёмся (Уйти)",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"semyonich_thanks": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Вот это по-человечески, командир. Держи пару запасных клапанов, я в подсобке припрятал — тебе нужнее.",
+		"choices": [
+			{
+				"label": "Забрать клапаны (+2 Детали)",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"parts": 2},
+				"next_dialogue": "",
+				"result_message": "Получено: Детали: 2"
+			}
+		]
+	},
+	"semyonich_bitter": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Ты на нас как на расходник смотришь, Управдом... Смотри, как бы ночью двери сами не открылись.",
+		"choices": [
+			{
+				"label": "Закрыть разговор",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	}
+}

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EconomyConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/economy_config.gd" id="1_eco"]
+
+[resource]
+script = ExtResource("1_eco")
+start_food = 8
+start_fuel = 8
+start_parts = 10
+start_meds = 3
+start_ammo = 6
