@@ -7,3 +7,6 @@ extends Resource
 @export var start_parts: int = 10
 @export var start_meds: int = 3
 @export var start_ammo: int = 6
+
+@export_group("Хранение")
+@export var base_storage_cap: int = 30

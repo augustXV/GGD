@@ -4,7 +4,7 @@
 [ext_resource type="Resource" uid="uid://cq431f77ulcs4" path="res://data/default_building_config.tres" id="2_bsx58"]
 [ext_resource type="Resource" uid="uid://cclrr16utvp3k" path="res://data/default_player_config.tres" id="3_mm2pu"]
 
-[node name="IsoCameraRig" type="Node3D" unique_id=1695055027 node_paths=PackedStringArray("target")]
+[node name="IsoCameraRig" type="Node3D" unique_id=1695055027 node_paths=PackedStringArray("target") groups=["iso_camera"]]
 script = ExtResource("1_spi4d")
 building_config = ExtResource("2_bsx58")
 player_config = ExtResource("3_mm2pu")

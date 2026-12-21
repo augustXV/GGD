@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_config.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+max_hp = 100
+shot_damage = 35
+fire_range = 18.0
+fire_cooldown = 0.35
+melee_damage = 20
+melee_range = 1.7
+melee_cooldown = 0.6

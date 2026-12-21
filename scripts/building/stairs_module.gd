@@ -10,7 +10,8 @@ extends Node3D
 func _ready() -> void:
 	assert(building_config != null, "Не назначен BuildingConfig в StairsModule!")
 	assert(bottom_trigger != null and top_trigger != null, "В StairsModule отсутствуют BottomTrigger или TopTrigger!")
-	
+	WallMaterialLibrary.paint(self, "wall_shared_concrete_panel")
+
 	await get_tree().process_frame
 	
 	if camera_rig == null:
@@ -22,6 +23,12 @@ func _ready() -> void:
 	var base_floor: int = roundi(global_position.y / building_config.floor_height)
 	bottom_trigger.setup(base_floor, camera_rig)
 	top_trigger.setup(base_floor + 1, camera_rig)
+	camera_rig.floor_changed.connect(_on_camera_floor_changed)
+	_on_camera_floor_changed(camera_rig.get_current_floor_index())
+
+func _on_camera_floor_changed(active_floor: int) -> void:
+	var base_floor: int = roundi(global_position.y / building_config.floor_height)
+	visible = (active_floor == base_floor or active_floor == base_floor + 1)
 
 func _find_camera_rig(node: Node) -> IsoCameraRig:
 	if node is IsoCameraRig:

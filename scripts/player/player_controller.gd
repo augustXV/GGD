@@ -2,19 +2,37 @@ class_name PlayerController
 extends CharacterBody3D
 
 signal interaction_prompt_changed(prompt_text: String)
+signal hp_changed(current_hp: int, max_hp: int)
+signal contamination_changed(value: int)
+
+const WEAPON_CONFIG_PATH := "res://data/default_weapon_config.tres"
+const STEP_INTERVAL: float = 0.35
 
 @export var config: PlayerConfig
+@export var weapon_config: WeaponConfig
 @export var camera_rig: IsoCameraRig
 
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var flashlight: SpotLight3D = $VisualPivot/Flashlight
 @onready var interaction_zone: Area3D = $VisualPivot/InteractionZone
 
+var current_hp: int = 100
+var contamination: int = 0
+var slow_mult: float = 1.0
+
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _current_target: Node = null
+var _attack_cooldown: float = 0.0
+var _step_timer: float = 0.0
+var _is_dead: bool = false
+var _contamination_damage_acc: float = 0.0
 
 func _ready() -> void:
 	assert(config != null, "Не назначен PlayerConfig в PlayerController!")
+	if weapon_config == null:
+		weapon_config = load(WEAPON_CONFIG_PATH) as WeaponConfig
+	assert(weapon_config != null, "Не найден WeaponConfig: " + WEAPON_CONFIG_PATH)
+	current_hp = weapon_config.max_hp
 	if camera_rig == null:
 		camera_rig = get_tree().get_first_node_in_group("iso_camera") as IsoCameraRig
 	if camera_rig == null:
@@ -28,15 +46,18 @@ func _ready() -> void:
 		interaction_zone.area_exited.connect(_on_interactable_exited)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if DialogueManager.is_dialogue_active:
+	if DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
 		return
 	if event.is_action_pressed("toggle_flashlight"):
 		flashlight.visible = not flashlight.visible
 	elif event.is_action_pressed("interact") and is_instance_valid(_current_target):
 		_current_target.interact(self)
+	elif event.is_action_pressed("attack"):
+		_try_attack()
 
 func _physics_process(delta: float) -> void:
-	if DialogueManager.is_dialogue_active or camera_rig == null:
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if _is_dead or DialogueManager.is_dialogue_active or camera_rig == null or GameManager.is_game_over:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		move_and_slide()
@@ -44,20 +65,129 @@ func _physics_process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_aim_rotation(delta)
 	move_and_slide()
+	_handle_footsteps(delta)
+	_handle_contamination(delta)
+
+func take_damage(amount: int) -> void:
+	if _is_dead:
+		return
+	current_hp = maxi(0, current_hp - amount)
+	hp_changed.emit(current_hp, weapon_config.max_hp)
+	AudioManager.play_sfx("hurt", -4.0)
+	if current_hp == 0:
+		_die()
+
+func get_floor_index() -> int:
+	var p: Node = get_parent()
+	while p != null:
+		if p is BuildingFloor:
+			return (p as BuildingFloor).floor_index
+		p = p.get_parent()
+	return roundi(global_position.y / 3.5)
+
+func _die() -> void:
+	_is_dead = true
+	velocity = Vector3.ZERO
+	GameManager.trigger_game_over("Управдом погиб. Блок остался без хозяина.")
+
+func heal(amount: int) -> void:
+	if _is_dead:
+		return
+	current_hp = mini(weapon_config.max_hp, current_hp + amount)
+	hp_changed.emit(current_hp, weapon_config.max_hp)
+
+func add_contamination(amount: int) -> void:
+	if _is_dead:
+		return
+	contamination = clampi(contamination + amount, 0, 100)
+	contamination_changed.emit(contamination)
+
+func cleanse_contamination(amount: int) -> void:
+	contamination = clampi(contamination - amount, 0, 100)
+	contamination_changed.emit(contamination)
+
+func _handle_contamination(delta: float) -> void:
+	var exp_config: ExpeditionConfig = ExpeditionManager.config
+	if contamination < exp_config.player_contamination_hp_threshold:
+		_contamination_damage_acc = 0.0
+		return
+	_contamination_damage_acc += exp_config.player_contamination_hp_per_sec * delta
+	if _contamination_damage_acc >= 1.0:
+		var dmg: int = int(_contamination_damage_acc)
+		_contamination_damage_acc -= float(dmg)
+		take_damage(dmg)
+
+func _try_attack() -> void:
+	if _attack_cooldown > 0.0:
+		return
+	if EconomyManager.get_amount("ammo") > 0 and EconomyManager.try_spend({"ammo": 1}):
+		_fire_shot()
+	else:
+		_melee_strike()
+
+func _fire_shot() -> void:
+	_attack_cooldown = weapon_config.fire_cooldown
+	AudioManager.play_sfx("shot", -3.0)
+	GameManager.emit_noise(global_position, ExpeditionManager.config.shot_noise_radius)
+	var origin: Vector3 = visual_pivot.global_position
+	var dir: Vector3 = -visual_pivot.global_transform.basis.z
+	dir.y = 0.0
+	dir = dir.normalized()
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		origin, origin + dir * weapon_config.fire_range, 1 | 4, [get_rid()]
+	)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider: Object = hit["collider"] as Object
+	if collider != null and collider.has_method("take_damage"):
+		collider.call("take_damage", weapon_config.shot_damage)
+
+func _melee_strike() -> void:
+	_attack_cooldown = weapon_config.melee_cooldown
+	AudioManager.play_sfx("melee", -4.0)
+	var forward: Vector3 = -visual_pivot.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy: Node3D = node as Node3D
+		if enemy == null:
+			continue
+		var to_enemy: Vector3 = enemy.global_position - global_position
+		if absf(to_enemy.y) > 2.0:
+			continue
+		to_enemy.y = 0.0
+		if to_enemy.length() <= weapon_config.melee_range and forward.dot(to_enemy.normalized()) > 0.25:
+			if enemy.has_method("take_damage"):
+				enemy.call("take_damage", weapon_config.melee_damage)
+			return
+
+func _handle_footsteps(delta: float) -> void:
+	var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
+	if horizontal_speed > 1.0 and is_on_floor():
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = STEP_INTERVAL
+			AudioManager.play_sfx("step", -20.0)
+	else:
+		_step_timer = 0.0
 
 func _handle_movement(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var cam_basis: Basis = camera_rig.global_transform.basis
+	# Оси берём у самой камеры (у узла IsoCameraRig basis единичный):
+	# W/S — вверх/вниз по экрану, A/D — влево/вправо по экрану.
+	var camera: Camera3D = camera_rig.get_active_camera()
+	var cam_basis: Basis = camera.global_transform.basis if camera != null else camera_rig.global_transform.basis
 	var forward: Vector3 = Vector3(cam_basis.z.x, 0.0, cam_basis.z.z).normalized()
 	var right: Vector3 = Vector3(cam_basis.x.x, 0.0, cam_basis.x.z).normalized()
 	var direction: Vector3 = (right * input_dir.x + forward * input_dir.y).normalized()
 
 	if direction != Vector3.ZERO:
-		velocity.x = move_toward(velocity.x, direction.x * config.move_speed, config.acceleration * delta)
-		velocity.z = move_toward(velocity.z, direction.z * config.move_speed, config.acceleration * delta)
+		velocity.x = move_toward(velocity.x, direction.x * config.move_speed * slow_mult, config.acceleration * delta)
+		velocity.z = move_toward(velocity.z, direction.z * config.move_speed * slow_mult, config.acceleration * delta)
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, config.acceleration * delta)
 		velocity.z = move_toward(velocity.z, 0.0, config.acceleration * delta)

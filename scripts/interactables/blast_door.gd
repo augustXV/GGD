@@ -15,6 +15,8 @@ var is_welded: bool = false
 
 func _ready() -> void:
 	current_hp = max_hp
+	add_to_group("blast_doors")
+	WallMaterialLibrary.paint(self, "wall_shared_bulkhead_steel")
 
 func get_prompt_text() -> String:
 	if is_welded:

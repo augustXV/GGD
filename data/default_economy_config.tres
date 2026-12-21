@@ -4,8 +4,9 @@
 
 [resource]
 script = ExtResource("1_eco")
-start_food = 8
-start_fuel = 8
-start_parts = 10
-start_meds = 3
-start_ammo = 6
+start_food = 20
+start_fuel = 12
+start_parts = 14
+start_meds = 6
+start_ammo = 10
+base_storage_cap = 30

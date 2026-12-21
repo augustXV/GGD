@@ -18,6 +18,8 @@ var _resources: Dictionary = {
 	"meds": 3,
 	"ammo": 6,
 }
+var base_storage_cap: int = 30
+var storage_bonus: int = 0
 
 func load_from_config(cfg: EconomyConfig) -> void:
 	if cfg == null:
@@ -29,6 +31,15 @@ func load_from_config(cfg: EconomyConfig) -> void:
 		"meds": cfg.start_meds,
 		"ammo": cfg.start_ammo,
 	}
+	base_storage_cap = cfg.base_storage_cap
+	storage_bonus = 0
+	resources_changed.emit(_resources.duplicate())
+
+func get_storage_cap() -> int:
+	return base_storage_cap + storage_bonus
+
+func add_storage_bonus(amount: int) -> void:
+	storage_bonus += amount
 	resources_changed.emit(_resources.duplicate())
 
 func get_all() -> Dictionary:
@@ -46,13 +57,13 @@ func has_resources(cost: Dictionary) -> bool:
 func add_resource(res_id: String, amount: int) -> void:
 	if not _resources.has(res_id) or amount == 0:
 		return
-	_resources[res_id] = maxi(0, get_amount(res_id) + amount)
+	_resources[res_id] = clampi(get_amount(res_id) + amount, 0, get_storage_cap())
 	resources_changed.emit(_resources.duplicate())
 
 func add_bundle(bundle: Dictionary) -> void:
 	for res_id: String in bundle.keys():
 		if _resources.has(res_id):
-			_resources[res_id] = maxi(0, get_amount(res_id) + int(bundle[res_id]))
+			_resources[res_id] = clampi(get_amount(res_id) + int(bundle[res_id]), 0, get_storage_cap())
 	resources_changed.emit(_resources.duplicate())
 
 func try_spend(cost: Dictionary) -> bool:

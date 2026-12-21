@@ -30,6 +30,9 @@ func start_dialogue(dialogue_id: String, resident: ResidentController = null) ->
 	dialogue_opened.emit(_dialogues[dialogue_id] as Dictionary, _active_resident)
 
 func select_choice(choice: Dictionary) -> void:
+	if not is_choice_available(choice):
+		EconomyManager.status_message.emit("Условия этого решения пока не выполнены.")
+		return
 	var cost: Dictionary = choice.get("cost", {})
 	if not cost.is_empty() and not EconomyManager.try_spend(cost):
 		EconomyManager.status_message.emit("Не хватает ресурсов: %s" % EconomyManager.format_bundle(cost))
@@ -46,6 +49,23 @@ func select_choice(choice: Dictionary) -> void:
 			int(choice.get("contamination_delta", 0))
 		)
 
+	var flags_to_set: Array = choice.get("set_flags", [])
+	for flag: Variant in flags_to_set:
+		GameManager.set_flag(str(flag))
+
+	var heal_amount: int = int(choice.get("heal_player", 0))
+	if heal_amount > 0:
+		var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+		if player != null:
+			player.heal(heal_amount)
+
+	var repair_amount: int = int(choice.get("repair_floor_systems", 0))
+	if repair_amount > 0 and is_instance_valid(_active_resident):
+		var floor_node: BuildingFloor = _get_resident_floor(_active_resident)
+		if floor_node != null:
+			for system_id: String in ["power", "ventilation", "pipes"]:
+				floor_node.repair_system(system_id, float(repair_amount))
+
 	var msg: String = str(choice.get("result_message", ""))
 	if not msg.is_empty():
 		EconomyManager.status_message.emit(msg)
@@ -57,6 +77,24 @@ func select_choice(choice: Dictionary) -> void:
 		dialogue_opened.emit(_dialogues[next_id] as Dictionary, _active_resident)
 	else:
 		close_dialogue()
+
+func is_choice_available(choice: Dictionary) -> bool:
+	var req_flag: String = str(choice.get("require_flag", ""))
+	if not req_flag.is_empty() and not GameManager.has_flag(req_flag):
+		return false
+	var req_sanity: int = int(choice.get("require_sanity_min", -1))
+	if req_sanity >= 0:
+		if not is_instance_valid(_active_resident) or _active_resident.sanity < req_sanity:
+			return false
+	return true
+
+func _get_resident_floor(resident: ResidentController) -> BuildingFloor:
+	var p: Node = resident.get_parent()
+	while p != null:
+		if p is BuildingFloor:
+			return p as BuildingFloor
+		p = p.get_parent()
+	return null
 
 func close_dialogue() -> void:
 	is_dialogue_active = false

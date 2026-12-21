@@ -4,6 +4,7 @@ extends Node3D
 @export var camera_rig: IsoCameraRig
 
 var _floors: Array[BuildingFloor] = []
+var _last_floor: int = 0
 
 func _ready() -> void:
 	assert(camera_rig != null, "Не назначен IsoCameraRig в BuildingManager!")
@@ -23,5 +24,26 @@ func _ready() -> void:
 		camera_rig.configure_floors(0, _floors.size() - 1)
 
 func _on_camera_floor_changed(new_floor_index: int) -> void:
+	var descending: bool = new_floor_index < _last_floor
+	_last_floor = new_floor_index
 	for floor_node: BuildingFloor in _floors:
-		floor_node.update_visibility(new_floor_index)
+		if floor_node.floor_index <= new_floor_index:
+			floor_node.update_visibility(new_floor_index)
+		elif descending:
+			# При спуске прячем верхний этаж в середине твина камеры, чтобы она «прошла» сквозь перекрытие.
+			var captured: BuildingFloor = floor_node
+			get_tree().create_timer(camera_rig.player_config.floor_transition_duration * 0.5).timeout.connect(func() -> void:
+				if is_instance_valid(captured) and captured.floor_index > camera_rig.get_current_floor_index():
+					captured.visible = false)
+		else:
+			floor_node.update_visibility(new_floor_index)
+
+func register_expedition_sector(sector: BuildingFloor) -> void:
+	var idx: int = _floors.size()
+	sector.setup_floor(idx)
+	_floors.append(sector)
+	camera_rig.register_floor(idx, sector.global_position)
+	sector.update_visibility(camera_rig.get_current_floor_index())
+
+func unregister_expedition_sector(sector: BuildingFloor) -> void:
+	_floors.erase(sector)

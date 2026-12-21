@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ExpeditionClusterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expedition_cluster_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+archetype = "tech"
+size = Vector2(20, 12)
+wall_material = "wall_shared_utility_pipes"
+pockets = [Rect2(-8, 1.5, 7, 4.5), Rect2(2, -6, 7, 4.5)]

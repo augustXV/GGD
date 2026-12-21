@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://bnh0wbuv4nmhe" path="res://scripts/interactables/production_station.gd" id="1_station"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bench"]
+size = Vector3(2, 1.1, 1)
+
+[node name="InteriorWorkshop" type="Node3D"]
+
+[node name="Верстак (детали)" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -1.8)
+script = ExtResource("1_station")
+display_name = "Верстак (детали)"
+action_verb = "Собрать"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Верстак (детали)"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+shape = SubResource("BoxShape3D_bench")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Верстак (детали)"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+size = Vector3(2, 1.1, 1)
+
+[node name="Верстак (патроны)" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.8)
+script = ExtResource("1_station")
+display_name = "Верстак (патроны)"
+action_verb = "Собрать"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Верстак (патроны)"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+shape = SubResource("BoxShape3D_bench")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Верстак (патроны)"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+size = Vector3(2, 1.1, 1)

@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="ExpeditionConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expedition_config.gd" id="1_exp"]
+
+[resource]
+script = ExtResource("1_exp")
+room_size = 12.0
+doorway_width = 3.0
+wall_height = 2.6
+sector_offset = Vector3(220, 0, 220)
+shallow_min_rooms = 5
+shallow_max_rooms = 7
+shallow_fuel_cost = 2
+shallow_danger = 1
+shallow_background = 20
+deep_min_rooms = 8
+deep_max_rooms = 11
+deep_fuel_cost = 4
+deep_danger = 3
+deep_background = 45
+secret_min_rooms = 4
+secret_max_rooms = 5
+secret_parts_cost = 3
+secret_danger = 2
+secret_background = 70
+weight_empty = 20.0
+weight_loot = 24.0
+weight_danger = 20.0
+weight_anomaly = 12.0
+weight_secret_vent = 6.0
+weight_tech = 10.0
+weight_barricade = 8.0
+cluster_min = 3
+cluster_max = 5
+passage_width = 3.0
+weight_section = 30.0
+weight_hangar = 20.0
+weight_tech_cluster = 20.0
+weight_anomaly_cluster = 15.0
+loot_common = {"food": 1, "parts": 2, "ammo": 1}
+loot_rare = {"meds": 1, "ammo": 2, "parts": 2}
+loot_secret = {"meds": 2, "ammo": 3, "parts": 3}
+story_find_reward = {"meds": 2, "parts": 2}
+enemies_per_danger_room = 1
+max_enemies = 6
+siren_extra_enemies = 2
+samosbor_extra_enemies = 3
+background_hp_per_sec = 0.4
+samosbor_hp_per_sec = 3.0
+anomaly_hp_per_sec = 2.0
+tech_light_parts_cost = 1
+barricade_parts_cost = 2
+barricade_breach_time = 4.0
+barricade_noise_radius = 24.0
+shot_noise_radius = 18.0
+mold_slow_mult = 0.5
+mold_contamination_per_sec = 4.0
+mold_loot = {"meds": 2, "ammo": 2}
+barricade_loot = {"parts": 3, "ammo": 2, "meds": 1}
+player_contamination_hp_threshold = 70
+player_contamination_hp_per_sec = 1.0
