@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExpeditionClusterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expedition_cluster_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+archetype = "section"
+size = Vector2(28, 14)
+wall_material = "wall_exp_ruined_soot"
+pocket_material = "wall_base_apartment_wallpaper"
+pockets = [Rect2(-12, 1.5, 8, 5.5), Rect2(2, 1.5, 8, 5.5), Rect2(-12, -7, 8, 5.5), Rect2(2, -7, 8, 5.5)]

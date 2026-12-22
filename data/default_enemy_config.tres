@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/enemy_config.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+max_hp = 70
+move_speed = 3.2
+door_damage = 12
+target_damage = 12
+attack_interval = 1.2
+attack_range = 1.5
+chase_radius = 9.0
+repath_interval = 0.5
+resident_sanity_damage = 10
+resident_contamination_damage = 8
+spawn_interval = 25.0
+max_alive = 2
+initial_spawn_delay = 10.0
+lit_room_slow_mult = 0.5
+flashlight_slow_mult = 0.35
+flashlight_blind_duration = 1.5
+flashlight_cone_cos = 0.86
+noise_alert_duration = 6.0

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res_data"]
+
+[resource]
+script = ExtResource("1_res_data")
+resident_name = "Отец Игнатий"
+role_title = "Проповедник Фона"
+start_hunger = 65
+start_sanity = 85
+start_contamination = 25
+default_dialogue_id = "ignaty_intro"
+sanity_aura_per_tick = 2
+aura_radius = 7.0
+contamination_per_tick = 1

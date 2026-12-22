@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SystemsConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/systems_config.gd" id="1_systems"]
+
+[resource]
+script = ExtResource("1_systems")
+power_decay_per_sec = 0.15
+ventilation_decay_per_sec = 0.1
+pipes_decay_per_sec = 0.08
+repair_cost_parts = 2
+repair_amount = 45.0
+no_power_sanity_per_sec = 0.8
+no_vent_contamination_per_sec = 1.0
+broken_pipes_hunger_per_sec = 0.5

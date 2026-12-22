@@ -1,0 +1,195 @@
+[gd_scene format=3 uid="uid://8pyvkdmxemah"]
+
+[ext_resource type="Script" uid="uid://butmn7ac33614" path="res://scripts/ui/hud_controller.gd" id="1_hud_ctrl"]
+[ext_resource type="Resource" path="res://data/default_economy_config.tres" id="2_eco_cfg"]
+
+[node name="Hud" type="CanvasLayer" unique_id=1885214217]
+layer = 20
+script = ExtResource("1_hud_ctrl")
+economy_config = ExtResource("2_eco_cfg")
+
+[node name="Root" type="Control" parent="." unique_id=2006330247]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="Root" unique_id=1276064668]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 52.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="BarBox" type="HBoxContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="TimeBox" type="HBoxContainer" parent="Root/TopBar/BarBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="DayLabel" type="Label" parent="Root/TopBar/BarBox/TimeBox"]
+layout_mode = 2
+text = "День 1"
+
+[node name="PhaseLabel" type="Label" parent="Root/TopBar/BarBox/TimeBox"]
+layout_mode = 2
+text = "ДЕНЬ"
+
+[node name="TimerLabel" type="Label" parent="Root/TopBar/BarBox/TimeBox"]
+layout_mode = 2
+text = "03:00"
+
+[node name="ResourcesBox" type="HBoxContainer" parent="Root/TopBar/BarBox" unique_id=1520734952]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 32
+alignment = 1
+
+[node name="FoodLabel" type="Label" parent="Root/TopBar/BarBox/ResourcesBox" unique_id=1451519977]
+layout_mode = 2
+text = "Пайки: 8"
+
+[node name="FuelLabel" type="Label" parent="Root/TopBar/BarBox/ResourcesBox" unique_id=1156285761]
+layout_mode = 2
+text = "Топливо: 8"
+
+[node name="PartsLabel" type="Label" parent="Root/TopBar/BarBox/ResourcesBox" unique_id=1687863557]
+layout_mode = 2
+text = "Детали: 10"
+
+[node name="MedsLabel" type="Label" parent="Root/TopBar/BarBox/ResourcesBox" unique_id=86679571]
+layout_mode = 2
+text = "Химия: 3"
+
+[node name="AmmoLabel" type="Label" parent="Root/TopBar/BarBox/ResourcesBox" unique_id=657098879]
+layout_mode = 2
+text = "Патроны: 6"
+
+[node name="HpLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -64.0
+offset_right = 320.0
+offset_bottom = -32.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 20
+text = "HP: 100/100"
+
+[node name="ContamLabel" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -96.0
+offset_right = 320.0
+offset_bottom = -68.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.7, 0.85, 0.7, 1)
+text = "Фон: 0%"
+
+[node name="ExpeditionLabel" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 60.0
+offset_right = 700.0
+offset_bottom = 88.0
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.9, 0.85, 0.5, 1)
+text = "ВЫЛАЗКА"
+
+[node name="PromptLabel" type="Label" parent="Root" unique_id=1915293965]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -350.0
+offset_top = -110.0
+offset_right = 350.0
+offset_bottom = -70.0
+grow_horizontal = 2
+grow_vertical = 0
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="Root" unique_id=736259329]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -155.0
+offset_right = 400.0
+offset_bottom = -115.0
+grow_horizontal = 2
+grow_vertical = 0
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GameOverPanel" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -170.0
+offset_right = 300.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/GameOverPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Root/GameOverPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleLabel" type="Label" parent="Root/GameOverPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(0.9, 0.25, 0.25, 1)
+text = "БЛОК ПАЛ"
+horizontal_alignment = 1
+
+[node name="ReasonLabel" type="Label" parent="Root/GameOverPanel/Margin/VBox"]
+layout_mode = 2
+text = "Причина поражения"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="StatsLabel" type="Label" parent="Root/GameOverPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Прожито дней: 1
+Одержимых уничтожено: 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RestartButton" type="Button" parent="Root/GameOverPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Начать заново"

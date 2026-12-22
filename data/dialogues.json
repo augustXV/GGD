@@ -1,0 +1,744 @@
+{
+	"semyonich_intro": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Начальник, в стояке за 404-й опять гудит. Если давление не стравить — рванёт к вечеру. Но у меня руки трясутся с голодухи, да и без паяльной лампы туда лезть — верная смерть.",
+		"choices": [
+			{
+				"label": "Выдать паёк и детали на ремонт",
+				"cost": {"food": 1, "parts": 2},
+				"sanity_delta": 15,
+				"hunger_delta": 25,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "semyonich_thanks",
+				"result_message": "Семёныч воспрял духом и пошёл чинить стояк."
+			},
+			{
+				"label": "Приказать лезть так (Без ресурсов)",
+				"cost": {},
+				"sanity_delta": -20,
+				"hunger_delta": -10,
+				"contamination_delta": 15,
+				"reward": {"parts": 1},
+				"next_dialogue": "semyonich_bitter",
+				"result_message": "Семёныч скрипнул зубами, но пошёл в шахту без защиты."
+			},
+			{
+				"label": "Позже разберёмся (Уйти)",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"semyonich_thanks": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Вот это по-человечески, командир. Держи пару запасных клапанов, я в подсобке припрятал — тебе нужнее.",
+		"choices": [
+			{
+				"label": "Забрать клапаны (+2 Детали)",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"parts": 2},
+				"next_dialogue": "",
+				"result_message": "Получено: Детали: 2"
+			}
+		]
+	},
+	"semyonich_bitter": {
+		"speaker": "Семёныч (Слесарь)",
+		"text": "Ты на нас как на расходник смотришь, Управдом... Смотри, как бы ночью двери сами не открылись.",
+		"choices": [
+			{
+				"label": "Закрыть разговор",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"valya_intro": {
+		"speaker": "Тётя Валя (Травница)",
+		"text": "Управдом, милок, у меня из полыни да спирта антирад выходит — не хуже аптечного. Только жевать нечего, и горелка пустая. Дай паёк да топлива — склянку тебе сварю. А хочешь — расскажу, где в вентиляции схрон прячут.",
+		"choices": [
+			{
+				"label": "Выдать паёк и топливо на антирад",
+				"cost": {"food": 1, "fuel": 1},
+				"sanity_delta": 10,
+				"hunger_delta": 15,
+				"contamination_delta": 0,
+				"reward": {"meds": 2},
+				"next_dialogue": "valya_thanks",
+				"result_message": "Тётя Валя колдует над горелкой. Получено: Химия: 2"
+			},
+			{
+				"label": "Выспросить про тайник в вентиляции",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "valya_hint",
+				"result_message": ""
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"valya_thanks": {
+		"speaker": "Тётя Валя (Травница)",
+		"text": "Держи, милок, две склянки. Пей до еды, и Фон тебя не возьмёт. И не забывай старуху — я ещё пригожусь.",
+		"choices": [
+			{
+				"label": "Забрать склянки и уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Антирад готов. Химия пополнена."
+			}
+		]
+	},
+	"valya_hint": {
+		"speaker": "Тётя Валя (Травница)",
+		"text": "В перекрытиях за котельной схрон есть — диггеры прятали. Боря-Крот знает ход. Только фон там такой, что волосы дыбом. Без химии не суйся.",
+		"choices": [
+			{
+				"label": "Запомнить расположение схрона",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["valya_hint"],
+				"next_dialogue": "",
+				"result_message": "Подсказка о схроне запомнена."
+			}
+		]
+	},
+	"gromov_intro": {
+		"speaker": "Прапорщик Громов (Комендант)",
+		"text": "Управдом, арсенал на мне: патроны считаю, как родные. Дисциплина хромает — паникёры по ночам шастают. Есть детали — меняю на патроны, курс честный. И порядок наведём вместе.",
+		"choices": [
+			{
+				"label": "Обменять 2 Детали на 3 Патрона",
+				"cost": {"parts": 2},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"ammo": 3},
+				"next_dialogue": "gromov_trade",
+				"result_message": "Громов отсчитал патроны. Получено: Патроны: 3"
+			},
+			{
+				"label": "Обсудить дисциплину и паникёров",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "gromov_order",
+				"result_message": ""
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"gromov_trade": {
+		"speaker": "Прапорщик Громов (Комендант)",
+		"text": "Курс прежний: два детали — три патрона. Ещё меняем или службу несём дальше?",
+		"choices": [
+			{
+				"label": "Обменять ещё раз",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "gromov_intro",
+				"result_message": ""
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"gromov_order": {
+		"speaker": "Прапорщик Громов (Комендант)",
+		"text": "Паникёр — это не человек, это дыра в обороне. Дай команду — я посты выставлю, щитки проверю. Только не велите стрелять в своих: патроны беречь надо.",
+		"choices": [
+			{
+				"label": "Приказать держать строй",
+				"cost": {},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Громов выставил посты. Блок спокойнее."
+			}
+		]
+	},
+	"anya_intro": {
+		"speaker": "Аня (Радистка)",
+		"text": "Начальник, я обрывки передач ловлю с соседних блоков. Рация жрёт топливо как печка. Дай горючего — скажу, какой Самосбор грядёт и где тонко. Без питания — только помехи.",
+		"choices": [
+			{
+				"label": "Дать Топливо на питание рации",
+				"cost": {"fuel": 1},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "anya_forecast",
+				"result_message": "Рация ожила. Аня ловит прогноз."
+			},
+			{
+				"label": "Спросить про соседние блоки",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "anya_blocks",
+				"result_message": ""
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"anya_forecast": {
+		"speaker": "Аня (Радистка)",
+		"text": "Слышишь треск? Это не помехи — это Фон поёт. Грядёт тяжёлый Самосбор, волны пойдут одна за одной. Управдом, вели всех по камерам сидеть и двери не открывать. И сам в вылазку до сирены не суйся.",
+		"choices": [
+			{
+				"label": "Предупредить блок и подготовиться",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["anya_forewarned"],
+				"next_dialogue": "",
+				"result_message": "Блок предупреждён о тяжёлом Самосборе."
+			}
+		]
+	},
+	"anya_blocks": {
+		"speaker": "Аня (Радистка)",
+		"text": "Соседний 403-й молчит третьи сутки. А 405-й передаёт одно и то же: «не открывайте, не открывайте, не открывайте». Я записала на плёнку. Страшно, начальник.",
+		"choices": [
+			{
+				"label": "Успокоить Аню и уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"ignaty_intro": {
+		"speaker": "Отец Игнатий (Проповедник)",
+		"text": "Смирение, Управдом. Фон — не кара, а причастие. Я шепчу жильцам слова успокоения, и паника отступает. Но сам я... я уже слышу Его голос в трубах. Дай паёк — буду молиться за блок.",
+		"choices": [
+			{
+				"label": "Попросить успокоить жильцов",
+				"cost": {},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 5,
+				"reward": {},
+				"next_dialogue": "ignaty_sermon",
+				"result_message": "Игнатий шепчет проповедь. Соседям спокойнее, но Фон липнет к нему."
+			},
+			{
+				"label": "Выдать паёк",
+				"cost": {"food": 1},
+				"sanity_delta": 5,
+				"hunger_delta": 20,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Игнатий благодарит и делит паёк с ближними."
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"ignaty_sermon": {
+		"speaker": "Отец Игнатий (Проповедник)",
+		"text": "«И придёт Самосбор, и соберёт Он нас воедино...» Видишь, Управдом, как лица разгладились? Страх отступает. А я останусь здесь, в трубах, навсегда.",
+		"choices": [
+			{
+				"label": "Слушать и уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"borya_intro": {
+		"speaker": "Боря «Крот» (Диггер)",
+		"text": "Начальник, я в перекрытиях как дома. Есть один лаз — секретный, в нетронутый сектор. Там схроны, химия, патроны... но фон бешеный. Покажу, только если ты в себе: с трясущимися руками туда нельзя.",
+		"choices": [
+			{
+				"label": "Расспросить о тайных лазах",
+				"cost": {},
+				"require_sanity_min": 70,
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["secret_vent_unlocked"],
+				"next_dialogue": "borya_secret",
+				"result_message": "Боря шепчет: «Решётка за котельной — филёнка. Я её уже надрезал. Лаз открыт, начальник.»"
+			},
+			{
+				"label": "Вытрясти детали",
+				"cost": {},
+				"sanity_delta": -5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"parts": 1},
+				"next_dialogue": "",
+				"result_message": "Боря нехотя отдал горсть деталей. Получено: Детали: 1"
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"borya_secret": {
+		"speaker": "Боря «Крот» (Диггер)",
+		"text": "За котельной решётка — я её надрезал. Лезти тихо, фонарь не палить: там Фон спит. И до сирены вернись, иначе Самосбор тебя в секторе соберёт.",
+		"choices": [
+			{
+				"label": "Запомнить и уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Секретный лаз отмечен на карте блока."
+			}
+		]
+	},
+	"kovalev_intro": {
+		"speaker": "Доктор Ковалёв (Хирург)",
+		"text": "Управдом, я снимаю Фон и штопаю раны, но сам падаю от истощения — руки дрожат, оперировать страшно. Дай химию — вылечу тебя. Дай паёк — спасёшь хирурга.",
+		"choices": [
+			{
+				"label": "Принять лечение от Фона",
+				"cost": {"meds": 1},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": -25,
+				"reward": {},
+				"heal_player": 25,
+				"next_dialogue": "kovalev_healed",
+				"result_message": "Ковалёв промыл раны и вывел Фон. HP восстановлено."
+			},
+			{
+				"label": "Выдать паёк (он истощён)",
+				"cost": {"food": 1},
+				"sanity_delta": 5,
+				"hunger_delta": 30,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Ковалёв ест жадно. Руки перестают дрожать."
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"kovalev_healed": {
+		"speaker": "Доктор Ковалёв (Хирург)",
+		"text": "Готово. Фон выведен, раны зашиты. Но помни: в Серой зоне без химии делать нечего. И меня не забывай кормить — я ещё нужен блоку.",
+		"choices": [
+			{
+				"label": "Поблагодарить и уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"nyura_intro": {
+		"speaker": "Баба Нюра (Кладовщица)",
+		"text": "Начальник, у меня учёт строгий: каждый паёк на счету. Ночью кто-то со склада жрёт — крыса или вор, не разберу. А тебе, если доверяю, заначку выдам — свои люди сочтёмся.",
+		"choices": [
+			{
+				"label": "Проверить учёт пайков",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "nyura_rat",
+				"result_message": ""
+			},
+			{
+				"label": "Попросить заначку (по доверию)",
+				"cost": {},
+				"require_sanity_min": 70,
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"food": 2},
+				"next_dialogue": "nyura_stash",
+				"result_message": "Нюра выдаёт заначку. Получено: Пайки: 2"
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"nyura_rat": {
+		"speaker": "Баба Нюра (Кладовщица)",
+		"text": "Вот недостача: три пайка как корова языком слизала. Крыса здоровая, а может и двуногая. Вели облаву — вернём в котёл. Или спустим на тормозах, но вор обнаглеет.",
+		"choices": [
+			{
+				"label": "Устроить облаву",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {"food": 1},
+				"next_dialogue": "",
+				"result_message": "Крыса найдена: паёк возвращён в котёл. Получено: Пайки: 1"
+			},
+			{
+				"label": "Спустить на тормозах",
+				"cost": {},
+				"sanity_delta": -5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Вор обнаглел. Нюра ворчит."
+			}
+		]
+	},
+	"nyura_stash": {
+		"speaker": "Баба Нюра (Кладовщица)",
+		"text": "Держи, начальник, два пайка из заначки. Только тсс — свои люди сочтёмся. И учёт не забрасывай: без порядка блок сгниёт.",
+		"choices": [
+			{
+				"label": "Забрать и поблагодарить",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 10,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"payalnik_intro": {
+		"speaker": "Витя «Паяльник» (Электронщик)",
+		"text": "Управдом, дай детали — я щитки и лифт вмиг приведу в чувство. Только темноты боюсь до дрожи: без света мне кажется, что Фон уже в комнате. Подбодри меня, а?",
+		"choices": [
+			{
+				"label": "Дать Детали на ремонт систем",
+				"cost": {"parts": 2},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"repair_floor_systems": 40,
+				"next_dialogue": "payalnik_fixed",
+				"result_message": "Паяльник орудует паяльником. Системы этажа подлатаны."
+			},
+			{
+				"label": "Подбодрить (он боится темноты)",
+				"cost": {},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": "Витя улыбается. Страх темноты отступает."
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"payalnik_fixed": {
+		"speaker": "Витя «Паяльник» (Электронщик)",
+		"text": "Готово! Свет ровный, вентиляция шепчет, трубы не стонут. Красота. Только не выключай свет надолго — я в темноте сам не свой.",
+		"choices": [
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"lyokha_intro": {
+		"speaker": "Лёха (Рейдер)",
+		"text": "Управдом, пусти в вылазку! Я молодой, быстрый, принесу припасов. Без снаряжения, правда, стрёмно — Фон там кусается. Дай патроны да химию — вернусь с добычей. Или держи в блоке, если велишь.",
+		"choices": [
+			{
+				"label": "Выдать патроны и химию перед рейдом",
+				"cost": {"ammo": 2, "meds": 1},
+				"sanity_delta": 15,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["lyokha_equipped"],
+				"next_dialogue": "lyokha_equipped",
+				"result_message": "Лёха снаряжён и рвётся в рейд."
+			},
+			{
+				"label": "Удержать в блоке (приказ)",
+				"cost": {},
+				"require_flag": "marina_asked_hold",
+				"sanity_delta": -10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["lyokha_held"],
+				"next_dialogue": "lyokha_held",
+				"result_message": "Лёха остаётся в блоке. Злится, но цел."
+			},
+			{
+				"label": "Отпустить без снаряжения",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 20,
+				"reward": {},
+				"next_dialogue": "lyokha_risky",
+				"result_message": "Лёха ушёл в Серую зону без защиты. Вернулся кашляющим..."
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"lyokha_equipped": {
+		"speaker": "Лёха (Рейдер)",
+		"text": "Вот это разговор! Патроны в кармане, химия в жилете — теперь мне Фон не страшен. Вернусь с добычей, зуб даю. Марине привет передай... если вернусь.",
+		"choices": [
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"lyokha_held": {
+		"speaker": "Лёха (Рейдер)",
+		"text": "Ну и сижу, как крыса в норе. Марина довольна, ты доволен... А припасы кто добудет? Ладно, начальник, твоя воля. Но я ещё рвану, запомни.",
+		"choices": [
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"lyokha_risky": {
+		"speaker": "Лёха (Рейдер)",
+		"text": "Кхе... кхе... Вернулся, начальник. Пустой. Там темно, и Фон... он шептал моим голосом. Марина права была. Дай химии, а то я того... превращусь.",
+		"choices": [
+			{
+				"label": "Оставить как есть",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"marina_intro": {
+		"speaker": "Марина (Подруга Лёхи)",
+		"text": "Управдом, Лёха мой рвётся в вылазки — молодой, глупый, бессмертный ему кажется. Удержи его в блоке, прошу! Или дай патроны да химию, пусть идёт снаряжённым. Только не пускай пустым — сгубит себя.",
+		"choices": [
+			{
+				"label": "Пообещать удержать Лёху",
+				"cost": {},
+				"sanity_delta": 10,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["marina_asked_hold"],
+				"next_dialogue": "marina_held",
+				"result_message": "Марина спокойна. Лёху можно удержать приказом."
+			},
+			{
+				"label": "Выдать Лёхе патроны и химию",
+				"cost": {"ammo": 2, "meds": 1},
+				"sanity_delta": 15,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"set_flags": ["lyokha_equipped"],
+				"next_dialogue": "marina_equipped",
+				"result_message": "Лёха снаряжён. Марина благодарна."
+			},
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 0,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"marina_held": {
+		"speaker": "Марина (Подруга Лёхи)",
+		"text": "Спасибо, начальник. Пусть злится, пусть орёт — лишь бы жил. Я ему суп сварю, остудит пыл. А ты заходи, если что — я всегда выслушаю.",
+		"choices": [
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	},
+	"marina_equipped": {
+		"speaker": "Марина (Подруга Лёхи)",
+		"text": "Снаряжён — уже не так страшно. Химия в жилете, патроны в кармане. Вернётся — свадьбу сыграем, честное слово. А не вернётся... не думай об этом, начальник.",
+		"choices": [
+			{
+				"label": "Уйти",
+				"cost": {},
+				"sanity_delta": 5,
+				"hunger_delta": 0,
+				"contamination_delta": 0,
+				"reward": {},
+				"next_dialogue": "",
+				"result_message": ""
+			}
+		]
+	}
+}

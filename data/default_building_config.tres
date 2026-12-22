@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1_2g34n")
+starting_floor_index = 0
 metadata/_custom_type_script = "uid://dphejsp5k7xbt"

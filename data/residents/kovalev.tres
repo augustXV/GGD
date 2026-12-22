@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res_data"]
+
+[resource]
+script = ExtResource("1_res_data")
+resident_name = "Доктор Ковалёв"
+role_title = "Полевой хирург"
+start_hunger = 45
+start_sanity = 70
+start_contamination = 10
+default_dialogue_id = "kovalev_intro"
+hunger_decay_mult = 2.0

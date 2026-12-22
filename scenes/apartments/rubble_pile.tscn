@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/rubble_pile.gd" id="1_rubble"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_rubble"]
+size = Vector3(2.6, 1.2, 2.6)
+
+[node name="RubblePile" type="StaticBody3D"]
+script = ExtResource("1_rubble")
+display_name = "Завал хлама"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("BoxShape3D_rubble")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+size = Vector3(2.6, 0.8, 2.6)
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="."]
+transform = Transform3D(0.9, 0, 0.3, 0, 1, 0, -0.3, 0, 0.9, 0.4, 0.9, -0.3)
+size = Vector3(1.4, 0.5, 1.2)

@@ -2,32 +2,44 @@
 
 [ext_resource type="Script" uid="uid://bytt11beldjin" path="res://scripts/player/player_controller.gd" id="1_3vyb7"]
 [ext_resource type="Resource" uid="uid://cclrr16utvp3k" path="res://data/default_player_config.tres" id="2_g2els"]
+[ext_resource type="Resource" path="res://data/default_weapon_config.tres" id="3_weapon"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_u8vuu"]
 radius = 0.4
 height = 1.8
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_3vyb7"]
-custom_aabb = AABB(0, 0.9, 0, 0, 0, 0)
 radius = 0.4
 height = 1.8
 
-[node name="Player" type="CharacterBody3D" unique_id=1884668486]
+[sub_resource type="BoxShape3D" id="BoxShape3D_g2els"]
+size = Vector3(1.2, 1.6, 1.4)
+
+[node name="Player" type="CharacterBody3D" unique_id=57930906 groups=["player"]]
 script = ExtResource("1_3vyb7")
 config = ExtResource("2_g2els")
+weapon_config = ExtResource("3_weapon")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1528739086]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=406186707]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_u8vuu")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=867508888]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1054233108]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_3vyb7")
 
-[node name="VisualPivot" type="Node3D" parent="." unique_id=1214532041]
+[node name="VisualPivot" type="Node3D" parent="." unique_id=545172563]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 
-[node name="Flashlight" type="SpotLight3D" parent="VisualPivot" unique_id=1380347186]
+[node name="Flashlight" type="SpotLight3D" parent="VisualPivot" unique_id=636805907]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -0.6)
 light_energy = 5.0
 shadow_enabled = true
 spot_range = 15.0
+
+[node name="InteractionZone" type="Area3D" parent="VisualPivot" unique_id=1613955774]
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VisualPivot/InteractionZone" unique_id=871580821]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.9)
+shape = SubResource("BoxShape3D_g2els")

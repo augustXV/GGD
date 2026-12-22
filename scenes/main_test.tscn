@@ -2,100 +2,64 @@
 
 [ext_resource type="PackedScene" uid="uid://dsy3ps13vdwpv" path="res://scenes/iso_camera.tscn" id="1_0s8vl"]
 [ext_resource type="Script" uid="uid://bfewbmjhcu50" path="res://scripts/building/building_manager.gd" id="1_d1b5t"]
-[ext_resource type="Script" uid="uid://b7m3jniubwjut" path="res://scripts/building/building_floor.gd" id="2_ccmjl"]
 [ext_resource type="PackedScene" uid="uid://e5iov6w1160d" path="res://scenes/player.tscn" id="2_fodur"]
-[ext_resource type="Resource" uid="uid://cq431f77ulcs4" path="res://data/default_building_config.tres" id="4_aidbh"]
-[ext_resource type="Script" uid="uid://cx4aaag1hreff" path="res://scripts/building/floor_portal.gd" id="4_w6snl"]
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_6kql7"]
-size = Vector3(2, 2, 2)
+[ext_resource type="PackedScene" uid="uid://8pyvkdmxemah" path="res://scenes/hud.tscn" id="10_14htr"]
+[ext_resource type="PackedScene" uid="uid://dff8otf668nty" path="res://scenes/ui/dialogue_overlay.tscn" id="13_n8y6j"]
+[ext_resource type="PackedScene" path="res://scenes/ui/expedition_overlay.tscn" id="32_expui"]
+[ext_resource type="PackedScene" path="res://scenes/building/floor_dense.tscn" id="40_floor"]
+[ext_resource type="Script" path="res://scripts/building/floor_layout_generator.gd" id="41_gen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/apartment_overlay.tscn" id="42_aptui"]
 
 [sub_resource type="Environment" id="Environment_6kql7"]
 background_mode = 1
-background_color = Color(0.06640625, 0.06640625, 0.06640625, 1)
+background_color = Color(0.03, 0.035, 0.045, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.10461084, 0.12728626, 0.26171875, 1)
-ambient_light_energy = 0.6
+ambient_light_color = Color(0.09, 0.11, 0.2, 1)
+ambient_light_energy = 0.45
+tonemap_mode = 2
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_intensity = 1.5
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.1
+fog_enabled = true
+fog_light_color = Color(0.08, 0.09, 0.12, 1)
+fog_density = 0.012
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 0.85
 
-[node name="MainTest" type="Node3D" unique_id=1204683247]
+[node name="MainTest" type="Node3D"]
 
-[node name="BuildingManager" type="Node3D" parent="." unique_id=525572629 node_paths=PackedStringArray("camera_rig")]
+[node name="BuildingManager" type="Node3D" parent="." node_paths=PackedStringArray("camera_rig")]
 script = ExtResource("1_d1b5t")
 camera_rig = NodePath("../IsoCamera")
 
-[node name="Floor_401" type="Node3D" parent="BuildingManager" unique_id=607824251]
-script = ExtResource("2_ccmjl")
-building_config = ExtResource("4_aidbh")
-floor_display_name = "Этаж 401 (Серая зона)"
+[node name="Floor_30502" parent="BuildingManager" instance=ExtResource("40_floor")]
 
-[node name="MeshFloor" type="CSGBox3D" parent="BuildingManager/Floor_401" unique_id=1592104948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
-use_collision = true
-size = Vector3(16, 0.5, 16)
+[node name="FloorLayoutGenerator" type="Node" parent="BuildingManager/Floor_30502"]
+script = ExtResource("41_gen")
 
-[node name="Wall_CSGBox3D" type="CSGBox3D" parent="BuildingManager/Floor_401" unique_id=1153688606]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 1.25, 0)
-use_collision = true
-size = Vector3(1, 2.5, 8)
-
-[node name="ArrivalFrom402" type="Marker3D" parent="BuildingManager/Floor_401" unique_id=1496188589]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.1, -6)
-
-[node name="StairsUp" type="Area3D" parent="BuildingManager/Floor_401" unique_id=734664079 node_paths=PackedStringArray("destination_point", "camera_rig")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2666016, 0.052366495, 3.4164383)
-script = ExtResource("4_w6snl")
-target_floor_index = 1
-destination_point = NodePath("../../Floor_402/ArrivalFrom401")
-camera_rig = NodePath("../../../IsoCamera")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="BuildingManager/Floor_401/StairsUp" unique_id=223541671]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06984806, 0, 0)
-shape = SubResource("BoxShape3D_6kql7")
-
-[node name="CSGBox3D" type="CSGBox3D" parent="BuildingManager/Floor_401/StairsUp" unique_id=1126689083]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
-size = Vector3(2, 0.2, 2)
-
-[node name="Floor_402" type="Node3D" parent="BuildingManager" unique_id=1979687752]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.160265, 1.25, 2)
-script = ExtResource("2_ccmjl")
-building_config = ExtResource("4_aidbh")
-floor_index = 1
-floor_display_name = "Этаж 402 (Жилой блок)"
-
-[node name="MeshFloor" type="CSGBox3D" parent="BuildingManager/Floor_402" unique_id=1305644796]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.945133, 4.342407, -5.124652)
-use_collision = true
-size = Vector3(16, 0.5, 16)
-
-[node name="Wall_CSGBox3D" type="CSGBox3D" parent="BuildingManager/Floor_402" unique_id=1396041991]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.291748, 5.59603, -3.7598019)
-use_collision = true
-size = Vector3(1, 2.5, 8)
-
-[node name="ArrivalFrom401" type="Marker3D" parent="BuildingManager/Floor_402" unique_id=348510026]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.296925, 4.6290426, -9.537266)
-
-[node name="StairsDown" type="Area3D" parent="BuildingManager/Floor_402" unique_id=1461792303 node_paths=PackedStringArray("destination_point", "camera_rig")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.513081, 4.5726304, 1.4164383)
-script = ExtResource("4_w6snl")
-destination_point = NodePath("../../Floor_401/ArrivalFrom402")
-camera_rig = NodePath("../../../IsoCamera")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="BuildingManager/Floor_402/StairsDown" unique_id=304717847]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0710907, 0, 0)
-shape = SubResource("BoxShape3D_6kql7")
-
-[node name="CSGBox3D" type="CSGBox3D" parent="BuildingManager/Floor_402/StairsDown" unique_id=2126441999]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
-size = Vector3(2, 0.2, 2)
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=43750608]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_6kql7")
 
-[node name="Player" parent="." unique_id=322763080 node_paths=PackedStringArray("camera_rig") instance=ExtResource("2_fodur")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.179905, 5.7864532, -4.001411)
+[node name="Player" parent="." node_paths=PackedStringArray("camera_rig") instance=ExtResource("2_fodur")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -1)
 camera_rig = NodePath("../IsoCamera")
 
-[node name="IsoCamera" parent="." unique_id=1695055027 node_paths=PackedStringArray("target") instance=ExtResource("1_0s8vl")]
+[node name="IsoCamera" parent="." node_paths=PackedStringArray("target") instance=ExtResource("1_0s8vl")]
 target = NodePath("../Player")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24428177, 5.8298926, 12.817014)
+light_color = Color(0.75, 0.8, 0.95, 1)
+light_energy = 0.35
+
+[node name="Hud" parent="." instance=ExtResource("10_14htr")]
+
+[node name="DialogueOverlay" parent="." instance=ExtResource("13_n8y6j")]
+
+[node name="ExpeditionOverlay" parent="." instance=ExtResource("32_expui")]
+
+[node name="ApartmentOverlay" parent="." instance=ExtResource("42_aptui")]

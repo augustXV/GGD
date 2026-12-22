@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ApartmentConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/apartment_config.gd" id="1_apt"]
+
+[resource]
+script = ExtResource("1_apt")
+build_costs = {"housing": {"parts": 4, "fuel": 1}, "farm": {"parts": 3, "fuel": 2}, "workshop": {"parts": 5}, "medbay": {"parts": 4, "fuel": 1}, "storage": {"parts": 6}}
+type_names = {"housing": "Жилая ячейка (койки)", "farm": "Грибная ферма", "workshop": "Мастерская / верстак", "medbay": "Медпункт / химблок", "storage": "Склад / укреплённый пост", "occupied": "Заселённая квартира", "rubble": "Заваленная квартира"}
+housing_sanity_per_tick = 2
+housing_hunger_mult = 0.6
+housing_rest_sanity_threshold = 50
+farm_input = {"fuel": 1}
+farm_output = {"food": 3}
+workshop_parts_input = {"fuel": 1}
+workshop_parts_output = {"parts": 2}
+workshop_ammo_input = {"parts": 1}
+workshop_ammo_output = {"ammo": 2}
+medbay_input = {"fuel": 1}
+medbay_output = {"meds": 1}
+medbay_cleanse_amount = 25
+medbay_cleanse_cooldown = 10.0
+storage_cap_bonus = 15
+post_door_hp_bonus = 50
+chute_max_hp = 5
+chute_find_chance = 0.35
+chute_parts_reward = 1
+chute_repair_cost = 2
+chute_broken_contamination_per_sec = 0.8

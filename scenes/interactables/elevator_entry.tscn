@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/elevator_entry.gd" id="1_elevator"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_elevator"]
+size = Vector3(2.2, 2.4, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_elevator"]
+albedo_color = Color(0.35, 0.38, 0.45, 1)
+metallic = 0.6
+roughness = 0.5
+
+[node name="ElevatorEntry" type="StaticBody3D"]
+script = ExtResource("1_elevator")
+display_name = "Шахта лифта"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("BoxShape3D_elevator")
+
+[node name="CabinMesh" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+size = Vector3(2.2, 2.4, 2.2)
+material = SubResource("StandardMaterial3D_elevator")

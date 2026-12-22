@@ -1,0 +1,40 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" uid="uid://bnh0wbuv4nmhe" path="res://scripts/interactables/production_station.gd" id="1_station"]
+[ext_resource type="Script" path="res://scripts/interactables/med_cleanse.gd" id="2_cleanse"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_med"]
+size = Vector3(1.8, 1.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_med"]
+albedo_color = Color(0.7, 0.75, 0.78, 1)
+
+[node name="InteriorMedbay" type="Node3D"]
+
+[node name="Химблок" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -1.8)
+script = ExtResource("1_station")
+display_name = "Химблок"
+action_verb = "Сварить"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Химблок"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("BoxShape3D_med")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Химблок"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+size = Vector3(1.8, 1.3, 1)
+
+[node name="Очистка от Фона" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.8)
+script = ExtResource("2_cleanse")
+display_name = "Очистка от Фона"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Очистка от Фона"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("BoxShape3D_med")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Очистка от Фона"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+size = Vector3(1.8, 1.3, 1)
+material = SubResource("StandardMaterial3D_med")

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CycleConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cycle_config.gd" id="1_cycle"]
+
+[resource]
+script = ExtResource("1_cycle")
+day_duration = 180.0
+siren_duration = 12.0
+samosbor_duration = 45.0
+daily_food_per_resident = 1
+daily_fuel_cost = 1
+starvation_sanity_penalty = 15
+cold_sanity_penalty = 10
+contamination_transform_threshold = 100
+sanity_panic_threshold = 15
+panic_recover_threshold = 30
+panic_sabotage_power_damage = 40
+panic_sabotage_cooldown = 12.0
+hunger_decay_per_day = 20
+grey_zone_contamination_per_sec = 0.4
+no_light_contamination_per_sec = 0.6
+starving_sanity_per_sec = 0.5

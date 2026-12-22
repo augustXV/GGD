@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1_uop2q")
+floor_transition_duration = 0.45
 metadata/_custom_type_script = "uid://cdhsabfmi3e74"

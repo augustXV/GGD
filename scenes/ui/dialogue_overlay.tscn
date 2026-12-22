@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://dff8otf668nty"]
+
+[ext_resource type="Script" uid="uid://ds88s3ajounkp" path="res://scripts/ui/dialogue_overlay.gd" id="1_dlg_ui"]
+
+[node name="DialogueOverlay" type="CanvasLayer" unique_id=1694847937]
+layer = 10
+script = ExtResource("1_dlg_ui")
+
+[node name="Root" type="Control" parent="." unique_id=344508199]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CardPanel" type="PanelContainer" parent="Root" unique_id=2137177036]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -220.0
+offset_right = 360.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/CardPanel" unique_id=671037906]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Root/CardPanel/Margin" unique_id=1866858500]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SpeakerLabel" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=1230929231]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Имя жильца"
+
+[node name="StatusLabel" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=452557860]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Сытость: 80% | Рассудок: 80% | Заражение: 10%"
+
+[node name="BodyText" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=1726029257]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Текст диалога..."
+autowrap_mode = 3
+
+[node name="ChoicesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox" unique_id=1540430497]
+layout_mode = 2
+theme_override_constants/separation = 8

@@ -8,5 +8,5 @@ extends Resource
 
 @export_group("Изометрическая камера")
 @export var camera_follow_speed: float = 8.0
-@export var floor_switch_speed: float = 10.0
+@export var floor_transition_duration: float = 0.45
 @export var raycast_length: float = 1000.0

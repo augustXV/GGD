@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/trash_chute.gd" id="1_chute"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chute"]
+size = Vector3(1, 1.4, 1)
+
+[node name="TrashChute" type="StaticBody3D"]
+script = ExtResource("1_chute")
+display_name = "Мусоропровод"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("BoxShape3D_chute")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+size = Vector3(1, 1.4, 1)
