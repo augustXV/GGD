@@ -1,3 +1,28 @@
+
+1. Новые скрипты (res://scripts/expedition/)
+
+1. res://scripts/expedition/room_socket.gd (RoomSocket) — маркер стыковки на периметре комнаты (MAIN_DOOR, BREACH, VENT_DUCT, ARCH), который ставит бетонную заглушку wall_plug_node, если стыковки не произошло.
+2. res://scripts/expedition/modular_room.gd (ModularRoom) — базовый контроллер модульной комнаты (42 × 42 м на клетку), хранящий габариты в клетках, категорию, маркеры спавна и повороты.
+3. res://scripts/expedition/expedition_generator.gd (ExpeditionGenerator) — боевой процедурный генератор этажа (базовые 28 клеток с рандомным разбросом от -25% до +25%, повороты комнат, стыковка сокетов и проломов 38%, правило <= 1 крупной уникальной локации фракции, разнос 2–5 фракций по Якорям и шанс 18% на спавн 1 нефракционного рекрута).
+
+2. Новые 3D-сцены комнат и уровня (res://scenes/expedition/)
+
+4. res://scenes/expedition/rooms/room_template_1x1.tscn — базовый шаблон-конструктор комнаты 1×1 (42 × 42 м) с 4 дверными сокетами и заглушками.
+5. res://scenes/expedition/rooms/room_entry_lift.tscn — стартовый Лифтовый холл 1×1 (42 × 42 м) с лифтом, мусоропроводом и точкой спавна игрока (PlayerSpawnPoint).
+6. res://scenes/expedition/rooms/room_apartments_1x1.tscn — жилой модуль 1×1 (42 × 42 м) с перегородками на две квартиры, мебелью-укрытиями и проломом в стене (BREACH, ширина 5.2 м).
+7. res://scenes/expedition/rooms/room_atrium_2x2.tscn — крупный нейтральный двусветный зал 2×2 (84 × 84 м) с 4 бетонными колоннами, широкими арками (10.0 м) и дверными сокетами.
+8. res://scenes/expedition/expedition_test_level.tscn — готовая тестовая сцена запуска вылазки, объединяющая ExpeditionGenerator, все 4 модуля выше, NavigationRegion3D, игрока и камеру.
+(Примечание: временные прототипы football_field_test_map.gd и test_football_field.tscn, которые мы использовали для ручной проверки масштаба 1:1, в боевой проект можно не переносить).
+
+3. Обновлённые документы пакета (новые версии)
+
+• 01_MAIN_ROADMAP_BlokUpravlenie.md -> обновлен до v19.0
+• 02_AI_PROMPTS_BlokUpravlenie.md -> обновлен до v19.0
+• 03_LORE_AND_FACTIONS_BlokUpravlenie.md -> обновлен до v20.0
+• 04_DIALOGUES_BlokUpravlenie.md -> обновлен до v19.0
+• 05_WARDEN_OFFICE_BlokUpravlenie.md -> обновлен до v17.0
+
+
 # МАСТЕР-ДОКУМЕНТ ПРОЕКТА: «БЛОК-УПРАВЛЕНИЕ» (рабочее название)
 
 ## 1. Общая концепция и видение (High Concept)

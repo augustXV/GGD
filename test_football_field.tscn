@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" uid="uid://dsy3ps13vdwpv" path="res://scenes/iso_camera.tscn" id="1_cam"]
+[ext_resource type="PackedScene" uid="uid://e5iov6w1160d" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/football_field_test_map.gd" id="3_map"]
+
+[sub_resource type="Environment" id="Environment_test"]
+background_mode = 1
+background_color = Color(0.03, 0.035, 0.045, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.25, 0.32, 1)
+ambient_light_energy = 0.85
+tonemap_mode = 2
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_intensity = 1.5
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.1
+
+[node name="TestFootballField" type="Node3D"]
+
+[node name="FootballMap" type="Node3D" parent="."]
+script = ExtResource("3_map")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_test")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 135, 45, 135)
+light_color = Color(0.85, 0.88, 0.96, 1)
+light_energy = 0.65
+
+[node name="Player" parent="." node_paths=PackedStringArray("camera_rig") instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 147)
+camera_rig = NodePath("../IsoCamera")
+
+[node name="IsoCamera" parent="." node_paths=PackedStringArray("target") instance=ExtResource("1_cam")]
+target = NodePath("../Player")

@@ -1,0 +1,65 @@
+[gd_scene format=3 uid="uid://cp47edaklogiv"]
+
+[ext_resource type="PackedScene" uid="uid://dsy3ps13vdwpv" path="res://scenes/iso_camera.tscn" id="1_cam"]
+[ext_resource type="PackedScene" uid="uid://e5iov6w1160d" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://b8loj7gnv8nd1" path="res://scripts/expedition/expedition_generator.gd" id="3_gen"]
+[ext_resource type="PackedScene" path="res://scenes/expedition/rooms/room_entry_lift.tscn" id="4_entry"]
+[ext_resource type="PackedScene" path="res://scenes/expedition/rooms/room_apartments_1x1.tscn" id="5_apt"]
+[ext_resource type="PackedScene" path="res://scenes/expedition/rooms/room_atrium_2x2.tscn" id="6_atr"]
+[ext_resource type="PackedScene" path="res://scenes/expedition/rooms/room_template_1x1.tscn" id="7_tpl"]
+
+[sub_resource type="GDScript" id="GDScript_boot"]
+script/source = "extends Node3D
+
+@onready var gen: ExpeditionGenerator = $NavigationRegion3D/ExpeditionGenerator
+@onready var player: Node3D = $Player
+
+func _ready() -> void:
+	var stats: Dictionary = gen.generate_floor(\"DEFAULT\")
+	print(\"Сгенерирован этаж вылазки: \", stats)
+	var spawn: Marker3D = gen.find_child(\"PlayerSpawnPoint\", true, false) as Marker3D
+	if spawn != null and player != null:
+		player.global_position = spawn.global_position
+"
+
+[sub_resource type="Environment" id="Environment_exp"]
+background_mode = 1
+background_color = Color(0.03, 0.035, 0.045, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.18, 0.21, 0.28, 1)
+ambient_light_energy = 0.75
+tonemap_mode = 2
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_intensity = 1.5
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_exp"]
+cell_size = 0.35
+agent_height = 2.0
+
+[node name="ExpeditionTestLevel" type="Node3D" unique_id=1110120563]
+script = SubResource("GDScript_boot")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=644911492]
+environment = SubResource("Environment_exp")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=184706946]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 45, 0)
+light_color = Color(0.82, 0.86, 0.95, 1)
+light_energy = 0.55
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=1033934806]
+navigation_mesh = SubResource("NavigationMesh_exp")
+
+[node name="ExpeditionGenerator" type="Node3D" parent="NavigationRegion3D" unique_id=192055102 node_paths=PackedStringArray("nav_region")]
+script = ExtResource("3_gen")
+entry_room_scene = ExtResource("4_entry")
+standard_room_scenes = Array[PackedScene]([ExtResource("5_apt"), ExtResource("6_atr"), ExtResource("7_tpl")])
+nav_region = NodePath("..")
+
+[node name="Player" parent="." unique_id=1953488194 node_paths=PackedStringArray("camera_rig") instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.4, 0)
+camera_rig = NodePath("../IsoCamera")
+
+[node name="IsoCamera" parent="." unique_id=793735578 node_paths=PackedStringArray("target") instance=ExtResource("1_cam")]
+target = NodePath("../Player")

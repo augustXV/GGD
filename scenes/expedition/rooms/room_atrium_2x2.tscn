@@ -1,0 +1,278 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/expedition/modular_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/expedition/room_socket.gd" id="2_sock"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Floor"]
+albedo_color = Color(0.26, 0.28, 0.3, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wall"]
+albedo_color = Color(0.36, 0.37, 0.39, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_Plug"]
+albedo_color = Color(0.31, 0.32, 0.34, 1)
+roughness = 0.9
+
+[node name="RoomAtrium2x2" type="Node3D" node_paths=PackedStringArray("faction_anchor_points", "loot_spawn_points")]
+script = ExtResource("1_room")
+room_id = "room_atrium_2x2"
+category = 2
+grid_size = Vector2i(2, 2)
+faction_anchor_points = [NodePath("SpawnMarkers/AnchorCenter")]
+loot_spawn_points = [NodePath("SpawnMarkers/LootCenter")]
+
+[node name="Floor" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, -0.25, 21)
+use_collision = true
+size = Vector3(84, 0.5, 84)
+material = SubResource("Mat_Floor")
+
+[node name="Pillars" type="Node3D" parent="."]
+
+[node name="PillarNW" type="CSGBox3D" parent="Pillars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.8, 3)
+use_collision = true
+size = Vector3(2.4, 3.6, 2.4)
+material = SubResource("Mat_Wall")
+
+[node name="PillarNE" type="CSGBox3D" parent="Pillars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39, 1.8, 3)
+use_collision = true
+size = Vector3(2.4, 3.6, 2.4)
+material = SubResource("Mat_Wall")
+
+[node name="PillarSW" type="CSGBox3D" parent="Pillars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.8, 39)
+use_collision = true
+size = Vector3(2.4, 3.6, 2.4)
+material = SubResource("Mat_Wall")
+
+[node name="PillarSE" type="CSGBox3D" parent="Pillars"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39, 1.8, 39)
+use_collision = true
+size = Vector3(2.4, 3.6, 2.4)
+material = SubResource("Mat_Wall")
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="North_0_L" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 1.8, -21)
+use_collision = true
+size = Vector3(16, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="North_0_R" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 1.8, -21)
+use_collision = true
+size = Vector3(16, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="North_1_L" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.6, 1.8, -21)
+use_collision = true
+size = Vector3(19.2, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="North_1_R" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.4, 1.8, -21)
+use_collision = true
+size = Vector3(19.2, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="North_1_Lintel" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 3.2, -21)
+use_collision = true
+size = Vector3(3.6, 0.8, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="South_0_L" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.4, 1.8, 63)
+use_collision = true
+size = Vector3(19.2, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="South_0_R" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 1.8, 63)
+use_collision = true
+size = Vector3(19.2, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="South_0_Lintel" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 63)
+use_collision = true
+size = Vector3(3.6, 0.8, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="South_1_L" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29, 1.8, 63)
+use_collision = true
+size = Vector3(16, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="South_1_R" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55, 1.8, 63)
+use_collision = true
+size = Vector3(16, 3.6, 0.6)
+material = SubResource("Mat_Wall")
+
+[node name="West_0_T" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.8, -11.4)
+use_collision = true
+size = Vector3(0.6, 3.6, 19.2)
+material = SubResource("Mat_Wall")
+
+[node name="West_0_B" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.8, 11.4)
+use_collision = true
+size = Vector3(0.6, 3.6, 19.2)
+material = SubResource("Mat_Wall")
+
+[node name="West_0_Lintel" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 3.2, 0)
+use_collision = true
+size = Vector3(0.6, 0.8, 3.6)
+material = SubResource("Mat_Wall")
+
+[node name="West_1_T" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.8, 29)
+use_collision = true
+size = Vector3(0.6, 3.6, 16)
+material = SubResource("Mat_Wall")
+
+[node name="West_1_B" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.8, 55)
+use_collision = true
+size = Vector3(0.6, 3.6, 16)
+material = SubResource("Mat_Wall")
+
+[node name="East_0_T" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 1.8, -13)
+use_collision = true
+size = Vector3(0.6, 3.6, 16)
+material = SubResource("Mat_Wall")
+
+[node name="East_0_B" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 1.8, 13)
+use_collision = true
+size = Vector3(0.6, 3.6, 16)
+material = SubResource("Mat_Wall")
+
+[node name="East_1_T" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 1.8, 30.6)
+use_collision = true
+size = Vector3(0.6, 3.6, 19.2)
+material = SubResource("Mat_Wall")
+
+[node name="East_1_B" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 1.8, 53.4)
+use_collision = true
+size = Vector3(0.6, 3.6, 19.2)
+material = SubResource("Mat_Wall")
+
+[node name="East_1_Lintel" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 3.2, 42)
+use_collision = true
+size = Vector3(0.6, 0.8, 3.6)
+material = SubResource("Mat_Wall")
+
+[node name="Sockets" type="Node3D" parent="."]
+
+[node name="SocketNorth0_Arch" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -21)
+script = ExtResource("2_sock")
+socket_type = 3
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketNorth0_Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+use_collision = true
+size = Vector3(10, 3.6, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketNorth1_Door" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, -21)
+script = ExtResource("2_sock")
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketNorth1_Door"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+use_collision = true
+size = Vector3(3.6, 2.8, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketSouth0_Door" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0, 63)
+script = ExtResource("2_sock")
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketSouth0_Door"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+use_collision = true
+size = Vector3(3.6, 2.8, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketSouth1_Arch" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 42, 0, 63)
+script = ExtResource("2_sock")
+socket_type = 3
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketSouth1_Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+use_collision = true
+size = Vector3(10, 3.6, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketWest0_Door" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -21, 0, 0)
+script = ExtResource("2_sock")
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketWest0_Door"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+use_collision = true
+size = Vector3(3.6, 2.8, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketWest1_Arch" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -21, 0, 42)
+script = ExtResource("2_sock")
+socket_type = 3
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketWest1_Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+use_collision = true
+size = Vector3(10, 3.6, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketEast0_Arch" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 63, 0, 0)
+script = ExtResource("2_sock")
+socket_type = 3
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketEast0_Arch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+use_collision = true
+size = Vector3(10, 3.6, 0.6)
+material = SubResource("Mat_Plug")
+
+[node name="SocketEast1_Door" type="Marker3D" parent="Sockets" node_paths=PackedStringArray("wall_plug_node")]
+transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 63, 0, 42)
+script = ExtResource("2_sock")
+wall_plug_node = NodePath("Plug")
+
+[node name="Plug" type="CSGBox3D" parent="Sockets/SocketEast1_Door"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+
+use_collision = true
+size = Vector3(3.6, 2.8, 0.6)
+material = SubResource("Mat_Plug")
+[node name="SpawnMarkers" type="Node3D" parent="."]
+[node name="AnchorCenter" type="Marker3D" parent="SpawnMarkers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.1, 21)
+[node name="LootCenter" type="Marker3D" parent="SpawnMarkers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.1, 14)
