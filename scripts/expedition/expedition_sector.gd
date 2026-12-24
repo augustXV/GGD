@@ -1,76 +1,122 @@
 class_name ExpeditionSector
 extends BuildingFloor
 
-const CLUSTER_SCENE_PATH := "res://scenes/expedition/clusters/cluster_base.tscn"
-const DEF_PATHS: Dictionary = {
-	"entry": "res://data/expedition/cluster_entry.tres",
-	"section": "res://data/expedition/cluster_section.tres",
-	"hangar": "res://data/expedition/cluster_hangar.tres",
-	"tech": "res://data/expedition/cluster_tech.tres",
-	"anomaly": "res://data/expedition/cluster_anomaly.tres",
-}
+const ENTRY_ROOM_PATH := "res://scenes/expedition/rooms/room_entry_lift.tscn"
+const STANDARD_ROOM_PATHS: Array[String] = [
+	"res://scenes/expedition/rooms/room_apartments_1x1.tscn",
+	"res://scenes/expedition/rooms/room_atrium_2x2.tscn",
+	"res://scenes/expedition/rooms/room_template_1x1.tscn",
+]
+const UNIQUE_ROOM_PATHS: Array[String] = [
+	"res://scenes/expedition/rooms/room_betonvorot_bath.tscn",
+	"res://scenes/expedition/rooms/room_shatuny_camp.tscn",
+	"res://scenes/expedition/rooms/room_santekh_hub.tscn",
+	"res://scenes/expedition/rooms/room_liquidator_barracks.tscn",
+	"res://scenes/expedition/rooms/room_oppo_09p.tscn",
+]
+
+const LOOT_SCRIPT_PATH := "res://scripts/interactables/loot_container.gd"
+const EXIT_SCRIPT_PATH := "res://scripts/expedition/expedition_exit.gd"
 const ENEMY_SCENE_PATH := "res://scenes/enemy_possessed.tscn"
+const RESIDENT_SCENE_PATH := "res://scenes/resident.tscn"
+const RECRUIT_DATA_POOL: Array[String] = [
+	"res://data/residents/petya_data.tres",
+	"res://data/residents/zolotov_misha_data.tres",
+	"res://data/residents/zoya_data.tres",
+	"res://data/residents/arkasha_data.tres",
+	"res://data/residents/lifter_data.tres",
+	"res://data/residents/palych_data.tres",
+	"res://data/residents/klava_data.tres",
+	"res://data/residents/narek_data.tres",
+]
+const NINA_DATA_PATH := "res://data/residents/zolotova_nina_data.tres"
 const BACKGROUND_TICK: float = 1.0
-const NAV_INSET: float = 0.35
 
 var sector_kind: String = "shallow"
+var biome_id: String = "DEFAULT"
 var expedition_config: ExpeditionConfig
+var generator: ExpeditionGenerator = null
+var nav_region: NavigationRegion3D = null
+var generation_stats: Dictionary = {}
+
+# Совместимость со старым кодом/тестами
 var placements: Array[Dictionary] = []
 var clusters: Array[ExpeditionCluster] = []
 var entry_cluster: ExpeditionCluster = null
 
+var _entry_room: ModularRoom = null
 var _damage_acc: float = 0.0
 var _tick_acc: float = 0.0
-var _exit_distances: Dictionary = {}
-var _indicators: Array[Dictionary] = []
 
-func build(kind: String, cfg: ExpeditionConfig) -> void:
+func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT") -> void:
 	sector_kind = kind
 	expedition_config = cfg
+	biome_id = target_biome
 	floor_display_name = "Секретный сектор (вентиляция)" if kind == "secret" else "Сектор вылазки (%s)" % kind
-	var defs: Dictionary = {}
-	for key: String in DEF_PATHS.keys():
-		defs[key] = load(str(DEF_PATHS[key]))
-	var generator := ExpeditionClusterGenerator.new()
-	placements = generator.generate(cfg, defs, kind)
-	var cluster_scene: PackedScene = load(CLUSTER_SCENE_PATH) as PackedScene
-	for i: int in range(placements.size()):
-		var placement: Dictionary = placements[i]
-		var cluster: ExpeditionCluster = cluster_scene.instantiate() as ExpeditionCluster
-		add_child(cluster)
-		var center: Vector2 = placement["center"]
-		cluster.position = Vector3(center.x, 0.0, center.y)
-		cluster.setup(placement["def"] as ExpeditionClusterDef, i, placement["links"] as Array[Dictionary])
-		clusters.append(cluster)
-	entry_cluster = clusters[0]
-	_configure_loot()
-	_build_navigation()
-	_build_passage_indicators()
-	_spawn_initial_enemies()
-	GameManager.phase_changed.connect(_on_phase_changed_recolor)
+
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "NavigationRegion3D"
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.cell_size = 0.35
+	nav_mesh.agent_height = 2.0
+	nav_region.navigation_mesh = nav_mesh
+	add_child(nav_region)
+
+	generator = ExpeditionGenerator.new()
+	generator.name = "ExpeditionGenerator"
+	generator.nav_region = nav_region
+	generator.doorway_spawn_requested.connect(_on_doorway_spawn_requested)
+	_configure_generator_pools()
+	nav_region.add_child(generator)
+
+	generation_stats = generator.generate_floor(biome_id)
+	_setup_entry_and_rooms()
+	_populate_factions_and_recruits()
+
+func _configure_generator_pools() -> void:
+	if ResourceLoader.exists(ENTRY_ROOM_PATH):
+		generator.entry_room_scene = load(ENTRY_ROOM_PATH) as PackedScene
+	for path: String in STANDARD_ROOM_PATHS:
+		if ResourceLoader.exists(path):
+			var packed: PackedScene = load(path) as PackedScene
+			if packed != null:
+				generator.standard_room_scenes.append(packed)
+	for path: String in UNIQUE_ROOM_PATHS:
+		if ResourceLoader.exists(path):
+			var packed: PackedScene = load(path) as PackedScene
+			if packed != null:
+				generator.unique_faction_room_scenes.append(packed)
+
+	if sector_kind == "secret":
+		generator.base_target_cells = 18
+		generator.size_variance = 0.15
 
 func get_entry_position() -> Vector3:
-	if entry_cluster != null:
-		return entry_cluster.get_evac_position()
-	return global_position + Vector3(0.0, 0.3, 0.0)
+	if _entry_room != null:
+		var spawn: Marker3D = _entry_room.find_child("PlayerSpawnPoint", true, false) as Marker3D
+		if spawn != null:
+			return spawn.global_position
+		return _entry_room.global_position + Vector3(0.0, 0.4, 0.0)
+	return global_position + Vector3(0.0, 0.4, 0.0)
 
-func light_cluster(cluster: ExpeditionCluster) -> void:
-	cluster.set_lit(true)
+func light_cluster(_cluster: ExpeditionCluster) -> void:
+	pass
 
 func spawn_threat_wave(count: int) -> int:
 	var cap: int = expedition_config.max_enemies + expedition_config.siren_extra_enemies + expedition_config.samosbor_extra_enemies
 	var to_spawn: int = mini(count, maxi(0, cap - _count_own_enemies()))
-	if to_spawn <= 0:
+	if to_spawn <= 0 or not ResourceLoader.exists(ENEMY_SCENE_PATH):
 		return 0
 	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
+	var candidates: Array[ModularRoom] = _get_non_entry_rooms()
+	if candidates.is_empty():
+		return 0
 	var spawned: int = 0
-	for i: int in range(to_spawn):
-		var cluster: ExpeditionCluster = _random_cluster(false)
-		if cluster == null:
-			break
+	for _i: int in range(to_spawn):
+		var room: ModularRoom = candidates[randi() % candidates.size()]
 		var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
 		add_child(enemy)
-		enemy.global_position = _spawn_point_in(cluster)
+		enemy.global_position = _get_room_spawn_point(room)
 		spawned += 1
 	return spawned
 
@@ -92,46 +138,146 @@ func _process(delta: float) -> void:
 		var dmg: int = int(_damage_acc)
 		_damage_acc -= float(dmg)
 		player.take_damage(dmg)
+func _setup_entry_and_rooms() -> void:
+	for room: ModularRoom in _get_all_modular_rooms():
+		if room.category == ModularRoom.RoomCategory.ENTRY_LIFT:
+			_entry_room = room
+			_configure_entry_exit(room)
+		_populate_room_loot(room)
 
-func _configure_loot() -> void:
-	for cluster: ExpeditionCluster in clusters:
-		for child: Node in cluster.get_children():
-			var box: LootContainer = child as LootContainer
-			if box == null:
-				continue
-			if sector_kind == "secret":
-				box.loot_items = expedition_config.loot_secret.duplicate()
-			if cluster.def.archetype == "section" and cluster.cluster_index == placements.size() - 1:
-				box.bonus_find = expedition_config.story_find_reward.duplicate()
-				box.bonus_message = "Сюжетная находка: журнал пропавшей экспедиции. Блок должен узнать правду."
+func _configure_entry_exit(entry_room: ModularRoom) -> void:
+	# Если в room_entry_lift.tscn стоит ElevatorEntry (который открывает меню старта вылазки),
+	# переключаем его на ExpeditionExit для эвакуации отряда и выноса DOWNED на базу.
+	var elev: Node = entry_room.find_child("ElevatorEntry", true, false)
+	if elev != null and ResourceLoader.exists(EXIT_SCRIPT_PATH):
+		elev.set_script(load(EXIT_SCRIPT_PATH))
+		elev.set("display_name", "Клеть лифта / эвакуация в блок")
 
-func _spawn_initial_enemies() -> void:
-	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
-	for cluster: ExpeditionCluster in clusters:
-		if cluster.def.archetype == "entry":
+func _populate_room_loot(room: ModularRoom) -> void:
+	if room.loot_spawn_points.is_empty() or not ResourceLoader.exists(LOOT_SCRIPT_PATH):
+		return
+	var loot_script: Script = load(LOOT_SCRIPT_PATH) as Script
+	var base_items: Dictionary = expedition_config.loot_common.duplicate()
+	if sector_kind == "secret":
+		base_items = expedition_config.loot_secret.duplicate()
+	elif room.category == ModularRoom.RoomCategory.ATRIUM or room.category == ModularRoom.RoomCategory.UNIQUE_FACTION:
+		base_items = expedition_config.loot_rare.duplicate()
+
+	for marker: Marker3D in room.loot_spawn_points:
+		if marker == null:
 			continue
-		var count: int = 1 + cluster.def.enemy_bonus
-		if cluster.def.archetype == "anomaly":
-			count = 1
+		var box_body := StaticBody3D.new()
+		box_body.set_script(loot_script)
+		box_body.set("display_name", "Контейнер сектора")
+		box_body.set("loot_items", base_items.duplicate())
+		room.add_child(box_body)
+		box_body.global_position = marker.global_position + Vector3(0.0, 0.5, 0.0)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.6, 1.0, 1.6)
+		shape.shape = box
+		box_body.add_child(shape)
+		var mesh := CSGBox3D.new()
+		mesh.size = Vector3(1.2, 0.9, 1.2)
+		box_body.add_child(mesh)
+
+func _populate_factions_and_recruits() -> void:
+	for room: ModularRoom in _get_all_modular_rooms():
+		if room.has_meta("assigned_faction_anchor"):
+			var faction_id: String = str(room.get_meta("assigned_faction_anchor"))
+			_spawn_faction_anchor(room, faction_id)
+		if room.has_meta("spawn_hidden_recruit") and bool(room.get_meta("spawn_hidden_recruit")):
+			_spawn_hidden_recruit(room)
+
+func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
+	if room.faction_anchor_points.is_empty():
+		return
+	var anchor: Marker3D = room.faction_anchor_points[0]
+	if anchor == null:
+		return
+	# Базовая диспозиция по канону v19.0:
+	# HOSTILE (-100): mutants, shatuny, betonvorot, witnesses
+	# CAUTIOUS (0): liquidators
+	# NEUTRAL (+15): skvoznyaki, santekh
+	var standing: int = -100
+	if faction_id == "liquidators":
+		standing = 0
+	elif faction_id == "skvoznyaki" or faction_id == "santekh":
+		standing = 15
+
+	room.set_meta("faction_standing", standing)
+	if faction_id == "mutants" and ResourceLoader.exists(ENEMY_SCENE_PATH):
+		var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
+		var count: int = mini(2, expedition_config.max_enemies - _count_own_enemies())
 		for i: int in range(count):
-			if _count_own_enemies() >= expedition_config.max_enemies:
-				return
 			var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
 			add_child(enemy)
-			enemy.global_position = _spawn_point_in(cluster)
+			enemy.global_position = anchor.global_position + Vector3(float(i) * 2.5, 0.2, 0.0)
 
-func _spawn_point_in(cluster: ExpeditionCluster) -> Vector3:
-	var half: Vector2 = cluster.def.size * 0.5 - Vector2(1.5, 1.5)
-	return cluster.global_position + Vector3(randf_range(-half.x, half.x), 0.3, randf_range(-half.y, half.y))
+func _spawn_hidden_recruit(room: ModularRoom) -> void:
+	if room.recruit_hide_points.is_empty() or not ResourceLoader.exists(RESIDENT_SCENE_PATH):
+		return
+	var hide_marker: Marker3D = room.recruit_hide_points[randi() % room.recruit_hide_points.size()]
+	if hide_marker == null:
+		return
 
-func _random_cluster(include_entry: bool) -> ExpeditionCluster:
-	var candidates: Array[ExpeditionCluster] = []
-	for cluster: ExpeditionCluster in clusters:
-		if include_entry or cluster.def.archetype != "entry":
-			candidates.append(cluster)
-	if candidates.is_empty():
-		return null
-	return candidates[randi() % candidates.size()]
+	var valid_paths: Array[String] = []
+	for path: String in RECRUIT_DATA_POOL:
+		if ResourceLoader.exists(path):
+			valid_paths.append(path)
+	if valid_paths.is_empty():
+		return
+
+	var chosen_path: String = valid_paths[randi() % valid_paths.size()]
+	var resident_packed: PackedScene = load(RESIDENT_SCENE_PATH) as PackedScene
+	_instantiate_recruit_npc(resident_packed, chosen_path, hide_marker.global_position)
+
+	# Парный спавн Дяди Миши Золотова и Нины Золотовой (считается за одну встречу по ТЗ v19.0)
+	if chosen_path.ends_with("zolotov_misha_data.tres") and ResourceLoader.exists(NINA_DATA_PATH):
+		_instantiate_recruit_npc(resident_packed, NINA_DATA_PATH, hide_marker.global_position + Vector3(1.4, 0.0, 0.6))
+
+func _instantiate_recruit_npc(packed: PackedScene, data_path: String, world_pos: Vector3) -> void:
+	var npc: Node3D = packed.instantiate() as Node3D
+	if npc == null:
+		return
+	var res_data: Resource = load(data_path)
+	if res_data != null:
+		npc.set("data", res_data)
+	add_child(npc)
+	npc.global_position = world_pos
+
+func _on_doorway_spawn_requested(world_pos: Vector3, rotation_y: float, socket_type: RoomSocket.SocketType) -> void:
+	# По канону v19.0: цветные индикаторы угроз/лута над проёмами убраны, заваривания в вылазках нет.
+	# Здесь спавнится дверная коробка/полотно только для обычных дверных стыков MAIN_DOOR.
+	if socket_type != RoomSocket.SocketType.MAIN_DOOR:
+		return
+	var mount := Marker3D.new()
+	mount.name = "DoorwayMount"
+	add_child(mount)
+	mount.global_position = world_pos
+	mount.rotation.y = rotation_y
+
+func _get_all_modular_rooms() -> Array[ModularRoom]:
+	var rooms: Array[ModularRoom] = []
+	if generator == null:
+		return rooms
+	for child: Node in generator.get_children():
+		var room: ModularRoom = child as ModularRoom
+		if room != null:
+			rooms.append(room)
+	return rooms
+
+func _get_non_entry_rooms() -> Array[ModularRoom]:
+	var rooms: Array[ModularRoom] = []
+	for room: ModularRoom in _get_all_modular_rooms():
+		if room.category != ModularRoom.RoomCategory.ENTRY_LIFT:
+			rooms.append(room)
+	return rooms
+
+func _get_room_spawn_point(room: ModularRoom) -> Vector3:
+	if not room.faction_anchor_points.is_empty() and room.faction_anchor_points[0] != null:
+		return room.faction_anchor_points[0].global_position
+	return room.global_position + Vector3(0.0, 0.3, 0.0)
 
 func _count_own_enemies() -> int:
 	var count: int = 0
@@ -140,116 +286,3 @@ func _count_own_enemies() -> int:
 		if enemy != null and enemy.get_floor_index() == floor_index:
 			count += 1
 	return count
-
-func _build_navigation() -> void:
-	var region := NavigationRegion3D.new()
-	region.navigation_mesh = NavGrid.to_mesh(NavGrid.from_regions(_nav_regions()), 0.5)
-	add_child(region)
-
-func _nav_regions() -> Array[Rect2]:
-	var regions: Array[Rect2] = []
-	var i: float = NAV_INSET
-	for idx: int in range(placements.size()):
-		var placement: Dictionary = placements[idx]
-		var cluster_def: ExpeditionClusterDef = placement["def"]
-		var rect: Rect2 = cluster_def.rect_at(placement["center"])
-		if cluster_def.pockets.is_empty():
-			regions.append(rect.grow(-i))
-		else:
-			regions.append(Rect2(rect.position.x + i, -1.5 + i, rect.size.x - 2.0 * i, 3.0 - 2.0 * i))
-			for pocket: Rect2 in cluster_def.pockets:
-				var world_pocket := Rect2(rect.position + pocket.position, pocket.size)
-				regions.append(world_pocket.grow(-i))
-				var cx: float = world_pocket.get_center().x
-				if pocket.position.y > 0.0:
-					regions.append(Rect2(cx - 0.8, world_pocket.position.y - i, 1.6, 2.0 * i))
-				else:
-					regions.append(Rect2(cx - 0.8, world_pocket.end.y - i, 1.6, 2.0 * i))
-		for link: Dictionary in placement["links"]:
-			var dir: Vector2i = link["dir"]
-			if dir != Vector2i.RIGHT and dir != Vector2i.DOWN:
-				continue
-			var other: Dictionary = placements[int(link["other"])]
-			var other_rect: Rect2 = (other["def"] as ExpeditionClusterDef).rect_at(other["center"])
-			var mid: Vector2 = link["mid"]
-			var pw: float = expedition_config.passage_width * 0.5 - 0.2
-			if dir == Vector2i.RIGHT:
-				regions.append(Rect2(rect.end.x - i, mid.y - pw, other_rect.position.x + i - rect.end.x + i, 2.0 * pw))
-			else:
-				regions.append(Rect2(mid.x - pw, rect.end.y - i, 2.0 * pw, other_rect.position.y + i - rect.end.y + i))
-	return regions
-
-func _build_passage_indicators() -> void:
-	_exit_distances = _bfs_distances()
-	var mat_red: StandardMaterial3D = _make_indicator_material(Color(1.0, 0.15, 0.1))
-	var mat_blue: StandardMaterial3D = _make_indicator_material(Color(0.2, 0.5, 1.0))
-	var mat_green: StandardMaterial3D = _make_indicator_material(Color(0.25, 1.0, 0.35))
-	var lamp_y: float = expedition_config.wall_height + 0.3
-	for i: int in range(placements.size()):
-		var placement: Dictionary = placements[i]
-		var archetype: String = (placement["def"] as ExpeditionClusterDef).archetype
-		for link: Dictionary in placement["links"]:
-			var dir: Vector2i = link["dir"]
-			if dir != Vector2i.RIGHT and dir != Vector2i.DOWN:
-				continue
-			var other_idx: int = link["other"]
-			var other_archetype: String = (placements[other_idx]["def"] as ExpeditionClusterDef).archetype
-			var mat: StandardMaterial3D = null
-			var toward_exit: bool = false
-			if archetype == "anomaly" or other_archetype == "anomaly" or archetype == "hangar" or other_archetype == "hangar":
-				mat = mat_red
-			elif archetype == "tech" or other_archetype == "tech":
-				mat = mat_blue
-			elif int(_exit_distances.get(other_idx, 999)) < int(_exit_distances.get(i, 999)):
-				mat = mat_green
-				toward_exit = true
-			if mat == null:
-				continue
-			var mid: Vector2 = link["mid"]
-			var lamp := CSGBox3D.new()
-			lamp.size = Vector3(0.7, 0.25, 0.7)
-			lamp.material = mat
-			lamp.position = Vector3(mid.x, lamp_y, mid.y)
-			add_child(lamp)
-			var glow := OmniLight3D.new()
-			glow.light_color = mat.emission
-			glow.light_energy = 0.9
-			glow.omni_range = 3.5
-			glow.position = Vector3(mid.x, lamp_y, mid.y)
-			add_child(glow)
-			_indicators.append({"mesh": lamp, "light": glow, "toward_exit": toward_exit})
-
-func _bfs_distances() -> Dictionary:
-	var distances: Dictionary = {0: 0}
-	var queue: Array[int] = [0]
-	while not queue.is_empty():
-		var idx: int = queue.pop_front()
-		for link: Dictionary in placements[idx]["links"]:
-			var other: int = link["other"]
-			if not distances.has(other):
-				distances[other] = int(distances[idx]) + 1
-				queue.append(other)
-	return distances
-
-func _make_indicator_material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 1.5
-	return mat
-
-func _on_phase_changed_recolor(phase: int, _day: int) -> void:
-	var urgent: bool = phase != GameManager.Phase.DAY
-	var color: Color = Color(1.0, 0.7, 0.15) if urgent else Color(0.25, 1.0, 0.35)
-	for indicator: Dictionary in _indicators:
-		if not bool(indicator["toward_exit"]):
-			continue
-		var mesh: CSGBox3D = indicator["mesh"] as CSGBox3D
-		var light: OmniLight3D = indicator["light"] as OmniLight3D
-		if mesh != null and mesh.material is StandardMaterial3D:
-			var mat: StandardMaterial3D = mesh.material as StandardMaterial3D
-			mat.albedo_color = color
-			mat.emission = color
-		if light != null:
-			light.light_color = color

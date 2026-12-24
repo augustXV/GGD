@@ -11,15 +11,42 @@
 [sub_resource type="GDScript" id="GDScript_boot"]
 script/source = "extends Node3D
 
+const PLAYER_SCENE := preload(\"res://scenes/player.tscn\")
+
 @onready var gen: ExpeditionGenerator = $NavigationRegion3D/ExpeditionGenerator
-@onready var player: Node3D = $Player
+@onready var base_player: PlayerController = $Player
+@onready var cam: IsoCameraRig = $IsoCamera
 
 func _ready() -> void:
 	var stats: Dictionary = gen.generate_floor(\"DEFAULT\")
 	print(\"Сгенерирован этаж вылазки: \", stats)
 	var spawn: Marker3D = gen.find_child(\"PlayerSpawnPoint\", true, false) as Marker3D
-	if spawn != null and player != null:
-		player.global_position = spawn.global_position
+	var spawn_pos: Vector3 = spawn.global_position if spawn != null else Vector3.ZERO
+
+	base_player.global_position = spawn_pos
+	var warden_data := ResidentData.new()
+	warden_data.resident_name = \"Управдом\"
+	warden_data.is_warden = true
+	base_player.resident_data = warden_data
+
+	var squad_bodies: Array[PlayerController] = [base_player]
+	var mate_names: Array[String] = [\"Прапорщик Громов\", \"Монолит-Демид\"]
+	var offsets: Array[Vector3] = [Vector3(-1.8, 0.0, 1.5), Vector3(1.8, 0.0, 1.5)]
+
+	for i: int in range(mate_names.size()):
+		var mate: PlayerController = PLAYER_SCENE.instantiate() as PlayerController
+		mate.camera_rig = cam
+		var r_data := ResidentData.new()
+		r_data.resident_name = mate_names[i]
+		mate.resident_data = r_data
+		add_child(mate)
+		mate.global_position = spawn_pos + offsets[i]
+		squad_bodies.append(mate)
+
+	var squad_mgr := SquadManager.new()
+	squad_mgr.name = \"SquadManager\"
+	add_child(squad_mgr)
+	squad_mgr.setup_squad(squad_bodies, cam, spawn_pos)
 "
 
 [sub_resource type="Environment" id="Environment_exp"]

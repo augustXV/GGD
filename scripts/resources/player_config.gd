@@ -3,6 +3,8 @@ extends Resource
 
 @export_group("Движение")
 @export var move_speed: float = 5.0
+@export var sprint_speed_mult: float = 1.65
+@export var sprint_noise_radius: float = 12.0
 @export var acceleration: float = 25.0
 @export var rotation_speed: float = 15.0
 
