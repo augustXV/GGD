@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 EconomyManager="*uid://dkqsalcgwdoxb"
 DialogueManager="*uid://cqtcln3rr4drg"
 GameManager="*res://scripts/autoload/game_manager.gd"
+PhysicsManager="*res://scripts/autoload/physics_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 ExpeditionManager="*res://scripts/autoload/expedition_manager.gd"
 

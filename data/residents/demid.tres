@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res"]
+
+[resource]
+script = ExtResource("1_res")
+resident_name = "Монолит-Демид"
+role_title = "Рекрут Купальни"
+default_dialogue_id = "demid_intro"
+ignore_fused_mines = true
+roster_category = "recruit"
+spawn_location = "betonvorot"

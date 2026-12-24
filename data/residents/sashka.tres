@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res"]
+
+[resource]
+script = ExtResource("1_res")
+resident_name = "Сашка"
+role_title = "Подросток"
+default_dialogue_id = "sashka_intro"
+raid_noise_mult = 0.75
+min_stress = 40.0
+sanity_cap = 60.0
+roster_category = "quest"
+spawn_location = "skvoznyaki"
+quest_required = "sashka_rescued"

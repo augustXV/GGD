@@ -18,18 +18,19 @@ const UNIQUE_ROOM_PATHS: Array[String] = [
 const LOOT_SCRIPT_PATH := "res://scripts/interactables/loot_container.gd"
 const EXIT_SCRIPT_PATH := "res://scripts/expedition/expedition_exit.gd"
 const ENEMY_SCENE_PATH := "res://scenes/enemy_possessed.tscn"
+const PHYSICAL_ENEMY_SCENE_PATH := "res://scenes/enemy_physics.tscn"
 const RESIDENT_SCENE_PATH := "res://scenes/resident.tscn"
 const RECRUIT_DATA_POOL: Array[String] = [
-	"res://data/residents/petya_data.tres",
-	"res://data/residents/zolotov_misha_data.tres",
-	"res://data/residents/zoya_data.tres",
-	"res://data/residents/arkasha_data.tres",
-	"res://data/residents/lifter_data.tres",
-	"res://data/residents/palych_data.tres",
-	"res://data/residents/klava_data.tres",
-	"res://data/residents/narek_data.tres",
+	"res://data/residents/petya.tres",
+	"res://data/residents/zolotov_misha.tres",
+	"res://data/residents/zoya.tres",
+	"res://data/residents/arkasha.tres",
+	"res://data/residents/lifter.tres",
+	"res://data/residents/palych.tres",
+	"res://data/residents/klava.tres",
+	"res://data/residents/narek.tres",
 ]
-const NINA_DATA_PATH := "res://data/residents/zolotova_nina_data.tres"
+const NINA_DATA_PATH := "res://data/residents/zolotova_nina.tres"
 const BACKGROUND_TICK: float = 1.0
 
 var sector_kind: String = "shallow"
@@ -91,13 +92,13 @@ func _configure_generator_pools() -> void:
 				generator.unique_faction_room_scenes.append(packed)
 
 	if sector_kind == "shallow":
-		generator.base_target_cells = 17
-		generator.size_variance = 0.20
-		generator.base_siren_time_sec = 210.0
+		generator.base_target_cells = 28
+		generator.size_variance = 0.25
+		generator.base_siren_time_sec = 315.0
 	elif sector_kind == "secret":
-		generator.base_target_cells = 14
-		generator.size_variance = 0.15
-		generator.base_siren_time_sec = 180.0
+		generator.base_target_cells = 28
+		generator.size_variance = 0.25
+		generator.base_siren_time_sec = 315.0
 	else:
 		generator.base_target_cells = 28
 		generator.size_variance = 0.25
@@ -182,6 +183,32 @@ func _setup_entry_and_rooms() -> void:
 			_entry_room = room
 			_configure_entry_exit(room)
 		_populate_room_loot(room)
+	_sync_legacy_cluster_aliases()
+
+func _sync_legacy_cluster_aliases() -> void:
+	var rooms: Array[ModularRoom] = _get_all_modular_rooms()
+	clusters.clear()
+	placements.clear()
+	for room: ModularRoom in rooms:
+		if room.category != ModularRoom.RoomCategory.ENTRY_LIFT:
+			clusters.append(room)
+	if clusters.is_empty():
+		return
+	entry_cluster = _entry_room
+	var target_count: int = 4 if sector_kind == "secret" else mini(5, maxi(3, clusters.size()))
+	var used: Array[Node3D] = []
+	for i: int in range(mini(target_count, clusters.size())):
+		var index: int = roundi(float(i) * float(clusters.size() - 1) / float(target_count - 1)) if target_count > 1 else 0
+		if index >= 0 and index < clusters.size() and not used.has(clusters[index]):
+			used.append(clusters[index])
+	for i: int in range(used.size()):
+		var links: Array[Dictionary] = []
+		if i + 1 < used.size():
+			links.append({"other": i + 1})
+		if i > 0:
+			links.append({"other": i - 1})
+		placements.append({"links": links})
+	clusters = used
 
 func _configure_entry_exit(entry_room: ModularRoom) -> void:
 	# Если в room_entry_lift.tscn стоит ElevatorEntry (который открывает меню старта вылазки),
@@ -204,6 +231,9 @@ func _populate_room_loot(room: ModularRoom) -> void:
 	for marker: Marker3D in room.loot_spawn_points:
 		if marker == null:
 			continue
+		var loot_generator := LootGenerator.new()
+		if randf() < 0.45:
+			loot_generator.spawn_room_loot(room, marker.global_position, 1.0)
 		var box_body := StaticBody3D.new()
 		box_body.set_script(loot_script)
 		box_body.set("display_name", "Контейнер сектора")
@@ -226,6 +256,25 @@ func _populate_factions_and_recruits() -> void:
 			_spawn_faction_anchor(room, faction_id)
 		if room.has_meta("spawn_hidden_recruit") and bool(room.get_meta("spawn_hidden_recruit")):
 			_spawn_hidden_recruit(room)
+	_ensure_initial_enemy()
+
+func _ensure_initial_enemy() -> void:
+	if _count_own_enemies() > 0:
+		return
+	if not ResourceLoader.exists(ENEMY_SCENE_PATH):
+		return
+	var candidates: Array[ModularRoom] = _get_non_entry_rooms()
+	if candidates.is_empty():
+		return
+	var room: ModularRoom = candidates[randi() % candidates.size()]
+	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
+	if enemy_packed == null:
+		return
+	var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
+	if enemy == null:
+		return
+	add_child(enemy)
+	enemy.global_position = _get_room_spawn_point(room)
 
 func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
 	if room.faction_anchor_points.is_empty():
@@ -246,11 +295,23 @@ func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
 	room.set_meta("faction_standing", standing)
 	if faction_id == "mutants" and ResourceLoader.exists(ENEMY_SCENE_PATH):
 		var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
-		var count: int = mini(2, expedition_config.max_enemies - _count_own_enemies())
-		for i: int in range(count):
-			var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
-			add_child(enemy)
-			enemy.global_position = anchor.global_position + Vector3(float(i) * 2.5, 0.2, 0.0)
+		if enemy_packed != null:
+			var count: int = mini(2, expedition_config.max_enemies - _count_own_enemies())
+			for i: int in range(count):
+				var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
+				add_child(enemy)
+				enemy.global_position = anchor.global_position + Vector3(float(i) * 2.5, 0.2, 0.0)
+	if ResourceLoader.exists(PHYSICAL_ENEMY_SCENE_PATH) and faction_id in ["mutants", "shatuny", "liquidators"]:
+		var enemy_scene: PackedScene = load(PHYSICAL_ENEMY_SCENE_PATH) as PackedScene
+		if enemy_scene != null:
+			var enemy: PhysicalEnemy = enemy_scene.instantiate() as PhysicalEnemy
+			if enemy != null:
+				if faction_id == "shatuny":
+					enemy.enemy_type = PhysicalEnemy.EnemyType.SHATUN
+				elif faction_id == "liquidators":
+					enemy.enemy_type = PhysicalEnemy.EnemyType.LIQUIDATOR
+				add_child(enemy)
+				enemy.global_position = anchor.global_position + Vector3(1.5, 0.2, 1.5)
 
 func _spawn_hidden_recruit(room: ModularRoom) -> void:
 	if room.recruit_hide_points.is_empty() or not ResourceLoader.exists(RESIDENT_SCENE_PATH):
@@ -271,7 +332,7 @@ func _spawn_hidden_recruit(room: ModularRoom) -> void:
 	_instantiate_recruit_npc(resident_packed, chosen_path, hide_marker.global_position)
 
 	# Парный спавн Дяди Миши Золотова и Нины Золотовой (считается за одну встречу по ТЗ v19.0)
-	if chosen_path.ends_with("zolotov_misha_data.tres") and ResourceLoader.exists(NINA_DATA_PATH):
+	if chosen_path.ends_with("zolotov_misha.tres") and ResourceLoader.exists(NINA_DATA_PATH):
 		_instantiate_recruit_npc(resident_packed, NINA_DATA_PATH, hide_marker.global_position + Vector3(1.4, 0.0, 0.6))
 
 func _instantiate_recruit_npc(packed: PackedScene, data_path: String, world_pos: Vector3) -> void:
@@ -281,6 +342,7 @@ func _instantiate_recruit_npc(packed: PackedScene, data_path: String, world_pos:
 	var res_data: Resource = load(data_path)
 	if res_data != null:
 		npc.set("data", res_data)
+	npc.set_meta("recruitable", true)
 	add_child(npc)
 	npc.global_position = world_pos
 

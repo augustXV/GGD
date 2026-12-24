@@ -136,6 +136,14 @@ func issue_command(cmd: SquadMateAI.Command) -> void:
 		_apply_shared_command_to(m_ai)
 
 func _dispatch_specialist_interact(leader: PlayerController) -> void:
+	if leader.is_carrying_heavy:
+		for node: Node in get_tree().get_nodes_in_group("heavy_cargo"):
+			var cargo: HeavyCargo = node as HeavyCargo
+			if cargo != null and cargo.carrier_front == leader:
+				cargo.throw_solo(-leader.visual_pivot.global_transform.basis.z)
+				active_command = SquadMateAI.Command.FOLLOW
+				EconomyManager.status_message.emit("Груз брошен.")
+				return
 	# 1. Приоритет: если рядом лежит раненый DOWNED, отправляем свободного напарника стабилизировать/поднять
 	for m: PlayerController in members:
 		var m_ai: SquadMateAI = m.get_node_or_null("SquadMateAI") as SquadMateAI
@@ -158,6 +166,36 @@ func _dispatch_specialist_interact(leader: PlayerController) -> void:
 		active_command = SquadMateAI.Command.FOLLOW
 		active_interact_target = null
 		EconomyManager.status_message.emit("Рядом нет целей для приказа отряду.")
+		return
+
+	var heavy: HeavyCargo = target_obj as HeavyCargo
+	if heavy != null and heavy.carry_type == HeavyCargo.CarryType.SOLO:
+		heavy.pickup_solo(leader)
+		return
+	if heavy != null and heavy.carry_type == HeavyCargo.CarryType.DUO:
+		if members.size() < 2:
+			active_command = SquadMateAI.Command.FOLLOW
+			EconomyManager.status_message.emit("Нужен напарник, чтобы поднять")
+			return
+		var rear: PlayerController = null
+		var rear_ai: SquadMateAI = null
+		for i: int in range(members.size()):
+			if i == leader_index:
+				continue
+			var candidate: PlayerController = members[i]
+			var candidate_ai: SquadMateAI = candidate.get_node_or_null("SquadMateAI") as SquadMateAI
+			if candidate_ai != null and not candidate_ai.is_downed and not candidate.is_carrying_heavy:
+				if rear == null or candidate.global_position.distance_to(heavy.global_position) < rear.global_position.distance_to(heavy.global_position):
+					rear = candidate
+					rear_ai = candidate_ai
+		if rear == null or rear_ai == null:
+			active_command = SquadMateAI.Command.FOLLOW
+			EconomyManager.status_message.emit("Нужен свободный напарник, чтобы поднять")
+			return
+		if heavy.pickup_duo(leader, rear):
+			rear_ai.set_command(SquadMateAI.Command.CARRY_DUO, heavy.global_position)
+			active_command = SquadMateAI.Command.CARRY_DUO
+			active_interact_target = heavy
 		return
 
 	var task_type: String = "carry" if target_obj.is_in_group("heavy_cargo") else "hack"

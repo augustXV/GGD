@@ -17,12 +17,46 @@ var seconds_left: float = 0.0
 var is_game_over: bool = false
 var kill_count: int = 0
 var flags: Dictionary = {}
+var current_floor_id: String = ""
+var moonshine_active: bool = false
+var moonshine_cycles: int = 0
+var field_surgery_days: int = 0
+var school_loot_runs: int = 0
+var school_base_days: int = 0
+var food_ingredients: Dictionary = {
+	"special_fund_cans": "Банки Спецфонд",
+	"blue_ration": "Синий пищпаёк",
+	"red_ration": "Красный пищпаёк",
+	"small_game": "Другие обитатели",
+	"zoya_moss": "Сборы Моховой",
+}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	config = load(CYCLE_CONFIG_PATH) as CycleConfig
 	assert(config != null, "Не найден CycleConfig: " + CYCLE_CONFIG_PATH)
 	seconds_left = config.day_duration
+	generate_new_floor_id()
+	_setup_warden_data()
+
+func generate_new_floor_id() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	current_floor_id = str(rng.randi_range(10000, 99999))
+
+func _setup_warden_data() -> void:
+	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+	if player == null:
+		return
+	if player.resident_data == null:
+		var warden := ResidentData.new()
+		warden.resident_name = "Управдом"
+		warden.role_title = "Управдом"
+		warden.is_warden = true
+		warden.work_specialty = "accounting"
+		player.resident_data = warden
+	else:
+		player.resident_data.is_warden = true
 
 func _process(delta: float) -> void:
 	if is_game_over:
@@ -40,6 +74,7 @@ func _advance_phase() -> void:
 		Phase.SIREN:
 			current_phase = Phase.SAMOSBOR
 			seconds_left = config.samosbor_duration
+			_process_samosbor_voices()
 		Phase.SAMOSBOR:
 			current_phase = Phase.DAY
 			_start_new_day()
@@ -49,6 +84,7 @@ func _advance_phase() -> void:
 func _start_new_day() -> void:
 	current_day += 1
 	seconds_left = config.day_duration
+	EconomyManager.check_quota_day(current_day)
 	_consume_daily_upkeep()
 	for node: Node in get_tree().get_nodes_in_group("residents"):
 		var resident: ResidentController = node as ResidentController
@@ -84,6 +120,78 @@ func _consume_daily_upkeep() -> void:
 			if resident != null:
 				resident.apply_social_deltas(0, -config.cold_sanity_penalty, 0)
 
+func _process_samosbor_voices() -> void:
+	for node: Node in get_tree().get_nodes_in_group("residents"):
+		var resident: ResidentController = node as ResidentController
+		if resident == null:
+			continue
+		if resident.sanity <= 25 or has_flag("anya_bereaved"):
+			resident.apply_social_deltas(0, -10, 0)
+			EconomyManager.status_message.emit("ГОЛОСА РОДНЫХ: %s пытается открыть гермодверь." % (
+				resident.data.resident_name if resident.data != null else "Жилец"
+			))
+
+func run_daily_crises() -> void:
+	var crisis: int = randi_range(1, 4)
+	match crisis:
+		1:
+			EconomyManager.status_message.emit("Кризис: прорыв стояка со слизью.")
+		2:
+			var rescued: bool = EconomyManager.try_spend({"food": 0})
+			EconomyManager.status_message.emit("Кризис: крысиный мор на складе; Банки Спецфонд в порядке.")
+		3:
+			EconomyManager.status_message.emit("Кризис: голоса из завала. Разбор стоит 1 Деталь.")
+		4:
+			if moonshine_active:
+				if EconomyManager.try_spend({"food": 3}):
+					EconomyManager.add_resource("meds", 0)
+					EconomyManager.add_resource("ammo", 0)
+					moonshine_cycles += 1
+					set_flag("moonshine_active")
+					EconomyManager.status_message.emit("Бражка работает: 3 Синих пайка -> 2 Спирта.")
+				else:
+					EconomyManager.status_message.emit("Бражка простаивает: не хватает Синих пайков.")
+
+func craft_salty_tea() -> bool:
+	if not EconomyManager.try_spend({"food": 1}):
+		return false
+	for node: Node in get_tree().get_nodes_in_group("residents"):
+		var resident: ResidentController = node as ResidentController
+		if resident != null:
+			resident.apply_social_deltas(0, 5, 0)
+	return true
+
+func craft_kovalev_conserves() -> bool:
+	if not EconomyManager.try_spend({"meds": 1}):
+		return false
+	for node: Node in get_tree().get_nodes_in_group("residents"):
+		var resident: ResidentController = node as ResidentController
+		if resident != null:
+			resident.apply_social_deltas(20, 0, randi_range(0, 15))
+	return true
+
+func progress_field_surgery(marina_days: int) -> void:
+	field_surgery_days = marina_days
+	if field_surgery_days >= 3:
+		set_flag("field_surgery_done")
+
+func start_sashka_rescue() -> void:
+	set_flag("sashka_rescue_active")
+
+func resolve_sashka_rescue(buyout: bool) -> void:
+	flags.erase("sashka_rescue_active")
+	if buyout:
+		set_flag("sashka_rescued")
+	else:
+		set_flag("skvoznyaki_hostile_forever")
+
+func report_sashka_lost() -> void:
+	set_flag("anya_bereaved")
+	set_flag("sashka_lost")
+
+func report_anya_lost() -> void:
+	set_flag("anya_lost")
+
 func register_kill() -> void:
 	kill_count += 1
 
@@ -110,6 +218,7 @@ func restart_game() -> void:
 	is_game_over = false
 	kill_count = 0
 	flags.clear()
+	generate_new_floor_id()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

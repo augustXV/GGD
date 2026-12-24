@@ -13,6 +13,7 @@ enum Command {
 	HOLD,       ## X — «Держать позицию» (занятие ближайшего укрытия, круговая оборона)
 	INTERACT,   ## C — «Взаимодействовать / Тащить» (профильный специалист или носильщик)
 	RETREAT,    ## V — «Отход к лифту!» (спринт к эвакуации с выносом раненых)
+	CARRY_DUO,  ## Позади ведущего при переносе HeavyCargoDuo
 }
 
 const DOWNED_BASE_TIME: float = 90.0
@@ -260,6 +261,15 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 					if _flat_dist(body.global_position, dest) <= 2.1 and interact_target.has_method("interact"):
 						interact_target.call("interact", body)
 						current_command = Command.FOLLOW
+			Command.CARRY_DUO:
+				var duo_leader: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+				if duo_leader != null:
+					var forward: Vector3 = -duo_leader.visual_pivot.global_transform.basis.z
+					forward.y = 0.0
+					if forward.length_squared() > 0.001:
+						dest = duo_leader.global_position - forward.normalized() * 1.6
+					else:
+						dest = duo_leader.global_position
 			Command.RETREAT:
 				dest = evac_position
 				want_sprint = not body.is_carrying_heavy
@@ -293,7 +303,7 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 		var base_dir: Vector3 = dir.normalized() if dir.length_squared() > 0.001 else Vector3.ZERO
 		dir = _apply_doorway_whiskers((base_dir + sep_vec * 1.4).normalized())
 		var char_mult: float = body.resident_data.raid_speed_mult if body.resident_data != null else 1.0
-		var heavy_mult: float = 0.70 if body.is_carrying_heavy else 1.0
+		var heavy_mult: float = 0.50 if current_command == Command.CARRY_DUO else (0.65 if body.is_carrying_heavy else 1.0)
 		var stance_mult: float = body.config.sprint_speed_mult if want_sprint else (body.config.crouch_speed_mult if body.is_crouching else 1.0)
 		# Небольшой бонус +8% при догоне слота, чтобы ведомые не отставали от Лидера
 		var catchup_mult: float = 1.08 if current_command == Command.FOLLOW else 1.0

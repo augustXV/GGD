@@ -21,6 +21,9 @@ func _load_dialogues() -> void:
 	if parsed is Dictionary:
 		_dialogues = parsed as Dictionary
 
+func has_dialogue(dialogue_id: String) -> bool:
+	return not dialogue_id.is_empty() and _dialogues.has(dialogue_id)
+
 func start_dialogue(dialogue_id: String, resident: ResidentController = null) -> void:
 	if not _dialogues.has(dialogue_id):
 		push_warning("Диалог не найден: " + dialogue_id)

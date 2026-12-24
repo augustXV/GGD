@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1_exp")
-room_size = 12.0
-doorway_width = 3.0
-wall_height = 2.6
+room_size = 42.0
+doorway_width = 3.6
+wall_height = 3.6
 sector_offset = Vector3(2000, 0, 2000)
 shallow_min_rooms = 5
 shallow_max_rooms = 7

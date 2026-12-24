@@ -740,5 +740,80 @@
 				"result_message": ""
 			}
 		]
+	},
+	"vitya_intro": {
+		"speaker": "Витя",
+		"text": "Проводку перебрал на совесть, Управдом. Только в темноте коридор не люблю — Ламповики на свет кидаются.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"demid_intro": {
+		"speaker": "Монолит-Демид",
+		"text": "Не топчись. Плита гудит и трещина под левой ногой идёт. Сидеть тихо, держать вес — не разжижаться.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"zhora_intro": {
+		"speaker": "Жора Манометр",
+		"text": "Стояк починю бесплатно, но маховик до упора не крутите. По ГОСТу пол-оборота назад.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"shnyr_intro": {
+		"speaker": "Шнырь",
+		"text": "Не кипишуй, начальник. Три Синих пайка — две бутылки спирта. Бражка от людей пыхтит поменьше.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"kostya_intro": {
+		"speaker": "Костя Фильтр",
+		"text": "Я живой, не Потеряшка. Шлюз захлопнули перед носом. Заберите меня, прежде чем в НИИ «Слизи» отправят.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"sashka_intro": {
+		"speaker": "Сашка",
+		"text": "Анька рядом должна быть. Куда донести или пролезть — свистните. Я тихо могу.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"zoya_intro": {
+		"speaker": "Зоя Моховая",
+		"text": "Сборы сушу и настойку ставлю. Не трогайте мох голыми руками — на коже Фон остаётся.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"arkasha_intro": {
+		"speaker": "Аркаша Чертёжник",
+		"text": "Контуры секторов я переношу в блокнот. Схема, прокладка, тайник — всё трёмся.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"lifter_intro": {
+		"speaker": "Михаил Саныч Лифтёр",
+		"text": "Лебёдку проверю и кран поставлю. Перед сиреной в шахту не лезу — рвёт тросом.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"palych_intro": {
+		"speaker": "Палыч Рубанок",
+		"text": "Деталь держит и так. Дешёвый самопал соберу медленно, но не казённую деталь потрачу.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"klava_intro": {
+		"speaker": "Клавдия Клава",
+		"text": "Жить буду одна. Для Сашки раскладушку поставлю у стены, но его в мою комнату без дела не пущу.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"narek_intro": {
+		"speaker": "Повар Нарек",
+		"text": "Банки Спецфонд железом прогрызут не скоро. Синие пайки спасу и суп сварю.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"petya_intro": {
+		"speaker": "Петя",
+		"text": "Тише. Я не враг. Меня слышно не будет — я ни одной жестянки не задену.",
+		"choices": [{"label": "Позвать на этаж", "cost": {}, "sanity_delta": 5, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "set_flags": ["petya_recruited"], "next_dialogue": "", "result_message": "Петя присоединится к базе."}, {"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"zolotov_misha_intro": {
+		"speaker": "Дядя Миша Золотов",
+		"text": "Тридцать лет за таким столом отсидел. Контур крепкий, но смены кое-где переставить надо.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 0, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
+	},
+	"zolotova_nina_intro": {
+		"speaker": "Нина Золотова",
+		"text": "Доброе утро. Кипятку согрела — присаживайтесь хоть на минуту. Дед рядом, всё будет ладно.",
+		"choices": [{"label": "Уйти", "cost": {}, "sanity_delta": 5, "hunger_delta": 0, "contamination_delta": 0, "reward": {}, "next_dialogue": "", "result_message": ""}]
 	}
 }

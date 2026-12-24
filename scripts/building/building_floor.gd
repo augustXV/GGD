@@ -33,6 +33,7 @@ func _ready() -> void:
 	if systems_config == null:
 		systems_config = load(SYSTEMS_CONFIG_PATH) as SystemsConfig
 	assert(systems_config != null, "Не найден SystemsConfig: " + SYSTEMS_CONFIG_PATH)
+	_apply_canon_geometry()
 	_collect_lights(self)
 	if not has_stairwell_hole:
 		var hole: CSGBox3D = get_node_or_null("MeshFloor/StairwellHole") as CSGBox3D
@@ -42,10 +43,28 @@ func _ready() -> void:
 		_build_base_navmesh()
 	_paint_base_walls()
 
+func _apply_canon_geometry() -> void:
+	for child: Node in get_children():
+		_apply_wall_height(child)
+
+func _apply_wall_height(node: Node) -> void:
+	if node is CSGBox3D:
+		var wall: CSGBox3D = node as CSGBox3D
+		var name: String = wall.name
+		if name.begins_with("Wall_") or name.begins_with("B_") or name.begins_with("P_") or \
+		name.begins_with("IP") or name.begins_with("CL_") or name.begins_with("CR_") or \
+		name.begins_with("CV_"):
+			wall.position.y = 1.8
+			wall.size.y = FloorLayout.WALL_HEIGHT
+	for child: Node in node.get_children():
+		_apply_wall_height(child)
+
 func _paint_base_walls() -> void:
 	for child: Node in get_children():
 		var node_name: String = child.name
-		if node_name.begins_with("Wall_") or node_name.begins_with("CR_") or node_name.begins_with("CL_") or node_name.begins_with("CV_"):
+		if node_name.begins_with("Wall_"):
+			WallMaterialLibrary.paint(child, "wall_shared_concrete_panel")
+		elif node_name.begins_with("CR_") or node_name.begins_with("CL_") or node_name.begins_with("CV_"):
 			WallMaterialLibrary.paint(child, "wall_base_hallway_teal")
 		elif node_name.begins_with("B_") or node_name.begins_with("P_") or node_name.begins_with("IP_"):
 			WallMaterialLibrary.paint(child, "wall_base_apartment_wallpaper")

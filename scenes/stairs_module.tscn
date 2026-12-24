@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://b4jikl3wlktfg"]
+[gd_scene format=3 uid="uid://b3ci2t2kthhyp"]
 
-[ext_resource type="Script" uid="uid://nsyeflpr6v8m" path="res://scripts/building/stairs_module.gd" id="1_n5v4v"]
+[ext_resource type="Script" path="res://scripts/building/stairs_module.gd" id="1_n5v4v"]
 [ext_resource type="Resource" uid="uid://cq431f77ulcs4" path="res://data/default_building_config.tres" id="2_7mxj2"]
 [ext_resource type="Script" uid="uid://idg61a557lgv" path="res://scripts/building/floor_trigger.gd" id="3_k2hp6"]
 

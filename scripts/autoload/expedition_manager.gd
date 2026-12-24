@@ -21,12 +21,31 @@ var _return_position: Vector3 = Vector3.ZERO
 var _return_parent: Node = null
 var _building_manager: BuildingManager = null
 var _camera_rig: IsoCameraRig = null
+var _last_synced_phase: int = -1
 
 
 func _ready() -> void:
 	config = load(CONFIG_PATH) as ExpeditionConfig
 	assert(config != null, "Не найден ExpeditionConfig: " + CONFIG_PATH)
 	GameManager.phase_changed.connect(_on_phase_changed)
+
+func _process(_delta: float) -> void:
+	if not is_expedition_active:
+		_last_synced_phase = -1
+		return
+	if int(GameManager.current_phase) == _last_synced_phase:
+		return
+	_last_synced_phase = int(GameManager.current_phase)
+	sync_threat_phase()
+
+func sync_threat_phase() -> void:
+	match GameManager.current_phase:
+		GameManager.Phase.SIREN:
+			threat_level = 1
+		GameManager.Phase.SAMOSBOR:
+			threat_level = 2
+		_:
+			threat_level = 0
 
 func get_elevator_profiles() -> Array[Dictionary]:
 	return [
@@ -64,7 +83,7 @@ func get_secret_profile() -> Dictionary:
 		"rooms_max": config.secret_max_rooms,
 	}
 
-func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = []) -> bool:
+func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = [], include_warden: bool = true) -> bool:
 	if is_expedition_active:
 		EconomyManager.status_message.emit("Вы уже в вылазке. Эвакуация — через точку входа.")
 		return false
@@ -78,6 +97,8 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	if profile.is_empty():
 		return false
 	var cost: Dictionary = profile.get("cost", {}).duplicate()
+	if cost.has("fuel") and _has_lifter_on_base():
+		cost["fuel"] = maxi(1, int(cost["fuel"]) - 1)
 	if not cost.is_empty() and not EconomyManager.try_spend(cost):
 		EconomyManager.status_message.emit("Не хватает ресурсов: %s" % EconomyManager.format_bundle(cost))
 		return false
@@ -91,6 +112,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	_building_manager.add_child(sector)
 	sector.global_position = config.sector_offset
 	sector.build(profile_id, config, biome_id)
+	sector.global_position = config.sector_offset
 	_building_manager.register_expedition_sector(sector)
 
 	active_sector = sector
@@ -102,7 +124,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 
 	player.is_input_locked = true
 	player.velocity = Vector3.ZERO
-	_teleport_squad_after_physics_ready(sector, player, squad_roster)
+	_teleport_squad_after_physics_ready(sector, player, squad_roster, include_warden)
 
 	expedition_started.emit(str(profile.get("title", "Сектор")))
 	EconomyManager.status_message.emit("Вылазка: %s (~%d с до Сирены). Успейте к лифту!" % [
@@ -116,6 +138,8 @@ func evacuate() -> void:
 	if not is_expedition_active:
 		return
 	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+	_recover_downed_at_elevator(player)
+	_restore_sector_recruits_to_base()
 	if player != null and _return_parent != null:
 		player.reparent(_return_parent)
 		player.global_position = _return_position
@@ -159,9 +183,11 @@ func _cleanup() -> void:
 	threat_level = 0
 	_return_parent = null
 
-func _setup_expedition_squad(sector: ExpeditionSector, warden_body: PlayerController, roster: Array[ResidentData]) -> void:
+func _setup_expedition_squad(sector: ExpeditionSector, warden_body: PlayerController, roster: Array[ResidentData], include_warden: bool) -> void:
 	var entry_pos: Vector3 = sector.get_entry_position()
-	var squad_bodies: Array[PlayerController] = [warden_body]
+	var squad_bodies: Array[PlayerController] = []
+	if include_warden and warden_body != null:
+		squad_bodies.append(warden_body)
 	var offsets: Array[Vector3] = [Vector3(-1.8, 0.0, 1.5), Vector3(1.8, 0.0, 1.5)]
 
 	var active_roster: Array[ResidentData] = roster.duplicate()
@@ -172,7 +198,8 @@ func _setup_expedition_squad(sector: ExpeditionSector, warden_body: PlayerContro
 				active_roster.append(res.data)
 
 	var player_packed: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene
-	for i: int in range(mini(2, active_roster.size())):
+	var mate_limit: int = 2 if include_warden else 3
+	for i: int in range(mini(mate_limit, active_roster.size())):
 		var mate: PlayerController = player_packed.instantiate() as PlayerController
 		mate.camera_rig = _camera_rig
 		mate.resident_data = active_roster[i]
@@ -226,15 +253,53 @@ func _find_building_manager_recursive(node: Node) -> BuildingManager:
 			return found
 	return null
 
-func _teleport_squad_after_physics_ready(sector: ExpeditionSector, player: PlayerController, squad_roster: Array[ResidentData]) -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+func _teleport_squad_after_physics_ready(sector: ExpeditionSector, player: PlayerController, squad_roster: Array[ResidentData], include_warden: bool) -> void:
 	if not is_instance_valid(sector) or not is_instance_valid(player):
 		return
-	player.reparent(sector)
-	player.global_position = sector.get_entry_position() + Vector3(0.0, 0.25, 0.0)
-	player.velocity = Vector3.ZERO
+	if include_warden:
+		player.reparent(sector)
+		player.global_position = sector.get_entry_position() + Vector3(0.0, 0.25, 0.0)
+		player.velocity = Vector3.ZERO
 	player.is_input_locked = false
 	if _camera_rig != null:
 		_camera_rig.travel_to_floor(sector.floor_index)
-	_setup_expedition_squad(sector, player, squad_roster)
+	_setup_expedition_squad(sector, player, squad_roster, include_warden)
+
+func _restore_sector_recruits_to_base() -> void:
+	if active_sector == null or _return_parent == null:
+		return
+	var index: int = 0
+	for node: Node in active_sector.get_children():
+		var resident: ResidentController = node as ResidentController
+		if resident == null or resident.data == null:
+			continue
+		if not bool(resident.get_meta("recruitable", false)):
+			continue
+		resident.reparent(_return_parent)
+		resident.global_position = _return_position + Vector3(float(index) * 1.2, 0.0, 1.2)
+		resident.set_home(resident.global_position)
+		index += 1
+
+func _has_lifter_on_base() -> bool:
+	for node: Node in get_tree().get_nodes_in_group("residents"):
+		var resident: ResidentController = node as ResidentController
+		if resident != null and resident.data != null:
+			if resident.data.resident_name.contains("Михаил Саныч") or resident.data.resident_name.contains("Лифтёр"):
+				return true
+	return false
+
+func _recover_downed_at_elevator(player: PlayerController) -> void:
+	if active_sector == null or player == null:
+		return
+	var entry_pos: Vector3 = active_sector.get_entry_position()
+	for mate: PlayerController in _spawned_mates:
+		if not is_instance_valid(mate):
+			continue
+		var ai: SquadMateAI = mate.get_node_or_null("SquadMateAI") as SquadMateAI
+		if ai == null or not ai.is_downed:
+			continue
+		if ai.being_carried_by != null or mate.global_position.distance_to(entry_pos) <= 4.0:
+			ai.is_downed = false
+			ai.downed_timer = 0.0
+			ai.downed_state_changed.emit(mate, false)
+			EconomyManager.status_message.emit("%s спасён в лифте." % ai._get_display_name())

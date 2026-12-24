@@ -45,6 +45,7 @@ func _ready() -> void:
 		current_dialogue_id = data.default_dialogue_id
 	if interactable != null:
 		interactable.resident = self
+		interactable._notify_prompt_updated()
 	GameManager.phase_changed.connect(_on_phase_changed_home)
 
 	call_deferred("_init_patrol")
@@ -115,8 +116,12 @@ func _go_to_next_patrol_point() -> void:
 		_wait_timer = wait_time_at_point
 
 func open_conversation() -> void:
-	if not current_dialogue_id.is_empty():
+	if DialogueManager.has_dialogue(current_dialogue_id):
 		DialogueManager.start_dialogue(current_dialogue_id, self)
+	else:
+		EconomyManager.status_message.emit("У %s нет диалога в картотеке." % (
+			data.resident_name if data != null else "этого персонажа"
+		))
 
 func apply_social_deltas(d_hunger: int, d_sanity: int, d_contam: int) -> void:
 	hunger = clampi(hunger + d_hunger, 0, 100)

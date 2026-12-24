@@ -27,6 +27,9 @@ func interact(_actor: Node3D) -> void:
 		return
 	is_looted = true
 	EconomyManager.add_bundle(loot_items)
+	for i: int in range(mini(3, loot_items.size())):
+		var physical: RigidBody3D = PhysicsManager.spawn_loot(get_parent(), global_position + Vector3.UP * 1.0)
+		physical.name = "PhysicalLoot_%d" % i
 	EconomyManager.status_message.emit("Найдено: %s" % EconomyManager.format_bundle(loot_items))
 	if not bonus_find.is_empty():
 		EconomyManager.add_bundle(bonus_find)

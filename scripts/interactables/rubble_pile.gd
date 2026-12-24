@@ -23,4 +23,5 @@ func interact(_actor: Node3D) -> void:
 		EconomyManager.status_message.emit("Завал расчищен. Квартиру можно оборудовать или оставить под заселение.")
 	if target_slot != null:
 		target_slot.mark_occupied("")
+	PhysicsManager.spawn_debris(get_parent(), global_position, 6, 15.0, 7.0)
 	queue_free()

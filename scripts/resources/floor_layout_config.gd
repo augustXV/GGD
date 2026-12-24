@@ -18,8 +18,3 @@ extends Resource
 
 @export_group("Простор (резервные койки)")
 @export var spacious_sanity_per_tick: int = 1
-
-@export_group("Спавн из лестничного завала (Самосбор)")
-@export var stair_spawn_interval: float = 8.0
-@export var stair_spawn_count: int = 2
-@export var stair_spawn_max: int = 6

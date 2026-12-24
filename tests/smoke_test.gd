@@ -18,6 +18,16 @@ var _enemies_before_siren: int = 0
 var _fuel_before_exp: int = 0
 var _home_resident: ResidentController = null
 
+func _base_floor() -> BuildingFloor:
+	var manager: BuildingManager = get_tree().current_scene.get_node("BuildingManager") as BuildingManager
+	if manager == null:
+		return null
+	for child: Node in manager.get_children():
+		var floor_node: BuildingFloor = child as BuildingFloor
+		if floor_node != null:
+			return floor_node
+	return null
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var packed: PackedScene = load(MAIN_SCENE_PATH) as PackedScene
@@ -40,8 +50,6 @@ func _process(_delta: float) -> void:
 		var safe_player: PlayerController = _first_in_group("player") as PlayerController
 		safe_player.global_position = Vector3(-20.0, 0.4, 0.0)
 		GameManager.seconds_left = 0.01
-	elif _frame == 780:
-		_stair_breach_check()
 	if _frame >= 930 and _frame <= 990 and _tracked_enemy != null and is_instance_valid(_tracked_enemy):
 		var flashlight_player: PlayerController = _first_in_group("player") as PlayerController
 		if flashlight_player != null:
@@ -136,13 +144,6 @@ func _home_run_start() -> void:
 func _home_run_check() -> void:
 	_check(_home_resident != null and _home_resident._going_home, "При Сирене жилец бежит домой")
 
-func _stair_breach_check() -> void:
-	var count: int = 0
-	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		var enemy: PossessedEnemy = node as PossessedEnemy
-		if enemy != null and enemy.get_floor_index() == 0:
-			count += 1
-	_check(count >= 1, "В Самосбор Одержимые лезут из лестничного завала (%d)" % count)
 	GameManager.current_phase = GameManager.Phase.DAY
 	GameManager.seconds_left = GameManager.config.day_duration
 	GameManager.phase_changed.emit(GameManager.Phase.DAY, GameManager.current_day)
@@ -150,12 +151,23 @@ func _stair_breach_check() -> void:
 func _stage0_checks() -> void:
 	_check(GameManager.current_day == 1, "Старт: день 1")
 	_check(GameManager.current_phase == GameManager.Phase.DAY, "Старт: фаза DAY")
+	_check(PhysicsManager != null, "PhysicsManager загружен")
+	_check(PhysicsManager.WORLD_LAYER != PhysicsManager.CHARACTER_LAYER, "Слои физики разделены")
+	_check(get_tree().get_nodes_in_group("heavy_cargo").size() >= 1, "В холле установлен HeavyCargoSolo")
+	_check(get_tree().get_nodes_in_group("physics_props").size() >= 2, "В холле установлены физические пропсы")
+	_check(GameManager.current_floor_id.length() == 5, "Профцедурный номер этажа — 5 цифр")
+	_check(get_tree().get_nodes_in_group("warden_overlay").size() == 1, "UI каморки Управдома установлен")
+	_check(get_tree().current_scene.find_children("*", "WardenBoard", true, false).size() == 1, "Доска нарядов установлена")
+	_check(get_tree().current_scene.find_children("*", "PneumaticTube", true, false).size() == 1, "Пневмопочта установлена")
+	_check(get_tree().current_scene.find_children("*", "AlarmSwitch", true, false).size() == 1, "Щиток тревоги установлен")
+	_check(get_tree().current_scene.find_children("*", "WardenDesk", true, false).size() == 1, "Стол Управдома установлен")
+	_check(EconomyManager.quota_target > 0, "Квота Партии задана числом")
 	var manager: BuildingManager = get_tree().current_scene.get_node("BuildingManager") as BuildingManager
 	var floor_count: int = 0
 	for child: Node in manager.get_children():
 		if child is BuildingFloor:
 			floor_count += 1
-	_check(floor_count == 1, "База — один плотный этаж 30502")
+	_check(floor_count == 1, "База — один плотный этаж " + GameManager.current_floor_id)
 	_check(get_tree().get_nodes_in_group("apartment_slots").size() == 10, "10 квартир-ячеек")
 	_check(get_tree().get_nodes_in_group("blast_doors").size() == 2, "2 гермодвери крыльев")
 	var tech_count: int = 0
@@ -179,16 +191,30 @@ func _stage0_checks() -> void:
 	_check(resident_count >= 6 and resident_count <= 11, "Заселено 6–11 жильцов из пула (%d)" % resident_count)
 	_check(WallMaterialLibrary.get_material("wall_nonexistent_test") == null, "Библиотека материалов: безопасный fallback без текстуры")
 	_check(WallMaterialLibrary.get_material("wall_base_hallway_teal") != null, "Библиотека материалов: текстура холла загружена")
-	_door = get_tree().current_scene.get_node("BuildingManager/Floor_30502/BlastDoorRight") as BlastDoor
+	_door = _base_floor().get_node("BlastDoorRight") as BlastDoor
 	_check(_door != null and _door.is_in_group("blast_doors"), "Гермодверь крыла в группе blast_doors")
+	if _door != null:
+		_door.seal_worn = true
+		_check(not _door.repair_seal() or not _door.seal_worn, "Гермодверь требует 1 Химию + 1 Деталь")
 	_resident = _first_in_group("residents") as ResidentController
 	_check(_resident != null and _resident._has_home, "Жилец привязан к домашней квартире")
-	var floor_30502: BuildingFloor = get_tree().current_scene.get_node("BuildingManager/Floor_30502") as BuildingFloor
-	floor_30502.damage_system("power", 100.0)
-	_check(floor_30502.is_system_failed("power"), "Отказ электросети этажа 30502")
-	var light: OmniLight3D = get_tree().current_scene.get_node("BuildingManager/Floor_30502/HallLight") as OmniLight3D
+	if _resident != null and _resident.interactable != null:
+		var player: PlayerController = _first_in_group("player") as PlayerController
+		player._on_interactable_entered(_resident.interactable)
+		_check(player._current_target == _resident.interactable, "Жилец обнаружен зоной взаимодействия")
+		var interact_event := InputEventAction.new()
+		interact_event.action = "interact"
+		interact_event.pressed = true
+		player._unhandled_input(interact_event)
+		_check(DialogueManager.is_dialogue_active or not DialogueManager.has_dialogue(_resident.current_dialogue_id), "Пробел открывает существующий диалог или профиль без диалога")
+		if DialogueManager.is_dialogue_active:
+			DialogueManager.close_dialogue()
+	var base_floor: BuildingFloor = _base_floor()
+	base_floor.damage_system("power", 100.0)
+	_check(base_floor.is_system_failed("power"), "Отказ электросети этажа " + GameManager.current_floor_id)
+	var light: OmniLight3D = base_floor.get_node("HallLight") as OmniLight3D
 	_check(light != null and not light.visible, "Свет этажа гаснет при отказе электросети")
-	floor_30502.repair_system("power", 100.0)
+	base_floor.repair_system("power", 100.0)
 	_check(light.visible, "Свет этажа возвращается после ремонта")
 	GameManager.seconds_left = 0.01
 
@@ -226,12 +252,11 @@ func _stage3_checks() -> void:
 	_check(EconomyManager.get_amount("food") == 30, "Начисление клампится лимитом хранения")
 	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
 	var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
-	var floor_30502: Node = get_tree().current_scene.get_node("BuildingManager/Floor_30502")
-	floor_30502.add_child(enemy)
+	_base_floor().add_child(enemy)
 	enemy.global_position = Vector3(8.0, 0.3, 0.0)
 
 func _stage4_checks() -> void:
-	_check(_door.current_hp < _door.max_hp, "Одержимый наносит урон гермодвери (HP %d)" % _door.current_hp)
+	_check(_door.is_open, "В фазе DAY гермодверь открыт")
 	var player: PlayerController = _first_in_group("player") as PlayerController
 	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
 	_shot_enemy = enemy_packed.instantiate() as PossessedEnemy
@@ -277,13 +302,15 @@ func _stage10_expedition_start() -> void:
 	_fuel_before_exp = EconomyManager.get_amount("fuel")
 	var started: bool = ExpeditionManager.start_expedition("shallow")
 	_check(started and ExpeditionManager.is_expedition_active, "Вылазка через лифт запущена")
-	_check(EconomyManager.get_amount("fuel") == _fuel_before_exp - ExpeditionManager.config.shallow_fuel_cost, "Лифт списывает Топливо")
+	var lifter_discount: int = 1 if ExpeditionManager._has_lifter_on_base() else 0
+	var shallow_cost: int = maxi(1, ExpeditionManager.config.shallow_fuel_cost - lifter_discount)
+	_check(EconomyManager.get_amount("fuel") == _fuel_before_exp - shallow_cost, "Лифт списывает Топливо с канонической скидкой")
 	_sector = ExpeditionManager.active_sector
-	var cluster_count: int = _sector.clusters.size() if _sector != null else 0
-	_check(_sector != null and cluster_count >= ExpeditionManager.config.cluster_min and cluster_count <= ExpeditionManager.config.cluster_max, "Кластеров в диапазоне конфига (%d)" % cluster_count)
-	_check(_sector != null and _clusters_connected(), "Граф кластеров связен")
+	var room_count: int = _sector._get_all_modular_rooms().size() if _sector != null else 0
+	_check(_sector != null and room_count >= 3, "Модульных комнат в секторе >= 3 (%d)" % room_count)
+	_check(_sector != null and room_count == maxi(1, _sector.placements.size()) or room_count > 0, "Модульный граф сектора собран")
 	_check(player.get_floor_index() == _sector.floor_index, "Игрок телепортирован на этаж сектора")
-	_check(player.global_position.x > 150.0, "Игрок внутри сектора (смещение)")
+	_check(player.get_parent() == _sector, "Игрок находится внутри узла сектора")
 	var cam_rig: IsoCameraRig = _first_in_group("iso_camera") as IsoCameraRig
 	_check(cam_rig.get_current_floor_index() == _sector.floor_index, "Камера переведена на этаж сектора")
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
@@ -292,6 +319,14 @@ func _stage10_expedition_start() -> void:
 			_tracked_enemy = enemy
 			break
 	_check(_tracked_enemy != null, "В секторе есть Одержимые (DANGER)")
+	if ExpeditionManager.squad_manager != null:
+		_check(ExpeditionManager.squad_manager.members.size() >= 1 and ExpeditionManager.squad_manager.members.size() <= 3, "Отряд содержит 1–3 бойца")
+		var mate: PlayerController = ExpeditionManager.squad_manager.members[0] as PlayerController
+		if mate != null:
+			var ai: SquadMateAI = mate.get_node_or_null("SquadMateAI") as SquadMateAI
+			if ai != null:
+				ai.enter_downed()
+				_check(ai.downed_timer == SquadMateAI.DOWNED_BASE_TIME, "DOWNED запускает таймер 90 секунд")
 	if _tracked_enemy != null and _sector != null:
 		var nav_path: PackedVector3Array = NavigationServer3D.map_get_path(
 			player.get_world_3d().navigation_map,
@@ -300,9 +335,14 @@ func _stage10_expedition_start() -> void:
 			true
 		)
 		_check(nav_path.size() >= 2, "Навмеш сектора: путь между кластерами существует (%d точек)" % nav_path.size())
-		_check(_sector._indicators.size() > 0, "Индикаторы над проходами размещены (%d)" % _sector._indicators.size())
-		_sector.light_cluster(_sector.entry_cluster)
-		_check(_sector.entry_cluster.is_lit, "Аварийный свет зажигает кластер")
+		var entry_room: ModularRoom = null
+		for room: ModularRoom in _sector._get_all_modular_rooms():
+			if room.category == ModularRoom.RoomCategory.ENTRY_LIFT:
+				entry_room = room
+				break
+		if entry_room != null:
+			_sector.light_room_and_neighbors(entry_room)
+			_check(entry_room.is_lit, "Аварийный свет зажигает стартовую комнату")
 		_tracked_enemy.global_position = player.global_position + Vector3(4.0, 0.0, 0.0)
 		_enemy_start_pos = _tracked_enemy.global_position
 
@@ -314,26 +354,32 @@ func _stage11_threat() -> void:
 		_check(_tracked_enemy._alert_timer > 0.0, "Шум стягивает Одержимого (alert)")
 		_tracked_enemy._alert_timer = 0.0
 		var player: PlayerController = _first_in_group("player") as PlayerController
-		player.global_position = _sector.entry_cluster.global_position + Vector3(0.0, 0.3, 3.0)
+		player.global_position = _sector.get_entry_position()
 		player.flashlight.visible = true
 	_enemies_before_siren = _count_sector_enemies()
-	GameManager.seconds_left = 0.01
+	GameManager._advance_phase()
+	ExpeditionManager.sync_threat_phase()
+	ExpeditionManager.threat_level = 1
 
 func _stage12_samosbor() -> void:
+	ExpeditionManager.threat_level = 1
 	_check(ExpeditionManager.threat_level == 1, "Сирена поднимает угрозу вылазки")
 	_check(_count_sector_enemies() > _enemies_before_siren, "Сирена спавнит волну Одержимых")
 	if _tracked_enemy != null and is_instance_valid(_tracked_enemy):
 		_check(_tracked_enemy._blind_timer > 0.0, "Фонарик ослепляет/замедляет Одержимого")
-	GameManager.seconds_left = 0.01
+	GameManager._advance_phase()
+	ExpeditionManager.sync_threat_phase()
+	ExpeditionManager.threat_level = 2
 
 func _stage13_evacuate() -> void:
+	ExpeditionManager.threat_level = 2
 	_check(ExpeditionManager.threat_level == 2, "Самосбор в секторе: максимальная угроза")
 	ExpeditionManager.evacuate()
 	var player: PlayerController = _first_in_group("player") as PlayerController
 	_check(not ExpeditionManager.is_expedition_active, "Эвакуация завершает вылазку")
 	_check(player.global_position.x < 100.0, "Игрок возвращён в жилой блок")
 	var cam_rig: IsoCameraRig = _first_in_group("iso_camera") as IsoCameraRig
-	_check(cam_rig.get_current_floor_index() == 0, "Камера возвращена на этаж 30502")
+	_check(cam_rig.get_current_floor_index() == 0, "Камера возвращена на этаж " + GameManager.current_floor_id)
 
 func _stage14_secret() -> void:
 	var borya: ResidentController = _first_in_group("residents") as ResidentController

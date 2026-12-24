@@ -27,6 +27,8 @@ var _alert_timer: float = 0.0
 var _blind_timer: float = 0.0
 var _light_check_timer: float = 0.0
 var _speed_mult: float = 1.0
+var has_slime_cuirass: bool = true
+var concentrate_attracted: bool = true
 
 func _ready() -> void:
 	if config == null:
@@ -80,9 +82,39 @@ func _physics_process(delta: float) -> void:
 func take_damage(amount: int) -> void:
 	if _is_dead:
 		return
-	current_hp = maxi(0, current_hp - amount)
+	var final_damage: int = amount
+	if has_slime_cuirass:
+		final_damage = ceili(float(amount) * 0.55)
+	current_hp = maxi(0, current_hp - final_damage)
 	if current_hp == 0:
 		_die()
+
+func take_melee_damage(amount: int, _weapon_id: String = "") -> void:
+	take_damage(amount)
+	if has_slime_cuirass:
+		has_slime_cuirass = false
+		_spawn_cuirass_shards()
+
+func _spawn_cuirass_shards() -> void:
+	for i: int in range(randi_range(3, 4)):
+		var shard := RigidBody3D.new()
+		shard.name = "SlimeShard_%d" % i
+		shard.mass = 0.2
+		shard.continuous_cd = true
+		shard.collision_layer = PhysicsManager.PROP_LAYER
+		shard.collision_mask = PhysicsManager.WORLD_LAYER | PhysicsManager.CHARACTER_LAYER | PhysicsManager.PROP_LAYER
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.12, 0.08, 0.18)
+		shape.shape = box
+		shard.add_child(shape)
+		get_parent().add_child(shard)
+		shard.global_position = global_position + Vector3.UP * 0.8
+		shard.apply_central_impulse(Vector3(randf_range(-2.5, 2.5), randf_range(1.5, 3.5), randf_range(-2.5, 2.5)))
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if is_instance_valid(shard):
+				shard.queue_free()
+		)
 
 func get_floor_index() -> int:
 	var p: Node = get_parent()

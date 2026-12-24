@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_res_data")
-resident_name = "Лёха"
+resident_name = "Лёшка"
 role_title = "Молодой рейдер"
 start_hunger = 80
 start_sanity = 65

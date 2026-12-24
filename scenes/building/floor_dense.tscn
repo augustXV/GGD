@@ -1,14 +1,18 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" uid="uid://b7m3jniubwjut" path="res://scripts/building/building_floor.gd" id="1_floor"]
 [ext_resource type="Resource" uid="uid://cq431f77ulcs4" path="res://data/default_building_config.tres" id="2_bcfg"]
 [ext_resource type="Script" path="res://scripts/interactables/apartment_slot.gd" id="3_slot"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/blast_door.tscn" id="4_door"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/elevator_entry.tscn" id="5_elev"]
-[ext_resource type="PackedScene" uid="uid://b4jikl3wlktfg" path="res://scenes/stairs_module.tscn" id="6_stairs"]
-[ext_resource type="Script" path="res://scripts/building/stair_breach_spawner.gd" id="7_spawner"]
 [ext_resource type="Script" uid="uid://bnh0wbuv4nmhe" path="res://scripts/interactables/production_station.gd" id="8_station"]
 [ext_resource type="Script" path="res://scripts/interactables/status_board.gd" id="9_board"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/warden_board.tscn" id="10_warden_board"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/pneumatic_tube.tscn" id="11_pneumatic"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/alarm_switch.tscn" id="12_alarm"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/warden_desk.tscn" id="13_warden_desk"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/heavy_cargo_solo.tscn" id="14_cargo"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/physics_prop.tscn" id="15_prop"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_slot"]
 size = Vector3(0.6, 1.2, 0.4)
@@ -22,7 +26,7 @@ size = Vector3(0.8, 1.2, 0.3)
 [node name="FloorDense" type="Node3D"]
 script = ExtResource("1_floor")
 building_config = ExtResource("2_bcfg")
-floor_display_name = "Этаж 30502"
+floor_display_name = "Этаж {floor_id}"
 auto_build_navmesh = true
 has_stairwell_hole = false
 
@@ -360,13 +364,6 @@ display_name = "Гермодверь правого крыла"
 [node name="ElevatorEntry" parent="." instance=ExtResource("5_elev")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.5)
 
-[node name="StairsModule" parent="." instance=ExtResource("6_stairs")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.4)
-
-[node name="StairBreachSpawner" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 6.9)
-script = ExtResource("7_spawner")
-
 [node name="ClosetWorkbench" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0, -6.5)
 script = ExtResource("8_station")
@@ -396,12 +393,41 @@ shape = SubResource("BoxShape3D_board")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 size = Vector3(0.8, 1.2, 0.3)
 
+[node name="WardenBoard" parent="." instance=ExtResource("10_warden_board")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, -5.2)
+
+[node name="PneumaticTube" parent="." instance=ExtResource("11_pneumatic")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 0, -5.2)
+
+[node name="AlarmSwitch" parent="." instance=ExtResource("12_alarm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -5.2)
+
+[node name="WardenDesk" parent="." instance=ExtResource("13_warden_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 0, -7.0)
+
+[node name="HeavyCargoSolo" parent="." instance=ExtResource("14_cargo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.0, -3.5)
+
+[node name="PhysicsPropBucket" parent="." instance=ExtResource("15_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.0, -3.8)
+
+[node name="PhysicsPropChair" parent="." instance=ExtResource("15_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.0, -2.5)
+
 [node name="HallLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, -2)
 light_color = Color(1, 0.9, 0.7, 1)
 light_energy = 1.3
 omni_range = 12.0
 omni_attenuation = 1.2
+
+[node name="TrofimCutMarks" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.78, 1.45, -3.15)
+size = Vector3(0.04, 0.6, 0.04)
+
+[node name="TrofimDoorMemo" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.02, 1.25, 0.25)
+size = Vector3(0.04, 0.22, 0.65)
 
 [node name="LeftCorridorLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 2.3, 0)

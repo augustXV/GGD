@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res"]
+
+[resource]
+script = ExtResource("1_res")
+resident_name = "Зоя Моховая"
+role_title = "Самоучка"
+default_dialogue_id = "zoya_intro"
+roster_category = "expedition"
+spawn_location = "expedition"

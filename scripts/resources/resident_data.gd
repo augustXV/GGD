@@ -10,7 +10,7 @@ extends Resource
 @export_range(0, 100) var start_hunger: int = 80
 @export_range(0, 100) var start_sanity: int = 75
 @export_range(0, 100) var start_contamination: int = 10
-@export var default_dialogue_id: String = "semyonich_intro"
+@export var default_dialogue_id: String = ""
 
 @export_group("Пассивные черты")
 @export var hunger_decay_mult: float = 1.0
@@ -37,3 +37,7 @@ extends Resource
 @export var sanity_cap: float = 100.0
 @export var requires_solo_room: bool = false
 @export var days_on_floor: int = 1
+@export var roster_category: String = "base"
+@export var paired_with: String = ""
+@export var quest_required: String = ""
+@export var spawn_location: String = "base"

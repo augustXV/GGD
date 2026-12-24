@@ -19,6 +19,8 @@ size = Vector3(1.2, 1.6, 1.4)
 script = ExtResource("1_3vyb7")
 config = ExtResource("2_g2els")
 weapon_config = ExtResource("3_weapon")
+collision_layer = 2
+collision_mask = 3
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=406186707]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)

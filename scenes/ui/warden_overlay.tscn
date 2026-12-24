@@ -1,0 +1,95 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/warden_overlay.gd" id="1_warden_ui"]
+
+[node name="WardenOverlay" type="CanvasLayer"]
+layer = 13
+script = ExtResource("1_warden_ui")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="CardPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -520.0
+offset_top = -330.0
+offset_right = 520.0
+offset_bottom = 330.0
+
+[node name="Margin" type="MarginContainer" parent="Root/CardPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Root/CardPanel/Margin"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="FloorLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DayLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="QuotaLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Columns" type="HBoxContainer" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResidentList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Left"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CoverButton" type="Button" parent="Root/CardPanel/Margin/VBox/Columns/Left"]
+layout_mode = 2
+text = "[ ПРИКРЫТЬ ЛАВОЧКУ ]"
+
+[node name="Center" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailsLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Columns/Center"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Right" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WardenCheck" type="CheckBox" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
+layout_mode = 2
+text = "Управдом идёт в отряд"
+
+[node name="SquadList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LaunchButton" type="Button" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
+layout_mode = 2
+text = "[ ОТПРАВИТЬ ОТРЯД В РЕЙД ]"
+
+[node name="CloseButton" type="Button" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+text = "Закрыть"

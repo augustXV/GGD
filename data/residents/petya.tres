@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ResidentData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/resident_data.gd" id="1_res"]
+
+[resource]
+script = ExtResource("1_res")
+resident_name = "Петя"
+role_title = "Путник"
+default_dialogue_id = "petya_intro"
+ignore_noise_traps = true
+roster_category = "expedition"
+spawn_location = "expedition"
+raid_noise_mult = 0.25

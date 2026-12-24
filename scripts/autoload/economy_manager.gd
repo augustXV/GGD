@@ -20,6 +20,11 @@ var _resources: Dictionary = {
 }
 var base_storage_cap: int = 30
 var storage_bonus: int = 0
+var quota_target: int = 120
+var quota_progress: int = 0
+var quota_cycle_day: int = 3
+var quota_failures: int = 0
+var quota_active: bool = true
 
 func load_from_config(cfg: EconomyConfig) -> void:
 	if cfg == null:
@@ -80,3 +85,36 @@ func format_bundle(bundle: Dictionary) -> String:
 		var label: String = str(RESOURCE_NAMES.get(res_id, res_id))
 		parts.append("%s: %d" % [label, int(bundle[res_id])])
 	return ", ".join(parts)
+
+func set_quota_target(value: int) -> void:
+	quota_target = maxi(1, value)
+	quota_progress = 0
+	resources_changed.emit(_resources.duplicate())
+
+func submit_quota_item(quota_value: int, submitter: ResidentData = null) -> bool:
+	if quota_value <= 0:
+		return false
+	var value: float = float(quota_value)
+	if submitter != null and submitter.resident_name.contains("Шнырь"):
+		value *= 0.85 if GameManager.has_flag("shnyr_hand_injured") else 1.25
+	quota_progress += roundi(value)
+	resources_changed.emit(_resources.duplicate())
+	status_message.emit("Квота Партии: %d / %d очков" % [quota_progress, quota_target])
+	return true
+
+func check_quota_day(day: int) -> void:
+	if day <= 0 or not quota_active or (day - 1) % quota_cycle_day != 0:
+		return
+	if quota_progress >= quota_target:
+		quota_failures = 0
+		status_message.emit("Квота выполнена: блок сохраняет внешнее питание.")
+	else:
+		quota_failures += 1
+		if quota_failures == 1:
+			status_message.emit("САНКЦИЯ I: внешнее питание отключено. Запущен аварийный дизель.")
+		else:
+			status_message.emit("САНКЦИЯ II: к блоку направлены инженерно-бетонирующая бригада или Ликвидаторы.")
+	quota_progress = 0
+
+func make_item_tags(tags: Array[String], quota_value: int = 0) -> Dictionary:
+	return {"item_tags": tags.duplicate(), "quota_value": quota_value}

@@ -8,11 +8,13 @@ signal prompt_changed(new_prompt: String)
 
 func get_prompt_text() -> String:
 	if resident != null and resident.data != null:
-		return "[SPACE] Поговорить: %s (Рассудок: %d%% | Фон: %d%%)" % [
-			resident.data.resident_name,
-			resident.sanity,
-			resident.contamination
-		]
+		if not resident.current_dialogue_id.is_empty() and DialogueManager.has_dialogue(resident.current_dialogue_id):
+			return "[SPACE] Поговорить: %s (Рассудок: %d%% | Фон: %d%%)" % [
+				resident.data.resident_name,
+				resident.sanity,
+				resident.contamination
+			]
+		return ""
 	return "[SPACE] Поговорить с жильцом"
 
 func interact(_actor: Node3D) -> void:

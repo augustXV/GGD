@@ -16,6 +16,9 @@ func _ready() -> void:
 		if child is BuildingFloor:
 			var floor_node: BuildingFloor = child as BuildingFloor
 			floor_node.setup_floor(idx)
+			if idx == 0:
+				floor_node.name = "Floor_" + GameManager.current_floor_id
+				floor_node.floor_display_name = "Этаж " + GameManager.current_floor_id
 			_floors.append(floor_node)
 			camera_rig.register_floor(idx, floor_node.global_position)
 			idx += 1

@@ -1,12 +1,12 @@
 class_name FloorLayout
 extends RefCounted
 
-const WALL_HEIGHT: float = 2.6
+const WALL_HEIGHT: float = 3.6
 const NAV_Y: float = 0.5
 const NAV_INSET: float = 0.35
 const HALL_RECT := Rect2(-6.0, -8.0, 12.0, 16.0)
-const LEFT_CORRIDOR := Rect2(-24.0, -1.5, 18.0, 3.0)
-const RIGHT_CORRIDOR_H := Rect2(6.0, -1.5, 12.0, 3.0)
+const LEFT_CORRIDOR := Rect2(-24.0, -1.3, 18.0, 2.6)
+const RIGHT_CORRIDOR_H := Rect2(6.0, -1.3, 12.0, 2.6)
 const RIGHT_CORRIDOR_V := Rect2(14.5, 1.5, 3.5, 19.0)
 const STAIR_RECT := Rect2(-1.4, 0.45, 2.8, 6.2)
 const STAIR_SPAWN_POINT := Vector3(0.0, 0.3, 6.9)
@@ -84,7 +84,7 @@ static func nav_regions() -> Array[Rect2]:
 		var axis: String = apt["split_axis"]
 		var offset: float = apt["split_offset"]
 		if axis == "x":
-			regions.append(Rect2(center.x + offset - i, center.y - 0.8, 2.0 * i, 1.6))
+			regions.append(Rect2(center.x + offset - 0.9, center.y - 0.8, 1.8, 1.6))
 		else:
-			regions.append(Rect2(center.x - 0.8, center.y + offset - i, 1.6, 2.0 * i))
+			regions.append(Rect2(center.x - 0.9, center.y + offset - 0.9, 1.8, 1.8))
 	return regions

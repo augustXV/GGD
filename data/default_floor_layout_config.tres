@@ -9,7 +9,7 @@
 [ext_resource type="Resource" path="res://data/residents/borya.tres" id="7_borya"]
 [ext_resource type="Resource" path="res://data/residents/kovalev.tres" id="8_kovalev"]
 [ext_resource type="Resource" path="res://data/residents/nyura.tres" id="9_nyura"]
-[ext_resource type="Resource" path="res://data/residents/payalnik.tres" id="10_pay"]
+[ext_resource type="Resource" path="res://data/residents/vitya.tres" id="10_vitya"]
 [ext_resource type="Resource" path="res://data/residents/lyokha.tres" id="11_lyokha"]
 [ext_resource type="Resource" path="res://data/residents/marina.tres" id="12_marina"]
 
@@ -19,12 +19,9 @@ tech_rooms = 1
 occupied_rooms = 6
 rubble_rooms = 3
 residents_min = 1
-residents_max = 3
-resident_pool = [ExtResource("2_sem"), ExtResource("3_valya"), ExtResource("4_gromov"), ExtResource("5_anya"), ExtResource("6_ignaty"), ExtResource("7_borya"), ExtResource("8_kovalev"), ExtResource("9_nyura"), ExtResource("10_pay"), ExtResource("11_lyokha"), ExtResource("12_marina")]
+residents_max = 2
+resident_pool = [ExtResource("2_sem"), ExtResource("3_valya"), ExtResource("4_gromov"), ExtResource("5_anya"), ExtResource("6_ignaty"), ExtResource("7_borya"), ExtResource("8_kovalev"), ExtResource("9_nyura"), ExtResource("10_vitya"), ExtResource("11_lyokha"), ExtResource("12_marina")]
 rubble_cost_min = 1
 rubble_cost_max = 2
 vent_in_rubble = 1
 spacious_sanity_per_tick = 1
-stair_spawn_interval = 8.0
-stair_spawn_count = 2
-stair_spawn_max = 6

@@ -35,6 +35,8 @@ var _attack_cooldown: float = 0.0
 var _step_timer: float = 0.0
 var _is_dead: bool = false
 var _contamination_damage_acc: float = 0.0
+var _last_move_direction: Vector3 = Vector3.FORWARD
+var _turn_slip_timer: float = 0.0
 
 func _ready() -> void:
 	_ensure_sprint_action()
@@ -127,6 +129,11 @@ func take_damage(amount: int) -> void:
 	current_hp = maxi(0, current_hp - amount)
 	hp_changed.emit(current_hp, weapon_config.max_hp)
 	AudioManager.play_sfx("hurt", -4.0)
+	if amount > 15:
+		for node: Node in get_tree().get_nodes_in_group("heavy_cargo"):
+			var cargo: HeavyCargo = node as HeavyCargo
+			if cargo != null:
+				cargo.drop_if_carrier(self)
 	if current_hp == 0:
 		_die()
 
@@ -139,6 +146,11 @@ func get_floor_index() -> int:
 	return roundi(global_position.y / 3.5)
 
 func _die() -> void:
+	if resident_data != null and resident_data.is_warden:
+		_is_dead = true
+		velocity = Vector3.ZERO
+		GameManager.trigger_game_over("Управдом погиб. Блок остался без хозяина.")
+		return
 	var ai: SquadMateAI = get_node_or_null("SquadMateAI") as SquadMateAI
 	if ai != null and not ai.is_downed:
 		ai.enter_downed()
@@ -192,16 +204,48 @@ func _fire_shot() -> void:
 	var dir: Vector3 = -visual_pivot.global_transform.basis.z
 	dir.y = 0.0
 	dir = dir.normalized()
+	var spread_deg: float = resident_data.raid_spread_deg if resident_data != null else 4.0
+	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
+	velocity -= dir * 0.65
 	var dmg_mult: float = resident_data.raid_damage_mult if resident_data != null else 1.0
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 		origin, origin + dir * weapon_config.fire_range, 1 | 4, [get_rid()]
 	)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var hit_position: Vector3 = origin + dir * weapon_config.fire_range
 	if hit.is_empty():
+		_show_shot_trace(origin, hit_position)
 		return
 	var collider: Object = hit["collider"] as Object
+	hit_position = hit["position"] as Vector3
+	_show_shot_trace(origin, hit_position)
 	if collider != null and collider.has_method("take_damage"):
 		collider.call("take_damage", roundi(float(weapon_config.shot_damage) * dmg_mult))
+		if collider is RigidBody3D:
+			(collider as RigidBody3D).apply_central_impulse(dir * 3.0)
+
+func _show_shot_trace(origin: Vector3, end: Vector3) -> void:
+	var beam := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.018
+	mesh.bottom_radius = 0.018
+	var distance: float = origin.distance_to(end)
+	mesh.height = distance
+	beam.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.35)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.55, 0.15)
+	material.emission_energy_multiplier = 3.0
+	beam.material_override = material
+	get_tree().current_scene.add_child(beam)
+	beam.global_position = (origin + end) * 0.5
+	beam.look_at(end, Vector3.UP)
+	beam.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	get_tree().create_timer(0.08).timeout.connect(func() -> void:
+		if is_instance_valid(beam):
+			beam.queue_free()
+	)
 
 func _melee_strike() -> void:
 	_attack_cooldown = weapon_config.melee_cooldown
@@ -220,7 +264,15 @@ func _melee_strike() -> void:
 		to_enemy.y = 0.0
 		if to_enemy.length() <= weapon_config.melee_range and forward.dot(to_enemy.normalized()) > 0.25:
 			if enemy.has_method("take_damage"):
-				enemy.call("take_damage", roundi(float(weapon_config.melee_damage) * dmg_mult))
+				if enemy.has_method("take_melee_damage"):
+					enemy.call("take_melee_damage", roundi(float(weapon_config.melee_damage) * dmg_mult), "melee")
+				else:
+					enemy.call("take_damage", roundi(float(weapon_config.melee_damage) * dmg_mult))
+				PhysicsManager.hitstop()
+				if enemy is RigidBody3D:
+					(enemy as RigidBody3D).apply_central_impulse(forward * 4.0 + Vector3.UP)
+				elif enemy is CharacterBody3D:
+					(enemy as CharacterBody3D).velocity += forward * 4.0
 			return
 
 func _handle_footsteps(delta: float) -> void:
@@ -265,16 +317,27 @@ func _handle_movement(delta: float) -> void:
 		is_sprinting = false
 
 	var char_mult: float = resident_data.raid_speed_mult if resident_data != null else 1.0
-	var heavy_mult: float = 0.70 if is_carrying_heavy else 1.0
+	var heavy_mult: float = 0.65 if is_carrying_heavy else 1.0
 	var stance_mult: float = config.sprint_speed_mult if is_sprinting else (config.crouch_speed_mult if is_crouching else 1.0)
 	var final_speed: float = config.move_speed * slow_mult * char_mult * heavy_mult * stance_mult
 
 	if direction != Vector3.ZERO:
-		velocity.x = move_toward(velocity.x, direction.x * final_speed, config.acceleration * delta)
-		velocity.z = move_toward(velocity.z, direction.z * final_speed, config.acceleration * delta)
+		var acceleration: float = config.acceleration * (0.55 if is_carrying_heavy else 1.0)
+		var reverse_dot: float = _last_move_direction.dot(direction)
+		if reverse_dot < -0.48:
+			_turn_slip_timer = 0.22
+		_last_move_direction = direction
+		var brake_friction: float = config.acceleration * (0.7 if _turn_slip_timer > 0.0 else 1.0)
+		_turn_slip_timer = maxf(0.0, _turn_slip_timer - delta)
+		velocity.x = move_toward(velocity.x, direction.x * final_speed, acceleration * delta)
+		velocity.z = move_toward(velocity.z, direction.z * final_speed, acceleration * delta)
+		velocity.x = move_toward(velocity.x, direction.x * final_speed, brake_friction * delta * 0.15)
+		velocity.z = move_toward(velocity.z, direction.z * final_speed, brake_friction * delta * 0.15)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, config.acceleration * delta)
-		velocity.z = move_toward(velocity.z, 0.0, config.acceleration * delta)
+		var friction: float = config.acceleration * (0.7 if _turn_slip_timer > 0.0 else 1.0)
+		_turn_slip_timer = maxf(0.0, _turn_slip_timer - delta)
+		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+		velocity.z = move_toward(velocity.z, 0.0, friction * delta)
 
 func _handle_aim_rotation(delta: float) -> void:
 	var camera: Camera3D = camera_rig.get_active_camera()
