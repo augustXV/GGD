@@ -24,9 +24,13 @@ func _ready() -> void:
 		camera_rig.configure_floors(0, _floors.size() - 1)
 
 func _on_camera_floor_changed(new_floor_index: int) -> void:
+	var in_expedition: bool = ExpeditionManager.is_expedition_active
 	var descending: bool = new_floor_index < _last_floor
 	_last_floor = new_floor_index
 	for floor_node: BuildingFloor in _floors:
+		if in_expedition:
+			floor_node.set_floor_active(floor_node is ExpeditionSector and floor_node.floor_index == new_floor_index)
+			continue
 		if floor_node.floor_index <= new_floor_index:
 			floor_node.update_visibility(new_floor_index)
 		elif descending:
@@ -39,11 +43,15 @@ func _on_camera_floor_changed(new_floor_index: int) -> void:
 			floor_node.update_visibility(new_floor_index)
 
 func register_expedition_sector(sector: BuildingFloor) -> void:
+	for f: BuildingFloor in _floors:
+		f.set_floor_active(false)
 	var idx: int = _floors.size()
 	sector.setup_floor(idx)
 	_floors.append(sector)
 	camera_rig.register_floor(idx, sector.global_position)
-	sector.update_visibility(camera_rig.get_current_floor_index())
+	sector.set_floor_active(true)
 
 func unregister_expedition_sector(sector: BuildingFloor) -> void:
 	_floors.erase(sector)
+	for f: BuildingFloor in _floors:
+		f.set_floor_active(true)

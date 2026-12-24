@@ -24,6 +24,7 @@ extends CanvasLayer
 
 var _status_tween: Tween
 var _expedition_name: String = ""
+var _squad_widget: SquadHudWidget = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,6 +48,9 @@ func _ready() -> void:
 		player.contamination_changed.connect(_on_contamination_changed)
 		_on_hp_changed(player.current_hp, player.weapon_config.max_hp)
 		_on_contamination_changed(player.contamination)
+
+	_squad_widget = SquadHudWidget.new()
+	$Root.add_child(_squad_widget)
 
 	prompt_lbl.visible = false
 	status_lbl.visible = false
@@ -81,10 +85,43 @@ func _on_expedition_started(sector_name: String) -> void:
 	_expedition_name = sector_name
 	expedition_lbl.visible = true
 	_update_expedition_label()
+	call_deferred("_bind_squad_leader_signals")
 
 func _on_expedition_ended() -> void:
 	expedition_lbl.visible = false
 	_expedition_name = ""
+	var base_player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+	if base_player != null:
+		_rebind_hud_to_player(base_player)
+
+func _bind_squad_leader_signals() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if ExpeditionManager.squad_manager != null:
+		if not ExpeditionManager.squad_manager.leader_changed.is_connected(_on_squad_leader_changed):
+			ExpeditionManager.squad_manager.leader_changed.connect(_on_squad_leader_changed)
+		var leader: PlayerController = ExpeditionManager.squad_manager.get_active_leader()
+		if leader != null:
+			_rebind_hud_to_player(leader)
+
+func _on_squad_leader_changed(new_leader: PlayerController, _index: int) -> void:
+	_rebind_hud_to_player(new_leader)
+
+func _rebind_hud_to_player(target_player: PlayerController) -> void:
+	if is_instance_valid(player):
+		if player.interaction_prompt_changed.is_connected(_on_prompt_changed):
+			player.interaction_prompt_changed.disconnect(_on_prompt_changed)
+		if player.hp_changed.is_connected(_on_hp_changed):
+			player.hp_changed.disconnect(_on_hp_changed)
+		if player.contamination_changed.is_connected(_on_contamination_changed):
+			player.contamination_changed.disconnect(_on_contamination_changed)
+	player = target_player
+	if is_instance_valid(player):
+		player.interaction_prompt_changed.connect(_on_prompt_changed)
+		player.hp_changed.connect(_on_hp_changed)
+		player.contamination_changed.connect(_on_contamination_changed)
+		_on_hp_changed(player.current_hp, player.weapon_config.max_hp)
+		_on_contamination_changed(player.contamination)
 
 func _update_expedition_label() -> void:
 	var threat: String = "спокойно"

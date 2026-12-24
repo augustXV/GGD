@@ -18,6 +18,10 @@ enum SocketType {
 var is_connected: bool = false
 var connected_to: RoomSocket = null
 
+func _ready() -> void:
+	if wall_plug_node == null:
+		wall_plug_node = get_node_or_null("Plug") as Node3D
+
 func get_outward_direction() -> Vector3:
 	return -global_transform.basis.z.normalized()
 
@@ -33,16 +37,18 @@ func seal_socket() -> void:
 
 func _set_plug_active(active: bool) -> void:
 	if wall_plug_node == null:
+		wall_plug_node = get_node_or_null("Plug") as Node3D
+	if wall_plug_node == null:
 		return
-	wall_plug_node.visible = active
-	wall_plug_node.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	if not active:
+		# В Jolt Physics у CSGBox3D гарантированно убираем коллизию в открытом проёме, удаляя заглушку
+		wall_plug_node.visible = false
+		if wall_plug_node is CSGShape3D:
+			(wall_plug_node as CSGShape3D).use_collision = false
+		wall_plug_node.queue_free()
+		wall_plug_node = null
+		return
+	wall_plug_node.visible = true
 	if wall_plug_node is CSGShape3D:
-		(wall_plug_node as CSGShape3D).use_collision = active
-	for child: Node in wall_plug_node.find_children("*", "CollisionShape3D", true, false):
-		var col: CollisionShape3D = child as CollisionShape3D
-		if col != null:
-			col.set_deferred("disabled", not active)
-	for child: Node in wall_plug_node.find_children("*", "CSGShape3D", true, false):
-		var csg: CSGShape3D = child as CSGShape3D
-		if csg != null:
-			csg.use_collision = active
+		(wall_plug_node as CSGShape3D).use_collision = true
+

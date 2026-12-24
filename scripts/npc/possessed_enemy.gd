@@ -247,15 +247,12 @@ func _on_noise_made(world_pos: Vector3, radius: float) -> void:
 func _is_in_lit_room() -> bool:
 	var p: Node = get_parent()
 	while p != null:
-		if p is ExpeditionRoom:
-			return (p as ExpeditionRoom).is_lit
+		if p is ModularRoom:
+			return (p as ModularRoom).is_lit
 		p = p.get_parent()
 	var sector: ExpeditionSector = ExpeditionManager.active_sector
 	if sector != null:
-		var local := Vector2(global_position.x - sector.global_position.x, global_position.z - sector.global_position.z)
-		for cluster: ExpeditionCluster in sector.clusters:
-			if cluster.is_lit and cluster.def.rect_at(Vector2(cluster.position.x, cluster.position.z)).has_point(local):
-				return true
+		return sector.is_position_in_lit_room(global_position)
 	return false
 
 func _check_flashlight() -> void:

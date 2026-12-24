@@ -22,8 +22,12 @@ var current_hp: int = 100
 var contamination: int = 0
 var slow_mult: float = 1.0
 var is_sprinting: bool = false
+var is_crouching: bool = false
 var is_carrying_heavy: bool = false
 var is_input_locked: bool = false
+
+var _collision_shape: CollisionShape3D = null
+var _standing_height: float = 1.8
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _current_target: Node = null
@@ -34,6 +38,10 @@ var _contamination_damage_acc: float = 0.0
 
 func _ready() -> void:
 	_ensure_sprint_action()
+	_ensure_crouch_action()
+	_collision_shape = get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if _collision_shape != null and _collision_shape.shape is CapsuleShape3D:
+		_standing_height = (_collision_shape.shape as CapsuleShape3D).height
 	assert(config != null, "Не назначен PlayerConfig в PlayerController!")
 	if weapon_config == null:
 		weapon_config = load(WEAPON_CONFIG_PATH) as WeaponConfig
@@ -43,6 +51,7 @@ func _ready() -> void:
 		camera_rig = get_tree().get_first_node_in_group("iso_camera") as IsoCameraRig
 	if camera_rig == null:
 		camera_rig = _find_camera_rig(get_tree().current_scene)
+	_setup_warden_visual()
 	if interaction_zone != null:
 		interaction_zone.body_entered.connect(_on_interactable_entered)
 		interaction_zone.body_exited.connect(_on_interactable_exited)
@@ -56,10 +65,34 @@ func _ensure_sprint_action() -> void:
 		ev.physical_keycode = KEY_SHIFT
 		InputMap.action_add_event("sprint", ev)
 
+func _ensure_crouch_action() -> void:
+	if not InputMap.has_action("crouch"):
+		InputMap.add_action("crouch")
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_CTRL
+		InputMap.action_add_event("crouch", ev)
+
+func set_crouching(enabled: bool) -> void:
+	if is_crouching == enabled:
+		return
+	is_crouching = enabled
+	if is_crouching:
+		is_sprinting = false
+	if _collision_shape != null and _collision_shape.shape is CapsuleShape3D:
+		var cap: CapsuleShape3D = _collision_shape.shape as CapsuleShape3D
+		var target_h: float = _standing_height * 0.64 if is_crouching else _standing_height
+		cap.height = target_h
+		_collision_shape.position.y = target_h * 0.5
+	if flashlight != null and visual_pivot != null:
+		var base_y: float = 1.40 - visual_pivot.position.y
+		flashlight.position.y = base_y - (0.38 if is_crouching else 0.0)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_input_locked or DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
 		return
-	if event.is_action_pressed("toggle_flashlight"):
+	if event.is_action_pressed("crouch"):
+		set_crouching(not is_crouching)
+	elif event.is_action_pressed("toggle_flashlight"):
 		flashlight.visible = not flashlight.visible
 	elif event.is_action_pressed("interact") and is_instance_valid(_current_target):
 		_current_target.interact(self)
@@ -68,12 +101,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
-	if is_input_locked or _is_dead or DialogueManager.is_dialogue_active or camera_rig == null or GameManager.is_game_over:
+	if _is_dead or DialogueManager.is_dialogue_active or camera_rig == null or GameManager.is_game_over:
 		is_sprinting = false
 		velocity.x = 0.0
 		velocity.z = 0.0
 		move_and_slide()
 		return
+	if is_input_locked:
+		return
+
 	_handle_movement(delta)
 	_handle_aim_rotation(delta)
 	move_and_slide()
@@ -189,11 +225,12 @@ func _melee_strike() -> void:
 
 func _handle_footsteps(delta: float) -> void:
 	var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
-	if horizontal_speed > 1.0 and is_on_floor():
+	if horizontal_speed > 0.8 and is_on_floor():
 		_step_timer -= delta
 		if _step_timer <= 0.0:
-			_step_timer = SPRINT_STEP_INTERVAL if is_sprinting else STEP_INTERVAL
-			AudioManager.play_sfx("step", -14.0 if is_sprinting else -20.0)
+			_step_timer = SPRINT_STEP_INTERVAL if is_sprinting else (STEP_INTERVAL * 1.35 if is_crouching else STEP_INTERVAL)
+			var vol_db: float = -14.0 if is_sprinting else (-28.0 if is_crouching else -20.0)
+			AudioManager.play_sfx("step", vol_db)
 			if is_sprinting:
 				var noise_mult: float = resident_data.raid_noise_mult if resident_data != null else 1.0
 				GameManager.emit_noise(global_position, config.sprint_noise_radius * noise_mult)
@@ -220,11 +257,17 @@ func _handle_movement(delta: float) -> void:
 	var right: Vector3 = Vector3(cam_basis.x.x, 0.0, cam_basis.x.z).normalized()
 	var direction: Vector3 = (right * input_dir.x + forward * input_dir.y).normalized()
 
-	is_sprinting = Input.is_action_pressed("sprint") and direction != Vector3.ZERO and not is_carrying_heavy
+	if Input.is_action_pressed("sprint") and direction != Vector3.ZERO and not is_carrying_heavy:
+		if is_crouching:
+			set_crouching(false)
+		is_sprinting = true
+	else:
+		is_sprinting = false
+
 	var char_mult: float = resident_data.raid_speed_mult if resident_data != null else 1.0
 	var heavy_mult: float = 0.70 if is_carrying_heavy else 1.0
-	var sprint_mult: float = config.sprint_speed_mult if is_sprinting else 1.0
-	var final_speed: float = config.move_speed * slow_mult * char_mult * heavy_mult * sprint_mult
+	var stance_mult: float = config.sprint_speed_mult if is_sprinting else (config.crouch_speed_mult if is_crouching else 1.0)
+	var final_speed: float = config.move_speed * slow_mult * char_mult * heavy_mult * stance_mult
 
 	if direction != Vector3.ZERO:
 		velocity.x = move_toward(velocity.x, direction.x * final_speed, config.acceleration * delta)
@@ -280,3 +323,16 @@ func _find_camera_rig(node: Node) -> IsoCameraRig:
 		if found != null:
 			return found
 	return null
+
+func _setup_warden_visual() -> void:
+	if visual_pivot == null:
+		return
+	for child: Node in find_children("*", "VisualInstance3D", true, false):
+		if child != flashlight and child.name != "WardenModel":
+			(child as VisualInstance3D).visible = false
+	var model := WardenVisualBuilder.new()
+	model.name = "WardenModel"
+	model.position.y = -visual_pivot.position.y
+	visual_pivot.add_child(model)
+	if flashlight != null:
+		flashlight.position = Vector3(-0.19, 1.40 - visual_pivot.position.y, -0.36)

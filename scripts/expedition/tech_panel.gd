@@ -18,28 +18,17 @@ func interact(_actor: Node3D) -> void:
 		return
 	is_activated = true
 	var sector: ExpeditionSector = ExpeditionManager.active_sector
-	var cluster: ExpeditionCluster = _get_own_cluster()
-	if sector != null and cluster != null:
-		sector.light_cluster(cluster)
-	else:
-		var room: ExpeditionRoom = _get_own_room()
-		if sector != null and room != null:
-			sector.light_room_and_neighbors(room)
+	var room: ModularRoom = _get_own_room()
+	if sector != null and room != null:
+		sector.light_room_and_neighbors(room)
 	EconomyManager.status_message.emit("Аварийный свет залил отсек. Одержимые щурятся и медленнее.")
 	_notify_prompt_updated()
 
-func _get_own_cluster() -> ExpeditionCluster:
+func _get_own_room() -> ModularRoom:
 	var p: Node = get_parent()
 	while p != null:
-		if p is ExpeditionCluster:
-			return p as ExpeditionCluster
+		if p is ModularRoom:
+			return p as ModularRoom
 		p = p.get_parent()
 	return null
 
-func _get_own_room() -> ExpeditionRoom:
-	var p: Node = get_parent()
-	while p != null:
-		if p is ExpeditionRoom:
-			return p as ExpeditionRoom
-		p = p.get_parent()
-	return null

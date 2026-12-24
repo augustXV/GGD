@@ -70,6 +70,20 @@ func update_visibility(active_camera_floor: int) -> void:
 	# но оставляем видимыми текущий и нижние этажи (для обзора в лестничный пролёт).
 	visible = (floor_index <= active_camera_floor)
 
+func set_floor_active(active: bool) -> void:
+	visible = active
+	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	_toggle_collisions_recursive(self, active)
+
+func _toggle_collisions_recursive(node: Node, enabled: bool) -> void:
+	if node is CSGShape3D:
+		(node as CSGShape3D).use_collision = enabled
+	elif node is CollisionShape3D:
+		(node as CollisionShape3D).set_deferred("disabled", not enabled)
+	for child: Node in node.get_children():
+		_toggle_collisions_recursive(child, enabled)
+
+
 func get_system_value(system_id: String) -> float:
 	return float(_systems.get(system_id, 0.0))
 

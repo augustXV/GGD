@@ -100,11 +100,9 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	current_siren_duration = int(sector.generation_stats.get("siren_duration_sec", 315))
 	threat_level = 0
 
-	player.reparent(sector)
-	player.global_position = sector.get_entry_position()
+	player.is_input_locked = true
 	player.velocity = Vector3.ZERO
-	_camera_rig.travel_to_floor(sector.floor_index)
-	_setup_expedition_squad(sector, player, squad_roster)
+	_teleport_squad_after_physics_ready(sector, player, squad_roster)
 
 	expedition_started.emit(str(profile.get("title", "Сектор")))
 	EconomyManager.status_message.emit("Вылазка: %s (~%d с до Сирены). Успейте к лифту!" % [
@@ -183,11 +181,15 @@ func _setup_expedition_squad(sector: ExpeditionSector, warden_body: PlayerContro
 		squad_bodies.append(mate)
 		_spawned_mates.append(mate)
 
+	for a: PlayerController in squad_bodies:
+		for b: PlayerController in squad_bodies:
+			if a != b:
+				a.add_collision_exception_with(b)
+
 	squad_manager = SquadManager.new()
 	squad_manager.name = "SquadManager"
 	sector.add_child(squad_manager)
 	squad_manager.setup_squad(squad_bodies, _camera_rig, entry_pos)
-
 
 func _on_phase_changed(phase: int, _day: int) -> void:
 	if not is_expedition_active or active_sector == null:
@@ -223,3 +225,16 @@ func _find_building_manager_recursive(node: Node) -> BuildingManager:
 		if found != null:
 			return found
 	return null
+
+func _teleport_squad_after_physics_ready(sector: ExpeditionSector, player: PlayerController, squad_roster: Array[ResidentData]) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(sector) or not is_instance_valid(player):
+		return
+	player.reparent(sector)
+	player.global_position = sector.get_entry_position() + Vector3(0.0, 0.25, 0.0)
+	player.velocity = Vector3.ZERO
+	player.is_input_locked = false
+	if _camera_rig != null:
+		_camera_rig.travel_to_floor(sector.floor_index)
+	_setup_expedition_squad(sector, player, squad_roster)

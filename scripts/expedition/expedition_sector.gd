@@ -41,8 +41,8 @@ var generation_stats: Dictionary = {}
 
 # Совместимость со старым кодом/тестами
 var placements: Array[Dictionary] = []
-var clusters: Array[ExpeditionCluster] = []
-var entry_cluster: ExpeditionCluster = null
+var clusters: Array[Node3D] = []
+var entry_cluster: Node3D = null
 
 var _entry_room: ModularRoom = null
 var _damage_acc: float = 0.0
@@ -57,8 +57,11 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion3D"
 	var nav_mesh := NavigationMesh.new()
-	nav_mesh.cell_size = 0.35
+	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav_mesh.cell_size = 0.65
+	nav_mesh.cell_height = 0.35
 	nav_mesh.agent_height = 2.0
+	nav_mesh.agent_radius = 0.55
 	nav_region.navigation_mesh = nav_mesh
 	add_child(nav_region)
 
@@ -87,20 +90,53 @@ func _configure_generator_pools() -> void:
 			if packed != null:
 				generator.unique_faction_room_scenes.append(packed)
 
-	if sector_kind == "secret":
-		generator.base_target_cells = 18
+	if sector_kind == "shallow":
+		generator.base_target_cells = 17
+		generator.size_variance = 0.20
+		generator.base_siren_time_sec = 210.0
+	elif sector_kind == "secret":
+		generator.base_target_cells = 14
 		generator.size_variance = 0.15
+		generator.base_siren_time_sec = 180.0
+	else:
+		generator.base_target_cells = 28
+		generator.size_variance = 0.25
+		generator.base_siren_time_sec = 315.0
 
 func get_entry_position() -> Vector3:
 	if _entry_room != null:
 		var spawn: Marker3D = _entry_room.find_child("PlayerSpawnPoint", true, false) as Marker3D
 		if spawn != null:
-			return spawn.global_position
-		return _entry_room.global_position + Vector3(0.0, 0.4, 0.0)
+			return global_position + _entry_room.position + spawn.position
+		return global_position + _entry_room.position + Vector3(0.0, 0.4, 0.0)
 	return global_position + Vector3(0.0, 0.4, 0.0)
 
-func light_cluster(_cluster: ExpeditionCluster) -> void:
+func light_cluster(_cluster: Node3D) -> void:
 	pass
+
+func light_room_and_neighbors(room: ModularRoom) -> void:
+	if room == null:
+		return
+	room.set_lit(true)
+	for sock: RoomSocket in room.get_sockets():
+		if sock.is_connected and sock.connected_to != null:
+			var neighbor: Node = sock.connected_to.get_parent()
+			while neighbor != null and not (neighbor is ModularRoom):
+				neighbor = neighbor.get_parent()
+			if neighbor is ModularRoom:
+				(neighbor as ModularRoom).set_lit(true)
+
+func is_position_in_lit_room(world_pos: Vector3) -> bool:
+	var local_x: float = world_pos.x - global_position.x
+	var local_z: float = world_pos.z - global_position.z
+	var cell := Vector2i(
+		roundi(local_x / ExpeditionGenerator.CELL_SIZE),
+		roundi(local_z / ExpeditionGenerator.CELL_SIZE)
+	)
+	for room: ModularRoom in _get_all_modular_rooms():
+		if room.is_lit and room.occupied_cells.has(cell):
+			return true
+	return false
 
 func spawn_threat_wave(count: int) -> int:
 	var cap: int = expedition_config.max_enemies + expedition_config.siren_extra_enemies + expedition_config.samosbor_extra_enemies
@@ -130,14 +166,16 @@ func _process(delta: float) -> void:
 	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
 	if player == null or player.get_floor_index() != floor_index:
 		return
-	var rate: float = expedition_config.background_hp_per_sec
-	if GameManager.is_samosbor_active():
-		rate += expedition_config.samosbor_hp_per_sec
+	# По канону v19.0 вне Самосбора здоровье само по себе не утекает (урон идёт только при активном Самосборе или от Фона >= порога)
+	if not GameManager.is_samosbor_active():
+		return
+	var rate: float = expedition_config.samosbor_hp_per_sec
 	_damage_acc += rate * BACKGROUND_TICK
 	if _damage_acc >= 1.0:
 		var dmg: int = int(_damage_acc)
 		_damage_acc -= float(dmg)
 		player.take_damage(dmg)
+
 func _setup_entry_and_rooms() -> void:
 	for room: ModularRoom in _get_all_modular_rooms():
 		if room.category == ModularRoom.RoomCategory.ENTRY_LIFT:

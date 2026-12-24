@@ -267,12 +267,14 @@ wall_plug_node = NodePath("Plug")
 
 [node name="Plug" type="CSGBox3D" parent="Sockets/SocketEast1_Door"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
-
 use_collision = true
 size = Vector3(3.6, 2.8, 0.6)
 material = SubResource("Mat_Plug")
+
 [node name="SpawnMarkers" type="Node3D" parent="."]
+
 [node name="AnchorCenter" type="Marker3D" parent="SpawnMarkers"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.1, 21)
+
 [node name="LootCenter" type="Marker3D" parent="SpawnMarkers"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.1, 14)

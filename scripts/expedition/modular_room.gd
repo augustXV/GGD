@@ -30,6 +30,15 @@ enum RoomCategory {
 
 var occupied_cells: Array[Vector2i] = []
 var rotation_steps: int = 0 # 0 = 0°, 1 = 90°, 2 = 180°, 3 = 270°
+var is_lit: bool = false
+
+func set_lit(lit: bool) -> void:
+	is_lit = lit
+	for child: Node in find_children("*", "OmniLight3D", true, false):
+		var light: OmniLight3D = child as OmniLight3D
+		if light != null:
+			light.visible = true
+			light.light_energy = 2.4 if lit else 1.2
 
 func get_sockets() -> Array[RoomSocket]:
 	var result: Array[RoomSocket] = []

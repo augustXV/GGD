@@ -16,10 +16,13 @@ var _floor_centers: Dictionary = {} # Ключ: int (индекс этажа), �
 var _follow_player: bool = true
 var _travel_return_floor: int = -1
 var _y_tween: Tween = null
+var _target_zoom_size: float = 14.0
 
 func _ready() -> void:
 	assert(building_config != null, "Не назначен BuildingConfig в IsoCameraRig!")
 	assert(player_config != null, "Не назначен PlayerConfig в IsoCameraRig!")
+	if camera != null:
+		_target_zoom_size = clampf(camera.size, player_config.zoom_min_size, player_config.zoom_max_size)
 
 func configure_floors(min_idx: int, max_idx: int) -> void:
 	_min_floor = min_idx
@@ -32,9 +35,18 @@ func configure_floors(min_idx: int, max_idx: int) -> void:
 func register_floor(floor_index: int, center_position: Vector3) -> void:
 	_floor_centers[floor_index] = center_position
 
-
-
 func _unhandled_input(event: InputEvent) -> void:
+	if DialogueManager.is_dialogue_active:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			adjust_zoom(-player_config.zoom_step)
+			return
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			adjust_zoom(player_config.zoom_step)
+			return
+
 	if _travel_return_floor >= 0:
 		return
 	if event.is_action_pressed("floor_up"):
@@ -42,7 +54,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("floor_down"):
 		change_floor(-1)
 
+func adjust_zoom(delta_size: float) -> void:
+	_target_zoom_size = clampf(_target_zoom_size + delta_size, player_config.zoom_min_size, player_config.zoom_max_size)
+
 func _physics_process(delta: float) -> void:
+	if camera != null and not is_equal_approx(camera.size, _target_zoom_size):
+		camera.size = lerpf(camera.size, _target_zoom_size, player_config.zoom_lerp_speed * delta)
+
 	var target_pos: Vector3 = global_position
 	
 	if _follow_player and is_instance_valid(target):

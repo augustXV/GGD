@@ -31,19 +31,23 @@ var _placed_rooms: Array[ModularRoom] = []
 var _has_unique_faction_room: bool = false
 var _unique_faction_id: String = ""
 var _current_biome: String = "DEFAULT"
+var _cached_std_scenes: Array[PackedScene] = []
+var _cached_unique_scenes: Array[PackedScene] = []
 
 func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dictionary:
 	_clear_previous()
 	_current_biome = biome_id
+	_cached_std_scenes = _filter_scenes_by_biome(standard_room_scenes)
+	_cached_unique_scenes = _filter_scenes_by_biome(unique_faction_room_scenes)
 
 	if forced_seed != 0:
 		_rng.seed = forced_seed
 	else:
 		_rng.randomize()
 
-	# 1. Целевой бюджет клеток: 28 ± 25% (от 21 до 35 клеток) и пропорциональный таймер Сирены
+	# 1. Целевой бюджет клеток и пропорциональный таймер Сирены
 	var mult: float = _rng.randf_range(1.0 - size_variance, 1.0 + size_variance)
-	var target_cells: int = maxi(14, roundi(float(base_target_cells) * mult))
+	var target_cells: int = maxi(10, roundi(float(base_target_cells) * mult))
 	var scaled_siren_time: float = base_siren_time_sec * mult
 
 	# 2. Стартовый Лифтовый холл в центре сетки
@@ -52,11 +56,12 @@ func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dicti
 		push_error("ExpeditionGenerator: не удалось создать стартовый Лифтовый холл!")
 		return {}
 
-	# 3. Наращиваем модули по свободным сокетам
+	# 3. Наращиваем модули по свободным сокетам (без лишних пересозданий сцен)
 	var safety_iterations: int = 0
-	var max_iterations: int = 400
+	var max_iterations: int = 120
+	var failed_streak: int = 0
 
-	while _occupied_grid.size() < target_cells and safety_iterations < max_iterations:
+	while _occupied_grid.size() < target_cells and safety_iterations < max_iterations and failed_streak < 25:
 		safety_iterations += 1
 		var open_sockets: Array[RoomSocket] = _collect_open_sockets()
 		if open_sockets.is_empty():
@@ -65,9 +70,12 @@ func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dicti
 		var base_socket: RoomSocket = open_sockets[_rng.randi_range(0, open_sockets.size() - 1)]
 		var candidate_scene: PackedScene = _pick_candidate_scene()
 		if candidate_scene == null:
-			continue
+			break
 
-		_attempt_attach_to_socket(base_socket, candidate_scene)
+		if _attempt_attach_to_socket(base_socket, candidate_scene):
+			failed_streak = 0
+		else:
+			failed_streak += 1
 
 	# 4. Соединяем смежные встречные сокеты (кольцевые обходы и проломы 38%)
 	_connect_adjacent_sockets()
@@ -100,8 +108,9 @@ func _bake_navigation_async() -> void:
 	if nav_region == null or not is_inside_tree():
 		return
 	await get_tree().physics_frame
-	if is_instance_valid(nav_region):
-		nav_region.bake_navigation_mesh(false)
+	await get_tree().physics_frame
+	if is_instance_valid(nav_region) and not nav_region.is_baking():
+		nav_region.bake_navigation_mesh(true)
 
 func _clear_previous() -> void:
 	for room: ModularRoom in _placed_rooms:
@@ -114,16 +123,13 @@ func _clear_previous() -> void:
 
 func _pick_candidate_scene() -> PackedScene:
 	# Правило v19.0: максимум ОДНА крупная уникальная локация фракции на этаж
-	if not _has_unique_faction_room and not unique_faction_room_scenes.is_empty():
+	if not _has_unique_faction_room and not _cached_unique_scenes.is_empty():
 		if _placed_rooms.size() >= 3 and _rng.randf() < 0.30:
-			var valid_unique: Array[PackedScene] = _filter_scenes_by_biome(unique_faction_room_scenes)
-			if not valid_unique.is_empty():
-				return valid_unique[_rng.randi_range(0, valid_unique.size() - 1)]
+			return _cached_unique_scenes[_rng.randi_range(0, _cached_unique_scenes.size() - 1)]
 
-	var valid_std: Array[PackedScene] = _filter_scenes_by_biome(standard_room_scenes)
-	if valid_std.is_empty():
+	if _cached_std_scenes.is_empty():
 		return null
-	return valid_std[_rng.randi_range(0, valid_std.size() - 1)]
+	return _cached_std_scenes[_rng.randi_range(0, _cached_std_scenes.size() - 1)]
 
 func _filter_scenes_by_biome(pool: Array[PackedScene]) -> Array[PackedScene]:
 	var result: Array[PackedScene] = []
