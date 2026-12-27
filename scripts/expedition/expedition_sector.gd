@@ -1,6 +1,9 @@
 class_name ExpeditionSector
 extends BuildingFloor
 
+# Long detours on furnished floors exceed the default 4096 polygons.
+const ROUTE_SEARCH_LIMIT := 16384
+
 const SURFACE := preload("res://scripts/building/base_surface.gd")
 const FLOOR_PROFILE := preload("res://scripts/expedition/expedition_floor_profile.gd")
 const ROOM_LAYOUT := preload("res://scripts/expedition/expedition_room_layout.gd")
@@ -167,7 +170,8 @@ func _place_patrols(floor_seed: int) -> void:
 			sites.erase(room)
 			installed += 1
 	generation_stats["lore_monsters"] = installed
-	count = mini(sites.size(),maxi(0,count-installed))
+	var used := preload("res://scripts/expedition/floor_fauna.gd").populate(self,sites,floor_seed,count-installed)
+	count = mini(sites.size(),maxi(0,count-installed-used))
 	var indoors: Array[ModularRoom] = []
 	for candidate in sites:
 		if candidate.has_meta("patrol_sites"):
@@ -670,6 +674,7 @@ func _populate_room_loot(room: ModularRoom) -> void:
 			continue
 		var box_body := StaticBody3D.new()
 		box_body.set_script(loot_script)
+		box_body.set_meta("sector_crate",true)
 		box_body.set("display_name", "Контейнер сектора")
 		box_body.set("loot_items", base_items.duplicate())
 		if not _base_module_placed and room.category != ModularRoom.RoomCategory.ENTRY_LIFT:

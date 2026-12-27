@@ -163,16 +163,30 @@ func _run() -> void:
 	rescuer._try_shift_anchor_from_flashlight(guard,0.12)
 	check(rescuer._dodge_cooldown==0,"Ignore brief flashlight sweep")
 	rescuer._try_shift_anchor_from_flashlight(guard,0.14)
-	check(rescuer._dodge_cooldown>0,"Step aside under steady beam")
+	check(rescuer._dodge_cooldown>=0.7 and rescuer._dodge_cooldown<=1.5,"Random step duration under steady beam")
 	var flank := rescuer._anchored_follow_pos
 	var start_dodge := front.global_position
 	var stable := true
 	var senses := preload("res://scripts/npc/monster_senses.gd")
-	for i in 45:
-		front.global_position = start_dodge.lerp(flank,i/50.0)
+	var duration := rescuer._dodge_cooldown
+	for i in floori(duration*60):
+		front.global_position = start_dodge.lerp(flank,i/(duration*60))
 		if not rescuer._compute_formation_slot_position(guard,1.0/60).is_equal_approx(flank):
 			stable = false
 	check(stable and not senses.beam_hits(front,guard,flank+Vector3.UP*1.2),"One uninterrupted target clears the flashlight cone")
+	guard.set_flashlight_enabled(false)
+	rescuer._clearing_beam = false
+	var saved_velocity := guard.velocity
+	guard.velocity = Vector3.ZERO
+	front.global_position = guard.global_position + Vector3.FORWARD * 1.8
+	rescuer._anchored_follow_pos = guard.global_position + Vector3.BACK * 2
+	check(rescuer._compute_formation_slot_position(guard,1.0/60).is_equal_approx(front.global_position),"Stopped leader does not pull nearby follower through squad")
+	guard.velocity = saved_velocity
+	var angle := front.visual_pivot.rotation.y
+	rescuer._reset_heading()
+	for i in 90:
+		rescuer._face_travel(Vector3.RIGHT*(0.05 if i%2==0 else -0.05),1.0/60)
+	check(absf(angle_difference(angle,front.visual_pivot.rotation.y))<0.01,"Alternating avoidance cannot spin stationary ally")
 	front.global_position = saved_pos
 	guard.visual_pivot.rotation = facing
 	guard.set_flashlight_enabled(lit)
@@ -180,6 +194,7 @@ func _run() -> void:
 	var before := front.get_collision_exceptions()
 	check(rescuer.pickup_downed_mate(scout),"Pick up wounded scout")
 	ai._process_downed(0.01)
+	check(scout.global_position.y - front.global_position.y > 1.0, "Wounded passenger rests at shoulder height")
 	var push := rescuer._compute_squad_separation()
 	front.visual_pivot.rotation.y += PI
 	ai._process_downed(0.01)

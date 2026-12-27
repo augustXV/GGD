@@ -702,9 +702,12 @@ func _cycle_workers(delta: float, members: Array[PlayerController]) -> void:
 				stacked += 1
 				AudioManager.play_at("step_wood",bug.global_position,-12,9)
 			continue
-		var waypoint := Vector3(-3+i*6,0,17+i*4) if bug.patrol else Vector3(-8+i*4,0,4+i*2)
+		var waypoint := _waypoint(i,bug.patrol)
 		if bug.approach(to_global(waypoint),2.6,delta,0.7):
 			bug.patrol = not bug.patrol
+
+func _waypoint(i: int, returning: bool) -> Vector3:
+	return Vector3(-3+i*6,0,17+i*4) if returning else Vector3(-8+i*4,0,4+i*2)
 
 func _finish(method: String) -> void:
 	if phase >= Phase.DEFEATED:

@@ -71,7 +71,7 @@ func _run() -> void:
 	var old_signature := signature(sector)
 	var loot: LootContainer
 	for node in sector.find_children("*", "LootContainer", true, false):
-		if not node.is_looted:
+		if node.has_meta("sector_crate") and not node.is_looted:
 			loot = node
 			break
 	check(loot != null, "Loot containers exist")
@@ -81,8 +81,35 @@ func _run() -> void:
 	var loot_position := loot.global_position
 	check(manager.cargo_capacity == 18, "Solo has limited cargo")
 	check(not manager.collect_supplies({"fuel": 20}) and manager.carried_weight() == 0, "Excess cargo refused without loss")
-	loot.interact(player)
-	check(loot.is_looted and manager.carried_weight() > 0, "Visible container contributes finite cargo")
+	var original_pos := player.global_position
+	player.global_position = loot.global_position+Vector3(0,-0.52,1.6)
+	player._set_current_interactable(loot)
+	var action := main.find_child("InteractionPrompt",true,false) as Button
+	check(action!=null and action.visible and action.text.contains("Открыть"),"HUD displays open button")
+	if action!=null:
+		action.pressed.emit()
+	check(loot.is_looted and manager.carried_weight()==0,"Opening a crate does not transfer cargo")
+	player.set_physics_process(false)
+	var left := 0
+	for drop in loot.get_parent().get_children():
+		if not drop.has_meta("crate_drop"):
+			continue
+		if drop.item.kind=="resource" and drop.item.id in ["meds","ammo"]:
+			left += 1
+			continue
+		var approach: Vector3 = drop.global_basis.z * signf(drop.position.z - loot.position.z)
+		player.global_position = drop.global_position + approach * 0.65
+		player.visual_pivot.look_at(player.visual_pivot.global_position - approach)
+		await wait_frames(4)
+		player._refresh_interaction()
+		check(player._current_target == drop and action.visible, "Physical drop offers interaction")
+		action.pressed.emit()
+		var weight := manager.carried_weight()
+		drop.interact(player)
+		check(manager.carried_weight()==weight,"Drop accepted only once")
+	player.set_physics_process(true)
+	player.global_position = original_pos
+	check(manager.carried_weight()>0,"Picking up loot transfers cargo")
 	var count := manager.carried_weight()
 	loot.interact(player)
 	check(manager.carried_weight() == count, "Cannot take same container twice")
@@ -133,6 +160,11 @@ func _run() -> void:
 		if node.global_position.distance_to(loot_position) < 0.05:
 			found_empty = node.is_looted
 	check(found_empty, "Loot stays exhausted across different cycles")
+	var restored := 0
+	for drop in get_tree().get_nodes_in_group("field_supplies"):
+		if drop.has_meta("crate_drop") and drop.global_position.distance_to(loot_position)<3:
+			restored += 1
+	check(restored==left,"Only unclaimed drops return")
 	check(manager.get_floor_state(str(ordinary.floor_number)).visits == 2, "Visit history recorded")
 	manager.evacuate()
 	await wait_frames(15)

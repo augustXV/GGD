@@ -234,6 +234,9 @@ func _on_raid_started(_name: String) -> void:
 		if crate != null and not crate.has_meta("optional_drawer"):
 			if not ExpeditionManager.current_destination.is_empty() and _looted_floor_containers.has(_container_key(crate)):
 				crate.is_looted = true
+				var remaining = _looted_floor_containers[_container_key(crate)]
+				if remaining is Dictionary:
+					crate.restore_drops(remaining)
 			if not crate.is_looted:
 				candidates.append(crate)
 	if candidates.is_empty():
@@ -261,9 +264,9 @@ func _container_key(crate: Node3D) -> String:
 	var p: Vector3 = crate.global_position
 	return "%s:%d:%d:%d" % [ExpeditionManager.current_destination, roundi(p.x * 100), roundi(p.y * 100), roundi(p.z * 100)]
 
-func mark_container_taken(crate: Node3D) -> void:
+func mark_container_taken(crate: Node3D, remaining: Dictionary = {}) -> void:
 	if ExpeditionManager.is_expedition_active and not ExpeditionManager.current_destination.is_empty():
-		_looted_floor_containers[_container_key(crate)] = true
+		_looted_floor_containers[_container_key(crate)] = remaining
 
 func discard_raid_cargo() -> void:
 	carried_items.clear()

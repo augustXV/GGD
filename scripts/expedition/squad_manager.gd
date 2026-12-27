@@ -271,7 +271,9 @@ func _find_nearest_interactable(origin: Vector3, containers_only := false) -> No
 		var obj: Node3D = node as Node3D
 		if obj == null or absf(obj.global_position.y - origin.y) > 2.2:
 			continue
-		if containers_only and not obj is LootContainer:
+		if obj.is_queued_for_deletion():
+			continue
+		if containers_only and not obj is LootContainer and not obj.is_in_group("field_supplies"):
 			continue
 		if obj is LootContainer and obj.is_looted or obj is TechPanel and (obj.is_activated or obj.service != null) or obj is HeavyCargo and obj.carrier_front != null:
 			continue

@@ -1,5 +1,7 @@
 extends Node3D
 
+const P := preload("res://scripts/expedition/interior_parts.gd")
+const PROP := preload("res://scripts/visual/prop_visual.gd")
 const POST := preload("res://scripts/expedition/community_post.gd")
 const SURFACE := preload("res://scripts/building/base_surface.gd")
 const VISUAL := preload("res://scripts/visual/actor_visual.gd")
@@ -16,6 +18,7 @@ static func install(sector: ExpeditionSector, room: ModularRoom, c: Dictionary) 
 		_wall(shelter, Vector3(x, 1.4, 7), Vector3(5.4, 2.8, 0.32))
 	var gate := _wall(shelter, Vector3(0, 1.4, 7), Vector3(3.2, 2.8, 0.42), "wall_shared_utility_pipes")
 	gate.name = "HermeticGate"
+	_furnish(room,shelter,c)
 	var link := NavigationLink3D.new()
 	link.name = "GateRoute"
 	link.start_position = Vector3(0, -1.0, -1.7)
@@ -130,3 +133,62 @@ static func _wall(parent: Node3D, pos: Vector3, size: Vector3, kind: String = "w
 	body.add_child(SURFACE.wall_visual(size, kind))
 	parent.add_child(body)
 	return body
+
+static func _unit(parent: Node3D, at: Vector3, key: String, size: Vector3, yaw := 0.0) -> Node3D:
+	var unit := Node3D.new()
+	unit.position = at
+	unit.rotation.y = yaw
+	parent.add_child(unit)
+	unit.add_to_group("community_equipment")
+	var center := Vector3.UP*size.y/2
+	P.solid(unit,center,size)
+	PROP.mount(unit,key,center,size)
+	return unit
+
+static func _light(parent: Node3D, at: Vector3, tint: Color) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = at
+	lamp.light_color = tint
+	lamp.light_energy = 1.32
+	lamp.omni_range = 8.0
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 34
+	parent.add_child(lamp)
+
+static func _furnish(room: ModularRoom, shelter: Node3D, c: Dictionary) -> void:
+	var sick: bool = c.status=="quarantine"
+	var vacant: bool = c.status in ["abandoned","ruined"]
+	# Residents stand at x=±3. Leave the central route to the hermetic gate open.
+	for side: int in [-1,1]:
+		for z in [-4.7,-1.7,1.4,4.5]:
+			var bed := _unit(shelter,Vector3(side*5.92,0,z),"bunker_cot",Vector3(2.28,0.55,1.12),-side*PI/2)
+			P.part(bed,Vector3(-0.27,0.596,0),Vector3(1.58,0.09,1.06),P.IVORY if sick else Color("736551"))
+			PROP.mount(bed,"retro_pillow",Vector3(0.85,0.64,0),Vector3(0.43,0.18,0.85))
+		_unit(shelter,Vector3(side*4.25,0,-6.2),"bunker_locker",Vector3(1.6,2,0.78))
+		_unit(shelter,Vector3(side*4.7,0,6.2),"bunker_footlocker",Vector3(1.75,0.66,0.71),PI)
+	var kitchen := _unit(shelter,Vector3(0,0,-6.14),"custom_counter",Vector3(4.8,0.91,0.95))
+	PROP.mount(kitchen,"dining_samovar",Vector3(-1.46,1.23,0),Vector3(0.49,0.64,0.42))
+	PROP.mount(kitchen,"dining_pot",Vector3(1,1.07,0),Vector3(0.54,0.32,0.5))
+	if not vacant:
+		_light(shelter,Vector3(0,2.2,-2),Color("c5dbce") if sick else Color("ffdb9b"))
+	# The three remaining corners are a waiting area, a repair bay and stores.
+	for i in 3:
+		var x := 6.8+i*3.75
+		var table := _unit(room,Vector3(x,0,-12),"retro_table",Vector3(2.28,0.82,1.13))
+		for side: int in [-1,1]:
+			_unit(room,Vector3(x,0,-12+side*1.22),"custom_bench",Vector3(2.1,0.48,0.54))
+			PROP.mount(table,"dining_plate",Vector3(side*0.6,0.85,0),Vector3(0.4,0.06,0.4))
+		PROP.mount(table,"dining_pitcher",Vector3(0,1.01,0),Vector3(0.24,0.38,0.25))
+		_unit(room,Vector3(x,0,-16.95),"bunker_cabinet" if sick else "custom_counter",Vector3(3.55,1.65 if sick else 0.96,0.98))
+		var work := _unit(room,Vector3(-16.95,0,6.5+i*4.4),"custom_workbench",Vector3(3.2,0.95,1.1),PI/2)
+		PROP.mount(work,"bunker_toolbox",Vector3(-0.7,1.14,0),Vector3(0.75,0.38,0.49))
+		PROP.mount(work,"retro_radio",Vector3(0.7,1.17,0),Vector3(0.6,0.44,0.34))
+		_unit(room,Vector3(-5.8-i*3.8,0,16.75),"custom_motor",Vector3(2.5,1.18,1.4),PI)
+		for z in [7.0,16.7]:
+			_unit(room,Vector3(x,0,z),"bunker_shelf",Vector3(2.95,1.84,1.08),PI if z>10 else 0.0)
+		var pallet := _unit(room,Vector3(x,0,11.0),"bunker_pallet",Vector3(2.35,0.19,1.44))
+		for j in 2:
+			_unit(pallet,Vector3(-0.55+j*1.1,0.19,0),"bunker_ammo_crate" if c.attitude=="hostile" else "bunker_crate",Vector3(1,0.76,1.04))
+	_light(room,Vector3(10,2.4,-12),Color("ffda91"))
+	_light(room,Vector3(-17,2.4,10),Color("a4c3bf"))
+	_light(room,Vector3(10,2.4,12),Color("c5c29a"))

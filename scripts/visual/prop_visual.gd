@@ -8,6 +8,16 @@ static var _worn_materials: Dictionary = {}
 static func mount(parent: Node3D, key: String, center: Vector3, size: Vector3) -> Node3D:
 	return mount_path(parent, ROOT + key + ".glb", key, center, size)
 
+# The imported fronts face +Z. Fit in local axes before turning around the footprint centre.
+static func facing(parent: Node3D, key: String, center: Vector3, size: Vector3, front: Vector3) -> Node3D:
+	var local_size := Vector3(size.z,size.y,size.x) if absf(front.x)>0.5 else size
+	var visual := mount(parent,key,Vector3.ZERO,local_size)
+	if visual:
+		var yaw := atan2(front.x,front.z)
+		visual.position = center+visual.position.rotated(Vector3.UP,yaw)
+		visual.rotation.y = yaw
+	return visual
+
 static func mount_path(parent: Node3D, path: String, key: String, center: Vector3, size: Vector3) -> Node3D:
 	if not _models.has(path):
 		if not ResourceLoader.exists(path):

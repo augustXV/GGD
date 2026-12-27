@@ -142,7 +142,14 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 	checks.append(room.to_local(bay.to_global(Vector3(stair_x, rise, 5.9))))
 
 func _model(parent: Node3D, key: String, pos: Vector3, size: Vector3, color: Color) -> void:
-	if preload("res://scripts/visual/prop_visual.gd").mount(parent, key, pos, size) == null:
+	var prop := preload("res://scripts/visual/prop_visual.gd")
+	var front := Vector3.ZERO
+	if key in ["custom_counter","retro_sink","bunker_bookshelf","retro_tv"]:
+		front = Vector3.LEFT
+	elif key=="retro_closet":
+		front = Vector3.FORWARD
+	var visual := prop.mount(parent,key,pos,size) if front==Vector3.ZERO else prop.facing(parent,key,pos,size,front)
+	if visual==null:
 		P.part(parent, pos, size, color)
 
 func _h(parent: Node3D, z: float, left: float, right: float, door: float, finish: String) -> void:

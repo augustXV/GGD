@@ -1,9 +1,11 @@
 extends InteractableBase
 
 const PROP := preload("res://scripts/visual/prop_visual.gd")
-const MODEL_KEYS := {"food": "dining_canned_food", "parts": "bunker_toolbox", "fuel": "bunker_fuel_can"}
+const MODEL_KEYS := {"ammo":"bunker_ammo_can", "meds":"bunker_medkit", "food": "dining_canned_food", "parts": "bunker_toolbox", "fuel": "bunker_fuel_can"}
 var item: Dictionary
 var _taken := false
+var pending: Dictionary
+var drop_key := ""
 
 func _ready() -> void:
 	collision_layer = PhysicsManager.TRIGGER_LAYER
@@ -34,13 +36,15 @@ func interact(actor: Node3D) -> void:
 		return
 	var accepted := false
 	match item.kind:
-		"resource": accepted = ExpeditionManager.collect_supplies({item.id: 1})
+		"resource": accepted = ExpeditionManager.collect_supplies({item.id: int(item.get("count",1))})
 		"module": accepted = ExpeditionManager.collect_base_module(item.id)
 		"request": accepted = BaseEventManager.collect_item(item.id)
 	if not accepted:
 		EconomyManager.status_message.emit("В рюкзаке нет свободных ячеек.")
 		return
 	_taken = true
+	if not drop_key.is_empty():
+		pending.erase(drop_key)
 	if has_meta("archive_stored"):
 		get_meta("archive_stored").call(self,actor)
 	remove_from_group("interactables")

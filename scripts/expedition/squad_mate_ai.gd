@@ -45,7 +45,9 @@ var being_carried_by: PlayerController = null
 var carrying_target: PlayerController = null
 
 var _fire_timer: float = 0.0
-var _rear_scan_phase: float = 0.0
+var _travel_sample := Vector3.ZERO
+var _travel_heading := Vector3.ZERO
+var _travel_time := 0.0
 var _last_nav_target: Vector3 = Vector3(INF, INF, INF)
 var _stuck_timer: float = 0.0
 var _last_check_pos: Vector3 = Vector3.ZERO
@@ -66,6 +68,7 @@ func _ready() -> void:
 		nav_agent = NavigationAgent3D.new()
 		nav_agent.name = "NavigationAgent3D"
 		body.add_child(nav_agent)
+	nav_agent.path_search_max_polygons = ExpeditionSector.ROUTE_SEARCH_LIMIT
 	nav_agent.path_desired_distance = 0.85
 	nav_agent.target_desired_distance = 0.85
 	nav_agent.path_max_distance = 2.0
@@ -77,6 +80,8 @@ func set_leader_mode(active: bool) -> void:
 	_last_nav_target = Vector3(INF, INF, INF)
 	_stuck_timer = 0.0
 	_has_anchored_pos = false
+	_clearing_beam = false
+	_dodge_cooldown = 0.0
 	_flashlight_dodge_delay = 0.0
 	if body != null:
 		body.is_input_locked = not active or is_downed
@@ -155,6 +160,7 @@ func pickup_downed_mate(target_mate: PlayerController) -> bool:
 	if target_ai == null or not target_ai.is_downed or target_ai.being_carried_by != null:
 		return false
 	target_ai.being_carried_by = body
+	_reset_heading()
 	carrying_target = target_mate
 	AudioManager.play_at("pickup",body.global_position,-10.0,12.0)
 	body.is_carrying_heavy = true
@@ -166,6 +172,7 @@ func pickup_downed_mate(target_mate: PlayerController) -> bool:
 
 func drop_carried_mate() -> void:
 	if carrying_target != null and is_instance_valid(carrying_target):
+		carrying_target.global_position = body.global_position + body.visual_pivot.global_basis.z * 0.9
 		var target_ai: SquadMateAI = carrying_target.get_node_or_null("SquadMateAI") as SquadMateAI
 		if target_ai != null:
 			target_ai.being_carried_by = null
@@ -188,7 +195,6 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_fire_timer = maxf(0.0, _fire_timer - delta)
-	_rear_scan_phase += delta * 2.2
 
 	var threat: Node3D = _find_nearest_enemy()
 	var lampovik: Node3D = _find_nearest_in_group("lampoviki", 14.0)
@@ -202,8 +208,10 @@ func _physics_process(delta: float) -> void:
 
 func _process_downed(delta: float) -> void:
 	if being_carried_by != null and is_instance_valid(being_carried_by):
-		var back_dir: Vector3 = being_carried_by.visual_pivot.global_transform.basis.z.normalized()
-		body.global_position = being_carried_by.global_position + back_dir * 0.7 + Vector3(0.0, 0.35, 0.0)
+		# The downed clip extends from the feet along local +Z. Centre it across the shoulders.
+		var pivot := being_carried_by.visual_pivot
+		body.visual_pivot.global_rotation.y = pivot.global_rotation.y + PI / 2
+		body.global_position = being_carried_by.global_position + Vector3.UP * 1.24 - pivot.global_basis.x * 0.82 + pivot.global_basis.z * 0.16
 	downed_timer -= delta
 	if downed_timer <= 0.0:
 		is_downed = false
@@ -323,7 +331,9 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 	var sep_vec: Vector3 = _compute_squad_separation()
 	var dist_to_dest: float = _flat_dist(body.global_position, dest)
 	var stepping_out := _clearing_beam and dest.is_equal_approx(_anchored_follow_pos)
-	if dist_to_dest <= (0.28 if stepping_out else SLOT_ARRIVE_DIST) and sep_vec.length_squared() < 0.01:
+	var arrived := dist_to_dest <= (0.22 if stepping_out else SLOT_ARRIVE_DIST)
+	if arrived and sep_vec.length_squared() < 0.01:
+		_reset_heading()
 		body.is_sprinting = false
 		_stuck_timer = 0.0
 		body.velocity.x = move_toward(body.velocity.x, 0.0, body.config.acceleration * 1.5 * delta)
@@ -337,7 +347,8 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 		_last_nav_target = dest
 
 	var next_pos: Vector3 = dest
-	if not (stepping_out and _has_clear_reach(dest)) and not nav_agent.is_navigation_finished():
+	var direct := (stepping_out or (current_command == Command.FOLLOW and dist_to_dest < 4.0)) and _has_clear_reach(dest)
+	if not direct and not nav_agent.is_navigation_finished():
 		var candidate_pos: Vector3 = nav_agent.get_next_path_position()
 		if _flat_dist(candidate_pos, body.global_position) > 0.25:
 			next_pos = candidate_pos
@@ -348,28 +359,58 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 
 	if dir.length_squared() > 0.001 or sep_vec.length_squared() > 0.001:
 		var base_dir: Vector3 = dir.normalized() if dir.length_squared() > 0.001 else Vector3.ZERO
-		dir = _apply_doorway_whiskers((base_dir + sep_vec * 1.4).normalized())
+		if arrived:
+			# Only separate here. Pulling back towards an occupied slot produces an orbit.
+			dir = (sep_vec*1.4).limit_length(0.65)
+		else:
+			# Avoid reversing when separation cancels forward motion.
+			var steering := base_dir + sep_vec * 1.4
+			if steering.dot(base_dir) < 0.0:
+				steering = steering.slide(base_dir)
+			dir = _apply_doorway_whiskers(steering.normalized()) * minf(1.0, steering.length())
 		var char_mult: float = body.resident_data.raid_speed_mult if body.resident_data != null else 1.0
 		var heavy_mult: float = 0.85 if current_command == Command.CARRY_DUO else (0.65 if body.is_carrying_heavy else 1.0)
 		var stance_mult: float = body.config.sprint_speed_mult if want_sprint else (body.config.crouch_speed_mult if body.is_crouching else 1.0)
 		# Небольшой бонус +8% при догоне слота, чтобы ведомые не отставали от Лидера
 		var catchup_mult: float = 1.08 if current_command == Command.FOLLOW else 1.0
 		var spd: float = body.config.move_speed * char_mult * heavy_mult * stance_mult * catchup_mult
+		if carrying_target != null and current_command == Command.FOLLOW and direct and not arrived:
+			# Ease into the following distance without alternating full speed and braking.
+			spd = minf(spd, (dist_to_dest - SLOT_ARRIVE_DIST) * 3.0)
+		if stepping_out:
+			spd = minf(spd,dist_to_dest/maxf(_dodge_cooldown,delta))
 		body.is_sprinting = want_sprint
 
 		var accel: float = body.config.acceleration * 1.6
 		body.velocity.x = move_toward(body.velocity.x, dir.x * spd, accel * delta)
 		body.velocity.z = move_toward(body.velocity.z, dir.z * spd, accel * delta)
 
-		if (body.is_carrying_heavy or (threat == null and parasite == null)) and Vector2(body.velocity.x,body.velocity.z).length_squared()>0.16:
-			var look_dir := Vector3(body.velocity.x,0,body.velocity.z)
-			if not body.is_carrying_heavy and formation_slot == 2 and current_command == Command.FOLLOW and sin(_rear_scan_phase) > 0.45:
-				look_dir = -dir
-			var target_yaw: float = atan2(-look_dir.x, -look_dir.z)
-			body.visual_pivot.rotation.y = rotate_toward(body.visual_pivot.rotation.y, target_yaw, body.config.rotation_speed * delta)
-
+	var before := body.global_position
 	body.move_and_slide()
+	if arrived or (not body.is_carrying_heavy and (threat!=null or parasite!=null)):
+		_reset_heading()
+	else:
+		_face_travel(body.global_position-before,delta)
 	_monitor_stuck(delta, dest)
+
+func _reset_heading() -> void:
+	_travel_sample = Vector3.ZERO
+	_travel_heading = Vector3.ZERO
+	_travel_time = 0.0
+
+func _face_travel(motion: Vector3, delta: float) -> void:
+	motion.y = 0
+	_travel_sample += motion
+	_travel_time += delta
+	if _travel_time>=0.12:
+		# Travel after collisions, not the alternating avoidance requests.
+		_travel_heading = _travel_sample.normalized() if _travel_sample.length()>0.105 else Vector3.ZERO
+		_travel_sample = Vector3.ZERO
+		_travel_time = 0.0
+	if not _travel_heading.is_zero_approx():
+		var yaw := atan2(-_travel_heading.x,-_travel_heading.z)
+		var turn_rate := minf(body.config.rotation_speed, 4.0) if carrying_target != null else body.config.rotation_speed
+		body.visual_pivot.rotation.y = rotate_toward(body.visual_pivot.rotation.y,yaw,turn_rate*delta)
 
 func _has_clear_reach(dest: Vector3) -> bool:
 	var start := body.global_position + Vector3.UP
@@ -390,9 +431,9 @@ func _complete_task() -> void:
 		target.hold_drive(body)
 	elif target is HeavyCargo and target.carrier_front == null:
 		target.pickup_solo(body)
-	elif target is LootContainer or target is TechPanel:
+	elif target is LootContainer or target is TechPanel or target.is_in_group("field_supplies"):
 		target.interact(body)
-		if target is LootContainer and target.is_looted and origin.is_finite() and ExpeditionManager.squad_manager != null:
+		if (target is LootContainer and target.is_looted or target.is_queued_for_deletion()) and origin.is_finite() and ExpeditionManager.squad_manager != null:
 			ExpeditionManager.squad_manager.next_container(self, origin)
 
 func _apply_doorway_whiskers(forward_dir: Vector3) -> Vector3:
@@ -420,7 +461,7 @@ func _monitor_stuck(delta: float, dest: Vector3) -> void:
 			nav_agent.target_position = dest
 	else:
 		_stuck_timer = 0.0
-	_last_check_pos = body.global_position
+		_last_check_pos = body.global_position
 
 func _flat_dist(a: Vector3, b: Vector3) -> float:
 	var dx: float = a.x - b.x
@@ -431,8 +472,18 @@ func _compute_formation_slot_position(leader: PlayerController, delta: float) ->
 	var leader_vel := Vector3(leader.velocity.x, 0.0, leader.velocity.z)
 	var leader_moving: bool = leader_vel.length_squared() > 0.35
 
+	# A rescuer trails the leader without switching flanks when the leader turns.
+	if carrying_target != null:
+		_clearing_beam = false
+		if _has_clear_reach(leader.global_position):
+			var gap := _flat_dist(body.global_position, leader.global_position)
+			if gap <= 1.7:
+				return body.global_position
+			return leader.global_position.lerp(body.global_position, 0.95 / gap)
+		return leader.global_position
+
 	if _clearing_beam:
-		if not body.is_carrying_heavy and _flat_dist(body.global_position,_anchored_follow_pos)>0.28 and _dodge_cooldown>0:
+		if not body.is_carrying_heavy and _dodge_cooldown>0:
 			_dodge_cooldown -= delta
 			return _anchored_follow_pos
 		_clearing_beam = false
@@ -447,14 +498,18 @@ func _compute_formation_slot_position(leader: PlayerController, delta: float) ->
 		if is_wide_space:
 			_anchored_follow_pos = leader.global_position - forward * 1.9 + right * (2.3 * side_sign)
 		elif formation_slot == 1:
-			_anchored_follow_pos = leader.global_position - forward * 1.9 + right * 1.15
+			_anchored_follow_pos = leader.global_position - forward * 1.9 - right * 1.15
 		else:
-			_anchored_follow_pos = leader.global_position - forward * 3.2 - right * 1.15
+			_anchored_follow_pos = leader.global_position - forward * 3.2 + right * 1.15
 		_has_anchored_pos = true
 		_try_shift_anchor_from_flashlight(leader, delta)
 		return _anchored_follow_pos
 
-	if not _has_anchored_pos:
+	# At rest, keep a clear nearby position instead of crossing the squad to reclaim a slot.
+	if _flat_dist(body.global_position, leader.global_position) <= 3.5 and _has_clear_reach(leader.global_position):
+		_anchored_follow_pos = body.global_position
+		_has_anchored_pos = true
+	elif not _has_anchored_pos or _flat_dist(_anchored_follow_pos, leader.global_position) > 4.5:
 		var forward: Vector3 = _last_leader_move_dir
 		var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
 		var side_sign: float = -1.0 if formation_slot == 1 else 1.0
@@ -504,7 +559,7 @@ func _try_shift_anchor_from_flashlight(leader: PlayerController, delta: float) -
 			_anchored_follow_pos = point
 			_has_anchored_pos = true
 			_clearing_beam = true
-			_dodge_cooldown = 0.6+_flat_dist(point,body.global_position)/maxf(body.config.move_speed,1.0)
+			_dodge_cooldown = randf_range(0.7,1.5)
 			return
 
 func _is_open_hall_around(pos: Vector3) -> bool:
@@ -599,6 +654,8 @@ func _process_tactical_aim_and_combat(threat: Node3D, parasite: Node3D) -> void:
 		body.visual_pivot.rotation.y = yaw
 
 	if _fire_timer > 0.0 or body.is_carrying_heavy or dist > AUTO_FIRE_RANGE:
+		return
+	if target.has_method("blocks_shot_from") and target.blocks_shot_from(body.global_position):
 		return
 	# Don't spend the squad's ammunition on light-feeders, dormant traps or bulletproof slime.
 	if target is SlimeneekEnemy or (target is LampovikEnemy and target.target == null) or (target is SrosshiesyaEnemy and not target.grabbed) or (target is MushroomMatriarchEnemy and dist <= 8.5):

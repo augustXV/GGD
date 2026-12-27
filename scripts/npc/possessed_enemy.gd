@@ -33,7 +33,6 @@ var _speed_mult: float = 1.0
 var _last_seen: Vector3 = Vector3.INF
 var _memory_left := 0.0
 var _look_left := 0.0
-var _light_source: PlayerController
 var has_slime_cuirass: bool = true
 var concentrate_attracted: bool = true
 
@@ -87,16 +86,6 @@ func _physics_process(delta: float) -> void:
 	elif _is_in_lit_room():
 		_speed_mult = config.lit_room_slow_mult
 
-	if _blind_timer > 0.0 and is_instance_valid(_light_source):
-		# Suppression drives it away, rather than merely slowing its approach.
-		var retreat := global_position - _light_source.global_position
-		retreat.y = 0.0
-		retreat = retreat.normalized()
-		velocity.x = retreat.x*config.move_speed*0.7
-		velocity.z = retreat.z*config.move_speed*0.7
-		_face_toward(_light_source.global_position,delta)
-		move_and_slide()
-		return
 	match _state:
 		State.SEEK_DOOR:
 			_process_seek_door(delta)
@@ -361,7 +350,6 @@ func _check_flashlight() -> void:
 	var senses := preload("res://scripts/npc/monster_senses.gd")
 	for player in senses.players(self,16.0):
 		if senses.beam_hits(self,player,global_position+Vector3.UP*0.9,config.flashlight_cone_cos):
-			_light_source = player
 			_blind_timer = config.flashlight_blind_duration
 			return
 

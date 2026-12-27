@@ -308,7 +308,11 @@ func approach(goal: Vector3, speed: float, dt: float, radius: float) -> bool:
 			refresh = 0.19
 			var map := get_world_3d().navigation_map
 			next_point = goal
-			if NavigationServer3D.map_get_iteration_id(map)>0:
+			# For the last few metres avoid detours to a neighbouring navmesh polygon.
+			var start := global_position + Vector3.UP*0.5
+			var direct := offset.length_squared() <= 9.0 and get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(start,start+offset,1,[get_rid()])).is_empty()
+			if not direct and NavigationServer3D.map_get_iteration_id(map)>0:
 				var path := NavigationServer3D.map_get_path(map,global_position,goal,true)
 				if path.size()>1:
 					next_point = path[1]

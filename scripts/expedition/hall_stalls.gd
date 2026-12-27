@@ -74,6 +74,7 @@ static func build(parent: Node3D, at: Vector3, kind: int, address: String, memor
 
 static func _fixture(parent: Node3D, key: String, at: Vector3, size: Vector3) -> void:
 	var body := P.solid(parent,at + Vector3.UP*size.y/2,size)
-	if PROP.mount(body,key,Vector3.ZERO,size) == null:
+	var visual := PROP.facing(body,key,Vector3.ZERO,size,Vector3.LEFT) if key in ["custom_counter","custom_washer"] else PROP.mount(body,key,Vector3.ZERO,size)
+	if visual==null:
 		P.part(body,Vector3.ZERO,size,P.WOOD)
 

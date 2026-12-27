@@ -3,6 +3,8 @@ extends RefCounted
 const ITEMS := {
 	"betonvorot_plumb": "Спиральный отвес Демида",
 	"bath_smokes": "Пачка сигарет Толика",
+	"lime_sac": "Известковый мешочек Бетоноеда",
+	"lift_cable": "Катушка стального троса лифта",
 	"archive_sun": "Банка Солнечного света (0,5 л)",
 	"archive_books": "Книги старого мира",
 	"archive_parcel": "Квотный груз ЖЭК-0",

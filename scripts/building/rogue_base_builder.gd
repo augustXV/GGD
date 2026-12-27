@@ -268,7 +268,15 @@ func _mx(x: float) -> float:
 	return _mirror_width - x if _mirror_width > 0.0 else x
 
 func _fixture(parent: Node3D, pos: Vector3, size: Vector3, color: Color, key: String) -> void:
-	if preload("res://scripts/visual/prop_visual.gd").mount(parent, key, Vector3(_mx(pos.x), pos.y, pos.z), size) != null:
+	var prop := preload("res://scripts/visual/prop_visual.gd")
+	var center := Vector3(_mx(pos.x),pos.y,pos.z)
+	var front := Vector3.ZERO
+	if key in ["custom_counter","retro_closet"]:
+		front = Vector3.FORWARD
+	elif key=="retro_fridge":
+		front = Vector3.RIGHT if _mirror_width>0 else Vector3.LEFT
+	var mounted := prop.mount(parent,key,center,size) if front==Vector3.ZERO else prop.facing(parent,key,center,size,front)
+	if mounted!=null:
 		return
 	var visual := MeshInstance3D.new()
 	var mesh := BoxMesh.new()

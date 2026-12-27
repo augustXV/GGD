@@ -32,6 +32,8 @@ static func make(parent: Node3D, kind: String, pos: Vector3, key: String, memory
 	P.collision(item,size)
 	var model := Node3D.new()
 	item.add_child(model)
+	if kind in ["sofa","armchair","desk","radio"]:
+		model.rotation.y = PI
 	model.position.y = -size.y/2
 	draw(model,item.record)
 	parent.add_child(item)

@@ -646,6 +646,12 @@ func _stage10_expedition_start() -> void:
 		_base_find = loot.base_module_id
 		var fuel_at_base: int = EconomyManager.get_amount("fuel")
 		loot.interact(player)
+		var before_pickup := player.global_position
+		for drop in loot.get_parent().get_children():
+			if drop.has_meta("crate_drop"):
+				player.global_position = drop.global_position + Vector3.BACK * 0.6
+				drop.interact(player)
+		player.global_position = before_pickup
 		_check(EconomyManager.get_amount("fuel") == fuel_at_base and int(ExpeditionManager.carried_supplies.get("fuel", 0)) > 0, "Топливо найдено, но ещё не доставлено на базу")
 		_check(_base_find in ExpeditionManager._carried_modules and not EconomyManager.has_module(_base_find), "Модуль найден на вылазке, до эвакуации не в запасе базы")
 		break
@@ -713,7 +719,16 @@ func _stage12_samosbor() -> void:
 	_check(ExpeditionManager.threat_level == 1, "Сирена поднимает угрозу вылазки")
 	_check(_count_sector_enemies() > _enemies_before_siren, "Сирена спавнит волну Одержимых")
 	if _tracked_enemy != null and is_instance_valid(_tracked_enemy):
-		_check(_tracked_enemy._blind_timer > 0.0, "Фонарик ослепляет/замедляет Одержимого")
+		_check(_tracked_enemy._blind_timer > 0.0, "Фонарик замедляет Одержимого")
+		var leader := ExpeditionManager.squad_manager.get_active_leader()
+		_tracked_enemy._state = PossessedEnemy.State.CHASE_TARGET
+		_tracked_enemy._target_entity = leader
+		_tracked_enemy._alert_timer = 0.0
+		_tracked_enemy._attack_timer = 1.0
+		_tracked_enemy._look_left = 1.0
+		_tracked_enemy.global_position = leader.global_position + Vector3.RIGHT * 1.0
+		_tracked_enemy._physics_process(1.0/60)
+		_check(_tracked_enemy.velocity.x <= 0.01, "Одержимый под лучом не пятится от цели в ближнем бою")
 	var refuge := _sector.service
 	for member in ExpeditionManager.squad_manager.members:
 		member.global_position = _sector._entry_room.to_global(refuge.REFUGE + Vector3(0, 0.2, 0))

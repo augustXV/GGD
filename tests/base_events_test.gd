@@ -54,6 +54,12 @@ func _run() -> void:
 	_check(crate != null, "Requested loot placed in actual destination")
 	if crate != null:
 		crate.interact(player)
+		var before_pickup := player.global_position
+		for drop in crate.get_parent().get_children():
+			if drop.has_meta("crate_drop"):
+				player.global_position = drop.global_position + Vector3.BACK * 0.6
+				drop.interact(player)
+		player.global_position = before_pickup
 		_check(int(director.carried_items.get("sealed_report", 0)) == 1 and int(director.request_stock.get("sealed_report", 0)) == 0, "Found item is field cargo, not yet on base")
 		crate.interact(player)
 		_check(int(director.carried_items.get("sealed_report", 0)) == 1, "Cannot collect contract item twice")

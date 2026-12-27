@@ -49,8 +49,12 @@ func _run() -> void:
 			player.global_position = post.global_position + Vector3(0, 0, 1.5)
 			post.interact(player)
 			check(post.panel != null and c.visits == 1 and c.greeting.contains(c.leader), "Known leader introduces")
+			var nav: RID = post.get_world_3d().navigation_map
+			var revision := NavigationServer3D.map_get_iteration_id(nav)
 			check(post.open_gate() and post.gate.collision_layer == 0, "Friendly admission opens physical barrier")
-			for i in range(20):
+			for i in range(300):
+				if NavigationServer3D.map_get_iteration_id(nav) != revision:
+					break
 				OS.delay_msec(10)
 				await get_tree().physics_frame
 			check(reaches(post.block.global_position), "Opened airlock links navigation to shelter")
@@ -236,5 +240,12 @@ func nav_ready() -> void:
 
 func reaches(goal: Vector3) -> bool:
 	var sector := ExpeditionManager.active_sector
-	var path := NavigationServer3D.map_get_path(sector.nav_region.get_navigation_map(), sector.get_entry_position(), goal, true)
+	var query := NavigationPathQueryParameters3D.new()
+	query.map = sector.nav_region.get_navigation_map()
+	query.start_position = sector.get_entry_position()
+	query.target_position = goal
+	query.path_search_max_polygons = ExpeditionSector.ROUTE_SEARCH_LIMIT
+	var result := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(query,result)
+	var path := result.path
 	return path.size() > 1 and path[-1].distance_to(goal) < 2.5
