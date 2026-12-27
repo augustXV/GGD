@@ -15,7 +15,6 @@ const RECRUIT_SPAWN_CHANCE: float = 0.18 # 15–20% шанс спавна мак
 @export_group("Масштаб и бюджет этажа")
 @export var base_target_cells: int = 28
 @export_range(0.0, 0.5, 0.05) var size_variance: float = 0.25 # От -25% до +25%
-@export var base_siren_time_sec: float = 315.0 # Базовое время до Сирены (270–360 с)
 
 @export_group("Пул модулей-комнат (PackedScene)")
 @export var entry_room_scene: PackedScene
@@ -33,6 +32,7 @@ var _unique_faction_id: String = ""
 var _current_biome: String = "DEFAULT"
 var _cached_std_scenes: Array[PackedScene] = []
 var _cached_unique_scenes: Array[PackedScene] = []
+var _growth_axis := Vector2i.RIGHT
 
 func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dictionary:
 	_clear_previous()
@@ -48,7 +48,7 @@ func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dicti
 	# 1. Целевой бюджет клеток и пропорциональный таймер Сирены
 	var mult: float = _rng.randf_range(1.0 - size_variance, 1.0 + size_variance)
 	var target_cells: int = maxi(10, roundi(float(base_target_cells) * mult))
-	var scaled_siren_time: float = base_siren_time_sec * mult
+	_growth_axis = Vector2i.RIGHT if _rng.randf() < 0.5 else Vector2i.DOWN
 
 	# 2. Стартовый Лифтовый холл в центре сетки
 	var entry_room: ModularRoom = _try_place_room(entry_room_scene, Vector2i.ZERO, 0)
@@ -58,27 +58,28 @@ func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dicti
 
 	# 3. Наращиваем модули по свободным сокетам (без лишних пересозданий сцен)
 	var safety_iterations: int = 0
-	var max_iterations: int = 120
+	var max_iterations: int = 180
 	var failed_streak: int = 0
 
-	while _occupied_grid.size() < target_cells and safety_iterations < max_iterations and failed_streak < 25:
+	while _occupied_grid.size() < target_cells and safety_iterations < max_iterations and failed_streak < 40:
 		safety_iterations += 1
 		var open_sockets: Array[RoomSocket] = _collect_open_sockets()
 		if open_sockets.is_empty():
 			break
 
-		var base_socket: RoomSocket = open_sockets[_rng.randi_range(0, open_sockets.size() - 1)]
-		var candidate_scene: PackedScene = _pick_candidate_scene()
+		var base_socket: RoomSocket = _pick_growth_socket(open_sockets)
+		var candidate_scene: PackedScene = _pick_candidate_scene(target_cells - _occupied_grid.size())
 		if candidate_scene == null:
 			break
 
-		if _attempt_attach_to_socket(base_socket, candidate_scene):
+		if _attempt_attach_to_socket(base_socket, candidate_scene, target_cells - _occupied_grid.size()):
 			failed_streak = 0
 		else:
 			failed_streak += 1
 
 	# 4. Соединяем смежные встречные сокеты (кольцевые обходы и проломы 38%)
 	_connect_adjacent_sockets()
+	var route_stats := _describe_routes(entry_room)
 
 	# 5. Запечатываем все несостыкованные сокеты бетонными заглушками
 	for room: ModularRoom in _placed_rooms:
@@ -94,15 +95,24 @@ func generate_floor(biome_id: String = "DEFAULT", forced_seed: int = 0) -> Dicti
 
 	var stats: Dictionary = {
 		"cells_count": _occupied_grid.size(),
+		"route_depth": route_stats.depth,
+		"route_loops": route_stats.loops,
+		"route_branches": route_stats.branches,
 		"rooms_count": _placed_rooms.size(),
 		"scale_multiplier": snappedf(mult, 0.01),
-		"siren_duration_sec": roundi(scaled_siren_time),
 		"unique_faction_hub": _unique_faction_id,
 		"active_factions": active_factions,
 		"has_recruit": spawned_recruit,
 	}
 	generation_completed.emit(stats)
 	return stats
+
+func _shuffle(items: Array) -> void:
+	for i: int in range(items.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var item: Variant = items[i]
+		items[i] = items[j]
+		items[j] = item
 
 func _bake_navigation_async() -> void:
 	if nav_region == null or not is_inside_tree():
@@ -121,14 +131,31 @@ func _clear_previous() -> void:
 	_has_unique_faction_room = false
 	_unique_faction_id = ""
 
-func _pick_candidate_scene() -> PackedScene:
+func _pick_candidate_scene(remaining_cells: int) -> PackedScene:
 	# Правило v19.0: максимум ОДНА крупная уникальная локация фракции на этаж
-	if not _has_unique_faction_room and not _cached_unique_scenes.is_empty():
+	if remaining_cells >= 4 and not _has_unique_faction_room and not _cached_unique_scenes.is_empty():
 		if _placed_rooms.size() >= 3 and _rng.randf() < 0.30:
 			return _cached_unique_scenes[_rng.randi_range(0, _cached_unique_scenes.size() - 1)]
 
 	if _cached_std_scenes.is_empty():
 		return null
+	var ordinary: Array[PackedScene] = []
+	var large: Array[PackedScene] = []
+	for scene: PackedScene in _cached_std_scenes:
+		if scene.resource_path.contains("2x2"):
+			large.append(scene)
+		else:
+			ordinary.append(scene)
+	var has_large := false
+	for room: ModularRoom in _placed_rooms:
+		if room.grid_size != Vector2i.ONE:
+			has_large = true
+			break
+	var special: bool = _current_biome in ["BETONVOROT_BIOME", "FROST_CONDENSER_BIOME", "LIFT_SHAFT_BIOME", "SANTEKH_BIOME", "GREENHOUSE", "QUIET_DEN"]
+	if remaining_cells >= 4 and not large.is_empty() and (ordinary.is_empty() or (special and not has_large and _placed_rooms.size() >= 3) or (not has_large and _rng.randf() < 0.13)):
+		return large[_rng.randi_range(0, large.size() - 1)]
+	if not ordinary.is_empty():
+		return ordinary[_rng.randi_range(0, ordinary.size() - 1)]
 	return _cached_std_scenes[_rng.randi_range(0, _cached_std_scenes.size() - 1)]
 
 func _filter_scenes_by_biome(pool: Array[PackedScene]) -> Array[PackedScene]:
@@ -150,9 +177,71 @@ func _collect_open_sockets() -> Array[RoomSocket]:
 				result.append(sock)
 	return result
 
-func _attempt_attach_to_socket(target_socket: RoomSocket, candidate_scene: PackedScene) -> bool:
+# Prefer joining a building wing rather than growing unrelated tentacles.
+func _pick_growth_socket(sockets: Array[RoomSocket]) -> RoomSocket:
+	var scores: Dictionary = {}
+	var candidates: Array[RoomSocket] = []
+	for socket: RoomSocket in sockets:
+		var center := to_local(socket.global_position + socket.get_outward_direction() * CELL_SIZE * 0.5)
+		var cell := Vector2i(roundi(center.x / CELL_SIZE), roundi(center.z / CELL_SIZE))
+		if _occupied_grid.has(cell):
+			continue
+		var neighbours := 0
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if _occupied_grid.has(cell + direction):
+				neighbours += 1
+		# Keep 2-3-cell-wide wings around an axis, but allow gaps and side rooms.
+		var across := absi(cell.y if _growth_axis.x != 0 else cell.x)
+		var score: float = float(neighbours) * 1.7 - maxf(0.0, float(across - 2)) * 1.2 + _rng.randf_range(0.0, 3.8)
+		scores[socket] = score
+		candidates.append(socket)
+	if candidates.is_empty():
+		return sockets[_rng.randi_range(0, sockets.size() - 1)]
+	candidates.sort_custom(func(a: RoomSocket, b: RoomSocket) -> bool: return scores[a] > scores[b])
+	return candidates[0]
+
+# Classify the actual connected graph; no artificial locks or one-way exits.
+func _describe_routes(entry: ModularRoom) -> Dictionary:
+	var depths: Dictionary = {entry: 0}
+	var pending: Array[ModularRoom] = [entry]
+	var max_depth := 0
+	var edges := 0
+	var branches := 0
+	while not pending.is_empty():
+		var room: ModularRoom = pending.pop_front()
+		var depth: int = depths[room]
+		var neighbours: Array[ModularRoom] = []
+		var exits := 0
+		for socket: RoomSocket in room.get_sockets():
+			if not socket.is_connected or socket.connected_to == null:
+				continue
+			var other := socket.connected_to.get_parent().get_parent() as ModularRoom
+			if other == null:
+				continue
+			exits += 1
+			if not neighbours.has(other):
+				neighbours.append(other)
+			if not depths.has(other):
+				depths[other] = depth + 1
+				pending.append(other)
+		edges += exits
+		max_depth = maxi(max_depth, depth)
+		var role := "passage"
+		if depth <= 1:
+			role = "arrival"
+		elif neighbours.size() == 1:
+			role = "branch"
+			branches += 1
+		elif neighbours.size() >= 3:
+			role = "junction"
+		room.set_meta("route_depth", depth)
+		room.set_meta("route_role", role)
+		room.set_meta("route_label", "%02d" % (_placed_rooms.find(room) + 1))
+	return {"depth": max_depth, "loops": edges / 2 - depths.size() + 1, "branches": branches}
+
+func _attempt_attach_to_socket(target_socket: RoomSocket, candidate_scene: PackedScene, remaining_cells: int) -> bool:
 	var rotations: Array[int] = [0, 1, 2, 3]
-	rotations.shuffle()
+	_shuffle(rotations)
 
 	for rot: int in rotations:
 		var candidate: ModularRoom = candidate_scene.instantiate() as ModularRoom
@@ -163,7 +252,7 @@ func _attempt_attach_to_socket(target_socket: RoomSocket, candidate_scene: Packe
 		candidate.rotation.y = float(rot) * (PI * 0.5)
 
 		var cand_sockets: Array[RoomSocket] = candidate.get_sockets()
-		cand_sockets.shuffle()
+		_shuffle(cand_sockets)
 
 		for c_sock: RoomSocket in cand_sockets:
 			if not _are_sockets_compatible(target_socket, c_sock):
@@ -175,7 +264,7 @@ func _attempt_attach_to_socket(target_socket: RoomSocket, candidate_scene: Packe
 
 			# Вычисляем реально занятые клетки по мировым центрам ячеек префаба (учитывает поворот 2x1 и 2x2)
 			var cells: Array[Vector2i] = candidate.compute_world_cells(CELL_SIZE)
-			if _are_cells_free(cells):
+			if cells.size() <= remaining_cells and _are_cells_free(cells):
 				_register_room_cells(candidate, cells)
 				_link_sockets(target_socket, c_sock)
 				return true
@@ -195,7 +284,7 @@ func _try_place_room(scene: PackedScene, origin_cell: Vector2i, rot: int) -> Mod
 	add_child(room)
 	room.rotation_steps = rot
 	room.rotation.y = float(rot) * (PI * 0.5)
-	room.global_position = Vector3(float(origin_cell.x) * CELL_SIZE, 0.0, float(origin_cell.y) * CELL_SIZE)
+	room.position = Vector3(float(origin_cell.x) * CELL_SIZE, 0.0, float(origin_cell.y) * CELL_SIZE)
 
 	var cells: Array[Vector2i] = room.compute_world_cells(CELL_SIZE)
 	if not _are_cells_free(cells):
@@ -246,6 +335,7 @@ func _are_sockets_compatible(a: RoomSocket, b: RoomSocket) -> bool:
 func _connect_adjacent_sockets() -> void:
 	# Второй проход: соединяем встречные сокеты (кольцевые обходы и проломы 38%)
 	var open_list: Array[RoomSocket] = _collect_open_sockets()
+	var shortcuts := 0
 	for i: int in range(open_list.size()):
 		var s_a: RoomSocket = open_list[i]
 		if s_a.is_connected:
@@ -257,8 +347,10 @@ func _connect_adjacent_sockets() -> void:
 			if s_a.global_position.distance_to(s_b.global_position) <= SOCKET_MATCH_TOLERANCE:
 				if not _are_sockets_compatible(s_a, s_b):
 					continue
-				if s_a.socket_type == RoomSocket.SocketType.BREACH and _rng.randf() > BREACH_CONNECT_CHANCE:
+				var chance := BREACH_CONNECT_CHANCE if s_a.socket_type == RoomSocket.SocketType.BREACH else 0.48
+				if shortcuts > 0 and _rng.randf() > chance:
 					continue
+				shortcuts += 1
 				_link_sockets(s_a, s_b)
 				break
 
@@ -269,20 +361,25 @@ func _setup_faction_anchors() -> Array[String]:
 		active.append(_unique_faction_id)
 
 	var hostile_pool: Array[String] = ["mutants", "shatuny", "betonvorot", "witnesses"]
+	var quiet := _current_biome in ["RESIDENTIAL", "OCCUPIED", "SANTEKH_BIOME", "QUIET_DEN"]
+	if _current_biome == "QUIET_DEN":
+		active.append("skvoznyaki")
+	elif _current_biome == "SANTEKH_BIOME":
+		active.append("santekh")
 	var neutral_pool: Array[String] = ["liquidators", "skvoznyaki", "santekh"]
-	hostile_pool.shuffle()
-	neutral_pool.shuffle()
+	_shuffle(hostile_pool)
+	_shuffle(neutral_pool)
 
 	var has_hostile: bool = false
 	for f: String in active:
 		if hostile_pool.has(f):
 			has_hostile = true
-	if not has_hostile:
+	if not has_hostile and (not quiet or _rng.randf() < 0.22):
 		active.append(hostile_pool.pop_back())
 
 	var extra_count: int = _rng.randi_range(1, 2)
-	var combined_pool: Array[String] = hostile_pool + neutral_pool
-	combined_pool.shuffle()
+	var combined_pool: Array[String] = neutral_pool.duplicate() if quiet else hostile_pool + neutral_pool
+	_shuffle(combined_pool)
 	for _i: int in range(extra_count):
 		if combined_pool.is_empty() or active.size() >= 5:
 			break
@@ -317,7 +414,8 @@ func _setup_faction_anchors() -> Array[String]:
 	return active
 
 func _try_spawn_single_recruit() -> bool:
-	if _rng.randf() > RECRUIT_SPAWN_CHANCE:
+	var chance := 0.80 if _current_biome == "OCCUPIED" else (0.40 if _current_biome in ["RESIDENTIAL", "ABANDONED"] else RECRUIT_SPAWN_CHANCE)
+	if _rng.randf() > chance:
 		return false
 
 	var hiding_rooms: Array[ModularRoom] = []

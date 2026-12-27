@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_res_data")
 resident_name = "Баба Нюра"
+can_carry_heavy = false
 role_title = "Кладовщица"
 start_hunger = 75
 start_sanity = 75

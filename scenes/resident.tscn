@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemy_possessed.tscn" id="4_possessed"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_res"]
-radius = 0.38
+radius = 0.29
 height = 1.75
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_res"]
@@ -14,7 +14,7 @@ albedo_color = Color(0.26, 0.45, 0.62, 1)
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_res"]
 material = SubResource("StandardMaterial3D_res")
-radius = 0.38
+radius = 0.29
 height = 1.75
 
 [node name="Resident" type="CharacterBody3D"]
@@ -33,7 +33,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
 mesh = SubResource("CapsuleMesh_res")
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
-path_desired_distance = 0.4
+path_desired_distance = 0.18
 target_desired_distance = 0.5
 
 [node name="ResidentInteractable" type="Area3D" parent="." node_paths=PackedStringArray("resident")]

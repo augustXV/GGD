@@ -12,6 +12,10 @@ func _ready() -> void:
 	can_sleep = true
 	PhysicsManager.configure_rigid_body(self, PhysicsManager.PROP_LAYER, PhysicsManager.WORLD_LAYER | PhysicsManager.CHARACTER_LAYER | PhysicsManager.PROP_LAYER)
 	add_to_group("physics_props")
+	var old := get_node_or_null("MeshInstance3D") as MeshInstance3D
+	var key := "bunker_bucket" if str(name).contains("Bucket") else ("bunker_chair" if str(name).contains("Chair") else "bunker_barrel_rust")
+	if old != null and preload("res://scripts/visual/prop_visual.gd").mount(self, key, old.position, Vector3(0.64,0.65,0.64)) != null:
+		old.hide()
 	body_entered.connect(_on_body_entered)
 
 func _on_body_entered(body: Node) -> void:
@@ -25,3 +29,4 @@ func _on_body_entered(body: Node) -> void:
 	if resident != null and resident.resident_data != null and resident.resident_data.ignore_noise_traps:
 		return
 	GameManager.emit_noise(global_position, 8.0)
+	AudioManager.play_at("metal_prop",global_position,-9.0,18.0)

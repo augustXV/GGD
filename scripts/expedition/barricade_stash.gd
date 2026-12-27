@@ -41,7 +41,7 @@ func _finish_breach() -> void:
 	_breaching = false
 	is_breached = true
 	GameManager.emit_noise(global_position, ExpeditionManager.config.barricade_noise_radius)
-	EconomyManager.add_bundle(ExpeditionManager.config.barricade_loot)
+	ExpeditionManager.collect_supplies(ExpeditionManager.config.barricade_loot)
 	EconomyManager.status_message.emit("Тайник вскрыт! Грохот разнёсся по сектору... Получено: %s" % EconomyManager.format_bundle(ExpeditionManager.config.barricade_loot))
 	var boards: Node3D = get_node_or_null("Boards") as Node3D
 	if boards != null:

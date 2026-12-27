@@ -5,6 +5,58 @@ signal dialogue_closed
 
 const DIALOGUES_PATH := "res://data/dialogues.json"
 
+
+# These cards contain concrete requests or leads, unlike routine trade and greetings.
+const QUEST_TOPICS := {
+	"semyonich_intro": "Авария в стояке",
+	"semyonich_thanks": "Забрать клапаны",
+	"valya_intro": "Помощь травнице",
+	"valya_hint": "Тайник в вентиляции",
+	"anya_intro": "Питание рации",
+	"anya_forecast": "Предупреждение о Самосборе",
+	"borya_intro": "Секретный лаз",
+	"kovalev_intro": "Помощь хирургу",
+	"nyura_intro": "Недостача пайков",
+	"nyura_rat": "Расследование недостачи",
+	"payalnik_intro": "Ремонт систем",
+	"lyokha_intro": "Судьба Лёхи",
+	"marina_intro": "Просьба Марины",
+}
+const QUEST_DONE_FLAGS := {
+	"valya_hint": ["valya_hint"],
+	"anya_forecast": ["anya_forewarned"],
+	"borya_intro": ["secret_vent_unlocked"],
+	"lyokha_intro": ["lyokha_equipped", "lyokha_held"],
+	"marina_intro": ["marina_asked_hold", "lyokha_equipped", "lyokha_held"],
+}
+
+func quest_topics(resident: ResidentController) -> Array[String]:
+	var topics: Array[String] = []
+	if not is_instance_valid(resident) or resident.data == null or resident.on_expedition or resident.is_queued_for_deletion():
+		return topics
+	if bool(resident.get_meta("recruitable", false)):
+		topics.append("Сопроводить выжившего к лифту" if bool(resident.get_meta("recruit_accepted", false)) else "Вывести выжившего к лифту")
+		return topics
+	var id := resident.current_dialogue_id
+	if QUEST_TOPICS.has(id) and not bool(resident.get_meta("quest_done_" + id, false)):
+		var resolved := false
+		for flag: String in QUEST_DONE_FLAGS.get(id, []):
+			resolved = resolved or GameManager.has_flag(flag)
+		if not resolved:
+			topics.append(str(QUEST_TOPICS[id]))
+	var resident_id := resident.get_instance_id()
+	for event: Dictionary in BaseEventManager.active_events:
+		var spec: Dictionary = BaseEventManager.CATALOG.EVENTS[event.kind]
+		var participant := int(event.get("actor", 0)) == resident_id
+		if int(event.get("peer", 0)) == resident_id:
+			# The director stores a spare peer even for single-person cases.
+			participant = participant or resident.data.default_dialogue_id in spec.get("requires", [])
+			for choice: Dictionary in spec.get("choices", []):
+				participant = participant or int(choice.get("bond", 0)) > 0
+		if participant:
+			topics.append(str(spec.title))
+	return topics
+
 var _dialogues: Dictionary = {}
 var _active_resident: ResidentController = null
 var is_dialogue_active: bool = false
@@ -33,6 +85,8 @@ func start_dialogue(dialogue_id: String, resident: ResidentController = null) ->
 	dialogue_opened.emit(_dialogues[dialogue_id] as Dictionary, _active_resident)
 
 func select_choice(choice: Dictionary) -> void:
+	if not is_dialogue_active:
+		return
 	if not is_choice_available(choice):
 		EconomyManager.status_message.emit("Условия этого решения пока не выполнены.")
 		return
@@ -79,6 +133,8 @@ func select_choice(choice: Dictionary) -> void:
 			_active_resident.current_dialogue_id = next_id
 		dialogue_opened.emit(_dialogues[next_id] as Dictionary, _active_resident)
 	else:
+		if is_instance_valid(_active_resident) and not msg.is_empty() and _active_resident.current_dialogue_id in ["nyura_rat", "kovalev_intro", "semyonich_thanks"]:
+			_active_resident.set_meta("quest_done_" + _active_resident.current_dialogue_id, true)
 		close_dialogue()
 
 func is_choice_available(choice: Dictionary) -> bool:

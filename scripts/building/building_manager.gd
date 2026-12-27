@@ -46,6 +46,9 @@ func _on_camera_floor_changed(new_floor_index: int) -> void:
 			floor_node.update_visibility(new_floor_index)
 
 func register_expedition_sector(sector: BuildingFloor) -> void:
+	var env := get_viewport().world_3d.environment
+	if env != null:
+		env.fog_enabled = true
 	for f: BuildingFloor in _floors:
 		f.set_floor_active(false)
 	var idx: int = _floors.size()
@@ -55,6 +58,9 @@ func register_expedition_sector(sector: BuildingFloor) -> void:
 	sector.set_floor_active(true)
 
 func unregister_expedition_sector(sector: BuildingFloor) -> void:
+	var env := get_viewport().world_3d.environment
+	if env != null:
+		env.fog_enabled = false
 	_floors.erase(sector)
 	for f: BuildingFloor in _floors:
 		f.set_floor_active(true)

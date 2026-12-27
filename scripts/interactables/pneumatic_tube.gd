@@ -2,19 +2,28 @@ class_name PneumaticTube
 extends InteractableBase
 
 func get_prompt_text() -> String:
-	return "[SPACE] Сдать предметы в Пневмопочту"
+	if not GameManager.district.home_system_available("mail"):
+		return "[SPACE] Пневмопочта не работает: проверка районного узла"
+	if EconomyManager.quota_progress >= EconomyManager.quota_target:
+		return "Квота выполнена"
+	return "[SPACE] Сдать 2 Детали в Квоту (+4 очка)"
 
 func interact(_actor: Node3D) -> void:
-	if EconomyManager.quota_target <= 0:
-		EconomyManager.set_quota_target(120)
+	if not GameManager.district.home_system_available("mail"):
+		EconomyManager.status_message.emit(GameManager.district.diagnose_home("mail"))
+		return
+	if EconomyManager.quota_progress >= EconomyManager.quota_target:
+		EconomyManager.status_message.emit("Квота этого периода уже выполнена.")
+		return
+	if GameManager.current_phase != GameManager.Phase.DAY:
+		return
+	if not EconomyManager.try_spend({"parts": 2}):
+		EconomyManager.status_message.emit("Для сдачи нужны 2 Детали.")
+		return
 	var resident: ResidentController = _nearest_resident(_actor)
 	var submitter: ResidentData = resident.data if resident != null else null
-	var quota_items: int = EconomyManager.get_amount("parts") / 2
-	if quota_items > 0:
-		EconomyManager.try_spend({"parts": quota_items * 2})
-		EconomyManager.submit_quota_item(quota_items * 4, submitter)
-	else:
-		EconomyManager.status_message.emit("В Пневмопочту нужна квота: нет подходящих предметов.")
+	EconomyManager.submit_quota_item(4, submitter)
+	_notify_prompt_updated()
 
 func _nearest_resident(actor: Node3D) -> ResidentController:
 	var best: ResidentController = null

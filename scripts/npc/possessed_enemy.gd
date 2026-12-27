@@ -17,7 +17,10 @@ var current_hp: int = 70
 var _state: State = State.SEEK_DOOR
 var _target_door: BlastDoor = null
 var _target_entity: Node3D = null
+var patrol: Array[Vector3] = []
+var _patrol_index := 0
 var _attack_timer: float = 0.0
+var _breath_timer: float = 5.0
 var _repath_timer: float = 0.0
 var _is_dead: bool = false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -27,10 +30,20 @@ var _alert_timer: float = 0.0
 var _blind_timer: float = 0.0
 var _light_check_timer: float = 0.0
 var _speed_mult: float = 1.0
+var _last_seen: Vector3 = Vector3.INF
+var _memory_left := 0.0
+var _look_left := 0.0
+var _light_source: PlayerController
 var has_slime_cuirass: bool = true
 var concentrate_attracted: bool = true
 
 func _ready() -> void:
+	var actor_visual = preload("res://scripts/visual/actor_visual.gd")
+	var key: String = "possessed_lore" if ResourceLoader.exists("res://assets/characters/possessed_lore.glb") else ("infected" if get_instance_id() % 9 == 0 else "human_possessed")
+	var skin = actor_visual.mount(self, self, [key, Color.WHITE, 1.85], false)
+	if skin != null:
+		visual_mesh.hide()
+		visual_mesh = skin
 	if config == null:
 		config = load(ENEMY_CONFIG_PATH) as EnemyConfig
 	assert(config != null, "Не найден EnemyConfig: " + ENEMY_CONFIG_PATH)
@@ -38,6 +51,7 @@ func _ready() -> void:
 		building_config = load(BUILDING_CONFIG_PATH) as BuildingConfig
 	current_hp = config.max_hp
 	add_to_group("enemies")
+	preload("res://scripts/visual/enemy_nameplate.gd").mount(self, "Одержимый", 1.85)
 	GameManager.noise_made.connect(_on_noise_made)
 	call_deferred("_connect_camera_floor_tracking")
 
@@ -54,12 +68,18 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_attack_timer -= delta
+	_breath_timer -= delta
+	if _breath_timer<=0.0:
+		_breath_timer=7.0+float(get_instance_id()%7)
+		AudioManager.play_at("enemy_presence",global_position,-14.0,15.0)
 	_repath_timer -= delta
 	_alert_timer = maxf(0.0, _alert_timer - delta)
+	_memory_left = maxf(0.0,_memory_left-delta)
+	_look_left -= delta
 	_blind_timer = maxf(0.0, _blind_timer - delta)
 	_light_check_timer -= delta
 	if _light_check_timer <= 0.0:
-		_light_check_timer = 0.2
+		_light_check_timer = 0.09
 		_check_flashlight()
 	_speed_mult = 1.0
 	if _blind_timer > 0.0:
@@ -67,6 +87,16 @@ func _physics_process(delta: float) -> void:
 	elif _is_in_lit_room():
 		_speed_mult = config.lit_room_slow_mult
 
+	if _blind_timer > 0.0 and is_instance_valid(_light_source):
+		# Suppression drives it away, rather than merely slowing its approach.
+		var retreat := global_position - _light_source.global_position
+		retreat.y = 0.0
+		retreat = retreat.normalized()
+		velocity.x = retreat.x*config.move_speed*0.7
+		velocity.z = retreat.z*config.move_speed*0.7
+		_face_toward(_light_source.global_position,delta)
+		move_and_slide()
+		return
 	match _state:
 		State.SEEK_DOOR:
 			_process_seek_door(delta)
@@ -76,6 +106,9 @@ func _physics_process(delta: float) -> void:
 			_process_chase(delta)
 
 	move_and_slide()
+	AudioManager.movement_foley(self,delta)
+	if Vector2(velocity.x,velocity.z).length_squared()>0.1:
+		_face_toward(global_position+velocity,delta)
 	if _camera_rig != null:
 		_on_camera_floor_changed(_camera_rig.get_current_floor_index())
 
@@ -86,6 +119,8 @@ func take_damage(amount: int) -> void:
 	if has_slime_cuirass:
 		final_damage = ceili(float(amount) * 0.55)
 	current_hp = maxi(0, current_hp - final_damage)
+	if current_hp>0 and final_damage>0:
+		AudioManager.play_at("enemy_hit",global_position,-11.0,20.0)
 	if current_hp == 0:
 		_die()
 
@@ -128,10 +163,13 @@ func get_floor_index() -> int:
 func _die() -> void:
 	_is_dead = true
 	GameManager.register_kill()
-	AudioManager.play_sfx("enemy_death", -4.0)
+	AudioManager.play_at("enemy_death",global_position,-4.0,26.0)
 	queue_free()
 
 func _process_seek_door(delta: float) -> void:
+	if not patrol.is_empty():
+		_state = State.CHASE_TARGET
+		return
 	if not _is_door_attackable(_target_door):
 		_target_door = _find_attackable_door()
 	if _target_door == null:
@@ -158,16 +196,37 @@ func _process_attack_door(delta: float) -> void:
 	if _attack_timer <= 0.0:
 		_attack_timer = config.attack_interval
 		_target_door.take_damage(config.door_damage)
-		AudioManager.play_sfx("door_hit", -3.0)
+		if visual_mesh.has_method("perform_attack"):
+			visual_mesh.perform_attack()
+		AudioManager.play_at("door_hit",_target_door.global_position,-3.0,30.0)
 
 func _process_chase(delta: float) -> void:
 	if _alert_timer > 0.0:
 		_repath_to(_alert_pos)
 		_move_along_nav(delta)
 		return
-	if not is_instance_valid(_target_entity) or _get_node_floor(_target_entity) != get_floor_index():
+	if _look_left <= 0.0:
+		_look_left = 0.25
 		_target_entity = _find_chase_target()
-	if _target_entity == null:
+		if _target_entity != null:
+			_last_seen = _target_entity.global_position
+			_memory_left = 4.0
+	if not is_instance_valid(_target_entity):
+		_target_entity = null
+		if _memory_left > 0.0 and _last_seen.is_finite() and _horizontal_distance_to(_last_seen)>1.3:
+			_repath_to(_last_seen)
+			_move_along_nav(delta)
+			return
+		if not patrol.is_empty():
+			if NavigationServer3D.map_get_iteration_id(nav_agent.get_navigation_map()) == 0:
+				return
+			if _horizontal_distance_to(patrol[_patrol_index]) < 1.3:
+				_patrol_index = (_patrol_index + 1) % patrol.size()
+				_repath_timer = 0
+			_repath_to(patrol[_patrol_index])
+			_speed_mult *= 0.45
+			_move_along_nav(delta)
+			return
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 		if _find_attackable_door() != null:
@@ -175,23 +234,29 @@ func _process_chase(delta: float) -> void:
 		return
 	_repath_to(_target_entity.global_position)
 	if _horizontal_distance_to(_target_entity.global_position) <= config.attack_range:
+		var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP, _target_entity.global_position + Vector3.UP, PhysicsManager.WORLD_LAYER)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			_move_along_nav(delta)
+			return
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_face_toward(_target_entity.global_position, delta)
 		if _attack_timer <= 0.0:
 			_attack_timer = config.attack_interval
 			_attack_target(_target_entity)
+			if visual_mesh.has_method("perform_attack"):
+				visual_mesh.perform_attack()
 		return
 	_move_along_nav(delta)
 
 func _attack_target(target: Node3D) -> void:
 	if target is PlayerController:
 		(target as PlayerController).take_damage(config.target_damage)
-		AudioManager.play_sfx("melee", -4.0)
+		AudioManager.play_at("enemy_attack",global_position,-5.0,20.0)
 	elif target is ResidentController:
 		var resident: ResidentController = target as ResidentController
 		resident.apply_social_deltas(0, -config.resident_sanity_damage, config.resident_contamination_damage)
-		AudioManager.play_sfx("melee", -4.0)
+		AudioManager.play_at("enemy_attack",global_position,-5.0,20.0)
 
 func _is_door_attackable(door: BlastDoor) -> bool:
 	return is_instance_valid(door) and not door.is_open and door.current_hp > 0 and _get_node_floor(door) == get_floor_index()
@@ -214,13 +279,18 @@ func _find_chase_target() -> Node3D:
 	var best_dist: float = config.chase_radius
 	var candidates: Array[Node] = []
 	candidates.append_array(get_tree().get_nodes_in_group("player"))
+	for actor in get_tree().get_nodes_in_group("squad_members"):
+		if actor not in candidates: candidates.append(actor)
 	candidates.append_array(get_tree().get_nodes_in_group("residents"))
 	for node: Node in candidates:
 		var body: Node3D = node as Node3D
 		if body == null or _get_node_floor(body) != get_floor_index():
 			continue
+		if body is PlayerController and body.current_hp <= 0: continue
+		if body is ResidentController and body.on_expedition: continue
 		var dist: float = _horizontal_distance_to(body.global_position)
-		if dist <= best_dist:
+		var senses := preload("res://scripts/npc/monster_senses.gd")
+		if dist <= best_dist and senses.clear(self,global_position+Vector3.UP,body.global_position+Vector3.UP):
 			best_dist = dist
 			best = body
 	return best
@@ -288,23 +358,12 @@ func _is_in_lit_room() -> bool:
 	return false
 
 func _check_flashlight() -> void:
-	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
-	if player == null or not player.flashlight.visible:
-		return
-	var light_pos: Vector3 = player.flashlight.global_position
-	var to_enemy: Vector3 = global_position + Vector3(0.0, 0.9, 0.0) - light_pos
-	var dist: float = to_enemy.length()
-	if dist > player.flashlight.spot_range or dist < 0.01:
-		return
-	var forward: Vector3 = -player.flashlight.global_transform.basis.z
-	if forward.dot(to_enemy.normalized()) < config.flashlight_cone_cos:
-		return
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		light_pos, light_pos + to_enemy, 1, [player.get_rid(), get_rid()]
-	)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		_blind_timer = config.flashlight_blind_duration
+	var senses := preload("res://scripts/npc/monster_senses.gd")
+	for player in senses.players(self,16.0):
+		if senses.beam_hits(self,player,global_position+Vector3.UP*0.9,config.flashlight_cone_cos):
+			_light_source = player
+			_blind_timer = config.flashlight_blind_duration
+			return
 
 func _connect_camera_floor_tracking() -> void:
 	_camera_rig = get_tree().get_first_node_in_group("iso_camera") as IsoCameraRig
@@ -318,6 +377,9 @@ func _on_camera_floor_changed(active_camera_floor: int) -> void:
 	if visual_mesh == null:
 		return
 	visual_mesh.visible = (get_floor_index() == active_camera_floor)
+	var fallback_label := get_node_or_null("EnemyName") as Label3D
+	if fallback_label != null:
+		fallback_label.visible = visual_mesh.visible
 
 func _find_camera_rig(node: Node) -> IsoCameraRig:
 	if node is IsoCameraRig:

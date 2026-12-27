@@ -6,17 +6,17 @@
 [ext_resource type="PackedScene" uid="uid://8pyvkdmxemah" path="res://scenes/hud.tscn" id="10_14htr"]
 [ext_resource type="PackedScene" uid="uid://dff8otf668nty" path="res://scenes/ui/dialogue_overlay.tscn" id="13_n8y6j"]
 [ext_resource type="PackedScene" path="res://scenes/ui/expedition_overlay.tscn" id="32_expui"]
-[ext_resource type="PackedScene" path="res://scenes/building/floor_dense.tscn" id="40_floor"]
+[ext_resource type="PackedScene" path="res://scenes/building/floor_rogue.tscn" id="40_floor"]
 [ext_resource type="Script" path="res://scripts/building/floor_layout_generator.gd" id="41_gen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/apartment_overlay.tscn" id="42_aptui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/warden_overlay.tscn" id="43_warden_ui"]
 
 [sub_resource type="Environment" id="Environment_6kql7"]
 background_mode = 1
-background_color = Color(0.03, 0.035, 0.045, 1)
+background_color = Color(0.008, 0.008, 0.008, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.09, 0.11, 0.2, 1)
-ambient_light_energy = 0.45
+ambient_light_color = Color(0.46, 0.48, 0.52, 1)
+ambient_light_energy = 0.65
 tonemap_mode = 2
 tonemap_white = 6.0
 ssao_enabled = true
@@ -24,7 +24,7 @@ ssao_intensity = 1.5
 glow_enabled = true
 glow_intensity = 0.4
 glow_bloom = 0.1
-fog_enabled = true
+fog_enabled = false
 fog_light_color = Color(0.08, 0.09, 0.12, 1)
 fog_density = 0.012
 adjustment_enabled = true

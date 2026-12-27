@@ -34,14 +34,14 @@ extends Resource
 @export var weight_barricade: float = 8.0
 
 @export_group("Лут")
-@export var loot_common: Dictionary = {"food": 1, "parts": 2, "ammo": 1}
-@export var loot_rare: Dictionary = {"meds": 1, "ammo": 2, "parts": 2}
-@export var loot_secret: Dictionary = {"meds": 2, "ammo": 3, "parts": 3}
+@export var loot_common: Dictionary = {"food": 2, "fuel": 1, "parts": 2, "ammo": 1}
+@export var loot_rare: Dictionary = {"food": 1, "fuel": 2, "meds": 1, "ammo": 2, "parts": 2}
+@export var loot_secret: Dictionary = {"food": 1, "fuel": 2, "meds": 2, "ammo": 3, "parts": 3}
 @export var story_find_reward: Dictionary = {"meds": 2, "parts": 2}
 
 @export_group("Угроза")
 @export var enemies_per_danger_room: int = 1
-@export var max_enemies: int = 6
+@export var max_enemies: int = 14
 @export var siren_extra_enemies: int = 2
 @export var samosbor_extra_enemies: int = 3
 @export var background_hp_per_sec: float = 0.4

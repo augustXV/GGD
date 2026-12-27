@@ -5,15 +5,15 @@
 [ext_resource type="Resource" path="res://data/default_weapon_config.tres" id="3_weapon"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_u8vuu"]
-radius = 0.4
+radius = 0.31
 height = 1.8
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_3vyb7"]
-radius = 0.4
+radius = 0.31
 height = 1.8
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_g2els"]
-size = Vector3(1.2, 1.6, 1.4)
+size = Vector3(1.75, 1.9, 2.05)
 
 [node name="Player" type="CharacterBody3D" unique_id=57930906 groups=["player"]]
 script = ExtResource("1_3vyb7")
@@ -34,13 +34,15 @@ mesh = SubResource("CapsuleMesh_3vyb7")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 
 [node name="Flashlight" type="SpotLight3D" parent="VisualPivot" unique_id=636805907]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -0.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.5, -0.22)
 light_energy = 5.0
 shadow_enabled = true
+shadow_bias = 0.035
+shadow_normal_bias = 0.2
 spot_range = 15.0
 
 [node name="InteractionZone" type="Area3D" parent="VisualPivot" unique_id=1613955774]
-collision_mask = 3
+collision_mask = 35
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="VisualPivot/InteractionZone" unique_id=871580821]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.9)

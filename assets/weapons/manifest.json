@@ -1,0 +1,72 @@
+[
+  {
+    "name": "pistol_auto",
+    "source": "SM_Wpn_PistolAuto_01.glb",
+    "triangles": 48
+  },
+  {
+    "name": "smg_compact",
+    "source": "SM_Wpn_SmgCompact_01.glb",
+    "triangles": 60
+  },
+  {
+    "name": "smg_drum",
+    "source": "SM_Wpn_SmgDrum_01.glb",
+    "triangles": 60
+  },
+  {
+    "name": "rifle_bolt",
+    "source": "SM_Wpn_RifleBolt_01.glb",
+    "triangles": 72
+  },
+  {
+    "name": "shotgun_double",
+    "source": "SM_Wpn_ShotgunDouble_01.glb",
+    "triangles": 48
+  },
+  {
+    "name": "shotgun_pump",
+    "source": "SM_Wpn_ShotgunPump_01.glb",
+    "triangles": 60
+  },
+  {
+    "name": "knife",
+    "source": "SM_Wpn_KnifeCombat_01.glb",
+    "triangles": 36
+  },
+  {
+    "name": "crowbar",
+    "source": "SM_Wpn_Crowbar_01.glb",
+    "triangles": 36
+  },
+  {
+    "name": "fire_axe",
+    "source": "SM_Wpn_AxeFire_01.glb",
+    "triangles": 36
+  },
+  {
+    "name": "machete",
+    "source": "SM_Wpn_Machete_01.glb",
+    "triangles": 24
+  },
+  {
+    "name": "revolver",
+    "source": "Syntaxes of Play / low-poly firearms pack",
+    "triangles": 433
+  },
+  {
+    "name": "rifle_long",
+    "source": "Syntaxes of Play / low-poly firearms pack",
+    "triangles": 473
+  },
+  {
+    "name": "rifle_assault",
+    "source": "Syntaxes of Play / low-poly firearms pack",
+    "triangles": 462
+  },
+  {
+    "name": "pistol_service",
+    "source": "Syntaxes of Play / low-poly firearms pack",
+    "triangles": 372
+  }
+]

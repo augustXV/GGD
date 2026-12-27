@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_res")
 resident_name = "Жора Манометр"
+field_skill = "mechanic"
 role_title = "Сантехник"
 default_dialogue_id = "zhora_intro"
 work_specialty = "workshop"

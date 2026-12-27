@@ -1,61 +1,209 @@
-[gd_scene format=3 uid="uid://dff8otf668nty"]
+[gd_scene load_steps=10 format=3 uid="uid://dff8otf668nty"]
 
 [ext_resource type="Script" uid="uid://ds88s3ajounkp" path="res://scripts/ui/dialogue_overlay.gd" id="1_dlg_ui"]
 
-[node name="DialogueOverlay" type="CanvasLayer" unique_id=1694847937]
-layer = 10
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.082, 0.079, 0.069, 0.99)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.65, 0.54, 0.34, 1)
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="ButtonNormal"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.15, 0.14, 0.12, 1)
+border_width_bottom = 1
+border_color = Color(0.37, 0.34, 0.29, 1)
+
+[sub_resource type="StyleBoxFlat" id="ButtonHover"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.28, 0.23, 0.16, 1)
+border_width_left = 3
+border_color = Color(0.83, 0.7, 0.44, 1)
+
+[sub_resource type="StyleBoxFlat" id="ButtonDisabled"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.12, 0.11, 0.10, 1)
+border_width_bottom = 1
+border_color = Color(0.25, 0.22, 0.19, 1)
+
+[sub_resource type="StyleBoxFlat" id="ButtonFocus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.83, 0.7, 0.44, 1)
+
+[sub_resource type="StyleBoxFlat" id="ScrollTrack"]
+content_margin_left = 3.0
+content_margin_right = 3.0
+bg_color = Color(0.13, 0.12, 0.10, 1)
+
+[sub_resource type="StyleBoxFlat" id="ScrollThumb"]
+content_margin_left = 3.0
+content_margin_right = 3.0
+bg_color = Color(0.58, 0.48, 0.31, 1)
+
+[sub_resource type="Theme" id="DialogueTheme"]
+default_font_size = 19
+Button/colors/font_color = Color(0.9, 0.86, 0.78, 1)
+Button/colors/font_hover_color = Color(1, 0.94, 0.81, 1)
+Button/colors/font_pressed_color = Color(1, 0.94, 0.81, 1)
+Button/colors/font_focus_color = Color(1, 0.94, 0.81, 1)
+Button/colors/font_disabled_color = Color(0.65, 0.61, 0.55, 1)
+Button/styles/normal = SubResource("ButtonNormal")
+Button/styles/hover = SubResource("ButtonHover")
+Button/styles/pressed = SubResource("ButtonHover")
+Button/styles/disabled = SubResource("ButtonDisabled")
+Button/styles/focus = SubResource("ButtonFocus")
+Label/colors/font_color = Color(0.89, 0.86, 0.79, 1)
+Label/constants/line_spacing = 5
+VScrollBar/styles/scroll = SubResource("ScrollTrack")
+VScrollBar/styles/grabber = SubResource("ScrollThumb")
+VScrollBar/styles/grabber_highlight = SubResource("ScrollThumb")
+VScrollBar/styles/grabber_pressed = SubResource("ScrollThumb")
+
+[node name="DialogueOverlay" type="CanvasLayer"]
+layer = 30
 script = ExtResource("1_dlg_ui")
 
-[node name="Root" type="Control" parent="." unique_id=344508199]
+[node name="Root" type="Control" parent="."]
+visible = false
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
+theme = SubResource("DialogueTheme")
 
-[node name="CardPanel" type="PanelContainer" parent="Root" unique_id=2137177036]
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.012, 0.01, 0.008, 0.64)
+
+[node name="CardPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -360.0
-offset_top = -220.0
-offset_right = 360.0
-offset_bottom = 220.0
+offset_left = -380.0
+offset_top = -310.0
+offset_right = 380.0
+offset_bottom = 310.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("Panel")
 
-[node name="Margin" type="MarginContainer" parent="Root/CardPanel" unique_id=671037906]
+[node name="Margin" type="MarginContainer" parent="Root/CardPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_bottom = 18
 
-[node name="VBox" type="VBoxContainer" parent="Root/CardPanel/Margin" unique_id=1866858500]
+[node name="VBox" type="VBoxContainer" parent="Root/CardPanel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SpeakerLabel" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=1230929231]
+[node name="Header" type="HBoxContainer" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Имя жильца"
+theme_override_constants/separation = 14
 
-[node name="StatusLabel" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=452557860]
+[node name="Portrait" type="TextureRect" parent="Root/CardPanel/Margin/VBox/Header"]
+visible = false
+custom_minimum_size = Vector2(72, 84)
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "Сытость: 80% | Рассудок: 80% | Заражение: 10%"
+size_flags_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
-[node name="BodyText" type="Label" parent="Root/CardPanel/Margin/VBox" unique_id=1726029257]
+[node name="Identity" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Header"]
 layout_mode = 2
-size_flags_vertical = 3
-text = "Текст диалога..."
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Kicker" type="Label" parent="Root/CardPanel/Margin/VBox/Header/Identity"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.57, 0.39, 1)
+theme_override_font_sizes/font_size = 12
+text = "БЛОК-УПРАВЛЕНИЕ   /   БЕСЕДА"
+
+[node name="SpeakerLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Header/Identity"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.78, 0.52, 1)
+theme_override_font_sizes/font_size = 26
 autowrap_mode = 3
 
-[node name="ChoicesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox" unique_id=1540430497]
+[node name="StatusLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Header/Identity"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_colors/font_color = Color(0.72, 0.75, 0.65, 1)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="Divider" type="HSeparator" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+follow_focus = true
+
+[node name="Content" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="QuestLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.91, 0.77, 0.49, 1)
+autowrap_mode = 3
+
+[node name="BodyText" type="Label" parent="Root/CardPanel/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="ChoicesTitle" type="Label" parent="Root/CardPanel/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.57, 0.39, 1)
+theme_override_font_sizes/font_size = 12
+text = "ВАШ ОТВЕТ"
+
+[node name="ChoicesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FooterDivider" type="HSeparator" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="CloseButton" type="Button" parent="Root/CardPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_font_sizes/font_size = 15
+text = "Закрыть  [Esc]"

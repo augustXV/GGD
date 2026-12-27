@@ -53,7 +53,7 @@ func compute_world_cells(cell_size: float) -> Array[Vector2i]:
 	for lx: int in range(grid_size.x):
 		for lz: int in range(grid_size.y):
 			var local_center := Vector3(float(lx) * cell_size, 0.0, float(lz) * cell_size)
-			var world_center: Vector3 = global_transform * local_center
+			var world_center: Vector3 = transform * local_center
 			cells.append(Vector2i(
 				roundi(world_center.x / cell_size),
 				roundi(world_center.z / cell_size)

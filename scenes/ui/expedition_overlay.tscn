@@ -44,16 +44,22 @@ theme_override_constants/separation = 12
 [node name="TitleLabel" type="Label" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "Выбор сектора"
+text = "Выбор этажа"
 
 [node name="HintLabel" type="Label" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "Таймер суток не останавливается. Вернитесь к точке входа до сирены!"
+text = "Выбери номер этажа."
 autowrap_mode = 3
 
-[node name="ProfilesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox"]
+[node name="FloorScroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ProfilesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/FloorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 

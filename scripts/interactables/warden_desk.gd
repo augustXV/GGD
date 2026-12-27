@@ -1,6 +1,9 @@
 class_name WardenDesk
 extends InteractableBase
 
+func _ready() -> void:
+	add_to_group("warden_desks")
+
 func get_prompt_text() -> String:
 	return "[SPACE] Осмотреть стол Управдома"
 

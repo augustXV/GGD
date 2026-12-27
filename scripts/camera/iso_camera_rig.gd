@@ -55,7 +55,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		change_floor(-1)
 
 func adjust_zoom(delta_size: float) -> void:
-	_target_zoom_size = clampf(_target_zoom_size + delta_size, player_config.zoom_min_size, player_config.zoom_max_size)
+	var step := delta_size * clampf(_target_zoom_size / 12.0, 0.35, 1.0)
+	_target_zoom_size = clampf(_target_zoom_size + step, player_config.zoom_min_size, player_config.zoom_max_size)
 
 func _physics_process(delta: float) -> void:
 	if camera != null and not is_equal_approx(camera.size, _target_zoom_size):
@@ -74,7 +75,7 @@ func _physics_process(delta: float) -> void:
 	var tween_running: bool = _y_tween != null and _y_tween.is_valid() and _y_tween.is_running()
 	if not tween_running and _follow_player and is_instance_valid(target) and _floor_centers.has(_current_floor_index):
 		var center_y: float = (_floor_centers[_current_floor_index] as Vector3).y
-		if absf(target.global_position.y - center_y) > 0.6:
+		if absf(target.global_position.y - center_y) > 0.2 or absf(global_position.y - center_y) > 0.02:
 			global_position.y = lerpf(global_position.y, target.global_position.y, player_config.camera_follow_speed * delta)
 	global_position.x = lerpf(global_position.x, target_pos.x, player_config.camera_follow_speed * delta)
 	global_position.z = lerpf(global_position.z, target_pos.z, player_config.camera_follow_speed * delta)

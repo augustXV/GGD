@@ -1,0 +1,63 @@
+extends RefCounted
+
+# Duration, distinct samples, peak amplitude, mixer bus, looping.
+const CUES := {
+	"ambient": [14.0,1,0.30,"Ambience",true],
+	"raid_ambient": [17.0,1,0.34,"Ambience",true],
+	"samosbor_ambient": [13.0,1,0.48,"Ambience",true],
+	"siren": [5.0,1,0.72,"Alert",true],
+	"pump": [4.0,1,0.32,"Ambience",true],
+	"shot": [0.80,4,0.90,"SFX",false],
+	"melee": [0.43,4,0.65,"SFX",false],
+	"step": [0.24,6,0.55,"SFX",false],
+	"step_wood": [0.29,4,0.54,"SFX",false],
+	"step_metal": [0.35,4,0.55,"SFX",false],
+	"step_gravel": [0.30,4,0.56,"SFX",false],
+	"door_hit": [0.74,4,0.82,"SFX",false],
+	"door_open": [0.82,3,0.54,"SFX",false],
+	"door_close": [0.85,3,0.74,"SFX",false],
+	"hinge_creak": [0.62,3,0.52,"SFX",false],
+	"lift_call": [0.36,2,0.53,"UI",false],
+	"lift_travel": [2.2,2,0.57,"SFX",false],
+	"lift_arrival": [1.15,2,0.64,"SFX",false],
+	"loot": [0.48,3,0.56,"SFX",false],
+	"pickup": [0.36,3,0.54,"SFX",false],
+	"drop": [0.62,3,0.73,"SFX",false],
+	"metal_prop": [0.60,3,0.68,"SFX",false],
+	"rubble": [0.95,3,0.67,"SFX",false],
+	"repair": [0.78,3,0.56,"SFX",false],
+	"machine": [1.10,2,0.62,"SFX",false],
+	"clue": [0.46,3,0.42,"SFX",false],
+	"flashlight": [0.14,2,0.46,"SFX",false],
+	"ui_select": [0.11,2,0.45,"UI",false],
+	"ui_confirm": [0.25,2,0.48,"UI",false],
+	"ui_cancel": [0.19,2,0.42,"UI",false],
+	"hurt": [0.39,4,0.68,"SFX",false],
+	"enemy_death": [1.03,3,0.70,"SFX",false],
+	"enemy_attack": [0.44,3,0.69,"SFX",false],
+	"enemy_hit": [0.34,3,0.63,"SFX",false],
+	"enemy_presence": [0.95,3,0.36,"SFX",false],
+	"lamp_presence": [1.20,3,0.44,"SFX",false],
+	"lamp_charge": [0.72,3,0.67,"SFX",false],
+	"lamp_shock": [0.86,3,0.76,"SFX",false],
+	"slime_crawl": [1.10,3,0.39,"SFX",false],
+	"slime_touch": [0.52,3,0.58,"SFX",false],
+	"slime_dissolve": [1.40,2,0.63,"SFX",false],
+	"fused_scrape": [1.13,3,0.45,"SFX",false],
+	"fused_grab": [0.62,3,0.66,"SFX",false],
+	"spore_breathe": [1.80,3,0.38,"SFX",false],
+	"spore_burst": [1.36,3,0.70,"SFX",false],
+	"transform": [1.45,3,0.76,"SFX",false],
+	"downed": [0.81,2,0.64,"Alert",false],
+	"stabilize": [0.55,3,0.48,"SFX",false],
+	"pipe_knock": [0.95,4,0.40,"Ambience",false],
+	"drip": [0.48,4,0.36,"Ambience",false],
+	"samosbor_start": [1.70,1,0.65,"Alert",false],
+	"day_start": [0.88,1,0.50,"Alert",false],
+}
+
+# The edited CC0 recordings are shipped in the project; preserve them on procedural rebakes.
+const RECORDED := ["shot","step","step_wood","step_metal","step_gravel"]
+const ROOT := "res://assets/audio/"
+static func asset_path(id: String, variant: int) -> String:
+	return ROOT + id + "_" + str(variant) + ".wav"

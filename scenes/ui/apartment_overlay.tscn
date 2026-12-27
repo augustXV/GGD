@@ -52,7 +52,13 @@ theme_override_font_sizes/font_size = 14
 text = "Построенную квартиру нельзя перестроить. Выбирайте с умом."
 autowrap_mode = 3
 
-[node name="ProfilesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox"]
+[node name="RoomScroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ProfilesBox" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/RoomScroll"]
+size_flags_horizontal = 3
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 6

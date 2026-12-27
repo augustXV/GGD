@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_res")
 resident_name = "Витя"
+field_skill = "electric"
 role_title = "Паяльщик"
 default_dialogue_id = "vitya_intro"
 raid_stress_prone = true

@@ -50,6 +50,14 @@ size_flags_horizontal = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="Forecast" type="Label" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="DailyReport" type="Label" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+autowrap_mode = 3
+
 [node name="Columns" type="HBoxContainer" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -58,19 +66,29 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ResidentList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Left"]
+[node name="ResidentScroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox/Columns/Left"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ResidentList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Left/ResidentScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="CoverButton" type="Button" parent="Root/CardPanel/Margin/VBox/Columns/Left"]
 layout_mode = 2
 text = "[ ПРИКРЫТЬ ЛАВОЧКУ ]"
 
-[node name="Center" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns"]
+[node name="CenterScroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="Center" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/CenterScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="DetailsLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Columns/Center"]
+[node name="DetailsLabel" type="Label" parent="Root/CardPanel/Margin/VBox/Columns/CenterScroll/Center"]
 layout_mode = 2
 autowrap_mode = 3
 
@@ -82,13 +100,43 @@ size_flags_horizontal = 3
 layout_mode = 2
 text = "Управдом идёт в отряд"
 
-[node name="SquadList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
+[node name="SquadScroll" type="ScrollContainer" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SquadList" type="VBoxContainer" parent="Root/CardPanel/Margin/VBox/Columns/Right/SquadScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="LaunchButton" type="Button" parent="Root/CardPanel/Margin/VBox/Columns/Right"]
 layout_mode = 2
 text = "[ ОТПРАВИТЬ ОТРЯД В РЕЙД ]"
+
+[node name="Incident" type="HBoxContainer" parent="Root/CardPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+
+[node name="Description" type="Label" parent="Root/CardPanel/Margin/VBox/Incident"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Help" type="Button" parent="Root/CardPanel/Margin/VBox/Incident"]
+layout_mode = 2
+text = "Помочь (1 химия)"
+
+[node name="Isolate" type="Button" parent="Root/CardPanel/Margin/VBox/Incident"]
+layout_mode = 2
+text = "Изолировать"
+
+[node name="Ignore" type="Button" parent="Root/CardPanel/Margin/VBox/Incident"]
+layout_mode = 2
+text = "Не вмешиваться"
+
+[node name="FinishDayButton" type="Button" parent="Root/CardPanel/Margin/VBox"]
+layout_mode = 2
+text = "Завершить день (сирена)"
 
 [node name="CloseButton" type="Button" parent="Root/CardPanel/Margin/VBox"]
 layout_mode = 2

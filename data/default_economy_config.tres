@@ -10,3 +10,4 @@ start_parts = 14
 start_meds = 6
 start_ammo = 10
 base_storage_cap = 30
+start_quota_target = 16

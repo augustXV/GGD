@@ -9,9 +9,15 @@ signal noise_made(world_pos: Vector3, radius: float)
 enum Phase { DAY, SIREN, SAMOSBOR }
 
 const CYCLE_CONFIG_PATH := "res://data/default_cycle_config.tres"
+const RESIDENT_INTERACTIONS := preload("res://scripts/npc/resident_interactions.gd")
 
+var district = preload("res://scripts/expedition/district_network.gd").new()
+var district_social = preload("res://scripts/expedition/district_social.gd").new()
 var config: CycleConfig
 var current_day: int = 1
+var last_day_report: String = ""
+var day_journal: Array[String] = []
+var incident_resident_id: int = 0
 var current_phase: Phase = Phase.DAY
 var seconds_left: float = 0.0
 var is_game_over: bool = false
@@ -35,7 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	config = load(CYCLE_CONFIG_PATH) as CycleConfig
 	assert(config != null, "Не найден CycleConfig: " + CYCLE_CONFIG_PATH)
-	seconds_left = config.day_duration
+	seconds_left = 0.0
 	generate_new_floor_id()
 	_setup_warden_data()
 
@@ -59,12 +65,21 @@ func _setup_warden_data() -> void:
 		player.resident_data.is_warden = true
 
 func _process(delta: float) -> void:
-	if is_game_over:
+	if get_tree().paused or is_game_over or current_phase == Phase.DAY:
 		return
 	seconds_left -= delta
 	time_updated.emit(maxf(0.0, seconds_left))
 	if seconds_left <= 0.0:
 		_advance_phase()
+
+func finish_day() -> bool:
+	if is_game_over or current_phase != Phase.DAY or ExpeditionManager.is_expedition_active or DialogueManager.is_dialogue_active:
+		return false
+	# Resolve reachable orders without making the player wait for a walk animation.
+	for resident: ResidentController in BaseEventManager.residents(true):
+		resident.settle_planned_work()
+	_advance_phase()
+	return true
 
 func _advance_phase() -> void:
 	match current_phase:
@@ -82,50 +97,139 @@ func _advance_phase() -> void:
 	phase_changed.emit(current_phase, current_day)
 
 func _start_new_day() -> void:
+	var before: Dictionary = EconomyManager.get_all()
+	if incident_resident_id != 0:
+		resolve_incident("ignore")
 	current_day += 1
-	seconds_left = config.day_duration
+	ExpeditionManager.community_ids()
+	district.tick(current_day, ExpeditionManager.communities)
+	ExpeditionManager.tick_communities(current_day)
+	district_social.tick(current_day, ExpeditionManager.communities, district)
+	seconds_left = 0.0
 	EconomyManager.check_quota_day(current_day)
-	_consume_daily_upkeep()
+	for node: Node in get_tree().get_nodes_in_group("production_stations"):
+		var station := node as ProductionStation
+		if is_instance_valid(station):
+			station.complete_shift()
+	var residents: Array[ResidentController] = []
 	for node: Node in get_tree().get_nodes_in_group("residents"):
-		var resident: ResidentController = node as ResidentController
-		if resident != null:
-			var decay: float = float(config.hunger_decay_per_day)
-			if resident.data != null:
-				decay *= resident.data.hunger_decay_mult
-			var resident_floor: BuildingFloor = FloorLayout.get_floor_of(resident)
-			if resident_floor != null and resident_floor.has_housing():
-				decay *= resident_floor.get_housing_hunger_mult()
-			resident.apply_social_deltas(-roundi(decay), 0, 0)
+		var resident := node as ResidentController
+		if is_instance_valid(resident) and not resident.is_queued_for_deletion() and not resident.on_expedition and resident.data != null and not resident.has_meta("guest_worker") and not FloorLayout.get_floor_of(resident) is ExpeditionSector:
+			residents.append(resident)
+	var shortage: bool = _consume_daily_upkeep(residents)
+	var events: int = RESIDENT_INTERACTIONS.resolve_community(residents, shortage, current_day)
 	day_started.emit(current_day)
+	# Contextual incidents are now handled by BaseEventManager.
+	var changes: PackedStringArray = []
+	for resource: String in before:
+		var difference: int = EconomyManager.get_amount(resource) - int(before[resource])
+		if difference != 0:
+			changes.append("%s %+d" % [EconomyManager.RESOURCE_NAMES[resource], difference])
+	last_day_report = "День %d: %s. Событий между жильцами: %d." % [current_day, ", ".join(changes) if not changes.is_empty() else "без изменений запасов", events]
+	day_journal.push_front(last_day_report)
+	if day_journal.size() > 10:
+		day_journal.pop_back()
 	phase_changed.emit(current_phase, current_day)
 
-func _consume_daily_upkeep() -> void:
-	var residents: Array[Node] = get_tree().get_nodes_in_group("residents")
-	var food_cost: int = config.daily_food_per_resident * residents.size()
-	if food_cost > 0:
-		if EconomyManager.try_spend({"food": food_cost}):
-			EconomyManager.status_message.emit("День %d: роздано пайки (%d ед.)" % [current_day, food_cost])
+func incident_resident() -> ResidentController:
+	return instance_from_id(incident_resident_id) as ResidentController if is_instance_id_valid(incident_resident_id) else null
+
+func _offer_incident(residents: Array[ResidentController]) -> void:
+	if current_day < 3 or current_day % 3 != 0:
+		return
+	var person: ResidentController = null
+	for resident: ResidentController in residents:
+		if is_instance_valid(resident) and not resident.is_queued_for_deletion() and (person == null or resident.contamination - resident.sanity > person.contamination - person.sanity):
+			person = resident
+	if person != null:
+		incident_resident_id = person.get_instance_id()
+		EconomyManager.status_message.emit("Жилец слышит голоса за стеной. Решение на Доске нарядов.")
+
+func resolve_incident(choice: String) -> bool:
+	var person := incident_resident()
+	if not is_instance_valid(person) or person.is_queued_for_deletion():
+		incident_resident_id = 0
+		return false
+	match choice:
+		"treat":
+			if not EconomyManager.try_spend({"meds": 1}):
+				return false
+			person.apply_social_deltas(0, 8, -15)
+			person.recent_social_events.push_front("Управдом помог после ночных голосов.")
+		"isolate":
+			person.apply_social_deltas(0, -10, -8)
+			person.recent_social_events.push_front("Меня заперли после ночных голосов.")
+		"ignore":
+			person.apply_social_deltas(0, -5, 5)
+			person.recent_social_events.push_front("Никто не поверил рассказу о голосах.")
+		_:
+			return false
+	if person.recent_social_events.size() > 3:
+		person.recent_social_events.pop_back()
+	incident_resident_id = 0
+	return true
+
+func household_powered() -> bool:
+	var floor := BaseEventManager.base_floor()
+	return floor != null and floor.get_system_value("power") >= 50.0 and floor.get_system_value("pipes") >= 50.0 and district_social.household_powered(district)
+
+func daily_fuel_cost() -> int:
+	return 0 if household_powered() else config.daily_fuel_cost
+
+func base_forecast() -> String:
+	var food_needed: int = 0
+	var food_produced: int = 0
+	var queued: int = 0
+	var planned: int = 0
+	for node: Node in get_tree().get_nodes_in_group("residents"):
+		var person := node as ResidentController
+		if person != null and not person.on_expedition and not person.is_queued_for_deletion() and not person.has_meta("guest_worker") and not FloorLayout.get_floor_of(person) is ExpeditionSector:
+			food_needed += config.daily_food_per_resident
+			if person.data != null and person.last_work_day != current_day and person.can_join_expedition() and person.data.work_specialty in ["farm", "workshop", "medbay", "technical", "accounting"]:
+				planned += 1
+	for node: Node in get_tree().get_nodes_in_group("production_stations"):
+		var machine := node as ProductionStation
+		if machine != null and machine.pending:
+			queued += 1
+			food_produced += int(machine.projected_output().get("food", 0))
+	var missing: int = maxi(0, food_needed - EconomyManager.get_amount("food") - food_produced)
+	var fuel_ok: bool = EconomyManager.get_amount("fuel") >= daily_fuel_cost()
+	var until_quota: int = EconomyManager.quota_cycle_day - (current_day - 1) % EconomyManager.quota_cycle_day
+	return "Следующий цикл: пайки %d (+%d от смен), топливо %d; в работе %d. Квота через %d дн.%s%s" % [food_needed, food_produced, daily_fuel_cost(), queued, until_quota, " | Дефицит пайков: %d" % missing if missing > 0 else "", "" if fuel_ok else " | Нет топлива на обогрев"] + (" | Ещё назначено: %d (при доступных местах и ресурсах)" % planned if planned > 0 else "")
+
+func _consume_daily_upkeep(residents: Array[ResidentController]) -> bool:
+	# При нехватке пайков сначала кормим самых голодных, а не оставляем всех голодать.
+	BaseEventManager.order_rations(residents)
+	var ration_cost: int = maxi(0, config.daily_food_per_resident)
+	var fed_count: int = residents.size()
+	if ration_cost > 0:
+		fed_count = mini(residents.size(), floori(float(EconomyManager.get_amount("food")) / ration_cost))
+		EconomyManager.try_spend({"food": fed_count * ration_cost})
+	for i in range(residents.size()):
+		var resident: ResidentController = residents[i]
+		var decay: float = float(config.hunger_decay_per_day) * resident.data.hunger_decay_mult
+		var resident_floor: BuildingFloor = FloorLayout.get_floor_of(resident)
+		if resident_floor != null and resident_floor.has_housing():
+			decay *= resident_floor.get_housing_hunger_mult()
+		if i < fed_count:
+			resident.apply_social_deltas(25 - roundi(decay), 0, 0)
 		else:
-			EconomyManager.status_message.emit("День %d: ПАЙКОВ НЕ ХВАТИЛО! Жильцы голодают." % current_day)
-			for node: Node in residents:
-				var resident: ResidentController = node as ResidentController
-				if resident != null:
-					resident.apply_social_deltas(0, -config.starvation_sanity_penalty, 0)
-	if EconomyManager.try_spend({"fuel": config.daily_fuel_cost}):
-		EconomyManager.status_message.emit("День %d: топливо на генератор списано (%d ед.)" % [current_day, config.daily_fuel_cost])
-	else:
-		EconomyManager.status_message.emit("День %d: ТОПЛИВО КОНЧИЛОСЬ! Блок мёрзнет." % current_day)
-		for node: Node in residents:
-			var resident: ResidentController = node as ResidentController
-			if resident != null:
-				resident.apply_social_deltas(0, -config.cold_sanity_penalty, 0)
+			resident.apply_social_deltas(-roundi(decay), -config.starvation_sanity_penalty, 0)
+	if not EconomyManager.try_spend({"fuel": daily_fuel_cost()}) or not district.home_system_available("heat"):
+		for resident: ResidentController in residents:
+			resident.apply_social_deltas(0, -config.cold_sanity_penalty, 0)
+		EconomyManager.status_message.emit("На этаже нет топлива для обогрева.")
+	EconomyManager.status_message.emit("День %d: пайки получили %d из %d жильцов." % [current_day, fed_count, residents.size()])
+	if fed_count < residents.size() and BaseEventManager.ration_policy != "need":
+		BaseEventManager.resident_trust = maxi(0, BaseEventManager.resident_trust - 1)
+	return fed_count < residents.size()
 
 func _process_samosbor_voices() -> void:
 	for node: Node in get_tree().get_nodes_in_group("residents"):
 		var resident: ResidentController = node as ResidentController
 		if resident == null:
 			continue
-		if resident.sanity <= 25 or has_flag("anya_bereaved"):
+		if resident.sanity <= 25 or (has_flag("anya_bereaved") and resident.data != null and resident.data.default_dialogue_id == "anya_intro"):
 			resident.apply_social_deltas(0, -10, 0)
 			EconomyManager.status_message.emit("ГОЛОСА РОДНЫХ: %s пытается открыть гермодверь." % (
 				resident.data.resident_name if resident.data != null else "Жилец"
@@ -212,9 +316,16 @@ func trigger_game_over(reason: String) -> void:
 
 func restart_game() -> void:
 	ExpeditionManager.abort_expedition()
+	ExpeditionManager.reset_floor_memory()
+	district.reset()
+	district_social.reset()
+	BaseEventManager.reset_run()
 	current_day = 1
+	last_day_report = ""
+	day_journal.clear()
+	incident_resident_id = 0
 	current_phase = Phase.DAY
-	seconds_left = config.day_duration
+	seconds_left = 0.0
 	is_game_over = false
 	kill_count = 0
 	flags.clear()

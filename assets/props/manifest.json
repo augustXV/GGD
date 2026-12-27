@@ -1,0 +1,583 @@
+[
+  {
+    "name": "bunker_cot",
+    "file": "bunker_cot.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Cot_01.glb",
+    "triangles": 60
+  },
+  {
+    "name": "bunker_armchair",
+    "file": "bunker_armchair.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Armchair_01.glb",
+    "triangles": 94
+  },
+  {
+    "name": "bunker_sofa",
+    "file": "bunker_sofa.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Sofa_01.glb",
+    "triangles": 142
+  },
+  {
+    "name": "bunker_stool",
+    "file": "bunker_stool.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_StoolWood_01.glb",
+    "triangles": 84
+  },
+  {
+    "name": "bunker_chair",
+    "file": "bunker_chair.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Chair_01.glb",
+    "triangles": 70
+  },
+  {
+    "name": "bunker_table",
+    "file": "bunker_table.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_TableWood_01.glb",
+    "triangles": 72
+  },
+  {
+    "name": "bunker_bookshelf",
+    "file": "bunker_bookshelf.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Bookshelf_01.glb",
+    "triangles": 102
+  },
+  {
+    "name": "bunker_locker",
+    "file": "bunker_locker.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_LockerMetal_01.glb",
+    "triangles": 194
+  },
+  {
+    "name": "bunker_cabinet",
+    "file": "bunker_cabinet.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_FileCabinet_01.glb",
+    "triangles": 24
+  },
+  {
+    "name": "bunker_shelf",
+    "file": "bunker_shelf.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_ShelfMetal_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_barrel_rust",
+    "file": "bunker_barrel_rust.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_BarrelRust_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_barrel_blue",
+    "file": "bunker_barrel_blue.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_BarrelBlue_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_barrel_steel",
+    "file": "bunker_barrel_steel.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_BarrelSteel_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_crate",
+    "file": "bunker_crate.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_CrateWood_01.glb",
+    "triangles": 60
+  },
+  {
+    "name": "bunker_ammo_crate",
+    "file": "bunker_ammo_crate.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_CrateAmmo_01.glb",
+    "triangles": 36
+  },
+  {
+    "name": "bunker_footlocker",
+    "file": "bunker_footlocker.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Footlocker_01.glb",
+    "triangles": 36
+  },
+  {
+    "name": "bunker_carton",
+    "file": "bunker_carton.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_CartonBox_01.glb",
+    "triangles": 14
+  },
+  {
+    "name": "bunker_ammo_can",
+    "file": "bunker_ammo_can.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_AmmoCan_01.glb",
+    "triangles": 24
+  },
+  {
+    "name": "bunker_medkit",
+    "file": "bunker_medkit.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_FirstAidBox_01.glb",
+    "triangles": 12
+  },
+  {
+    "name": "bunker_toolbox",
+    "file": "bunker_toolbox.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Toolbox_01.glb",
+    "triangles": 24
+  },
+  {
+    "name": "bunker_fuel_can",
+    "file": "bunker_fuel_can.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_FuelCanRed_01.glb",
+    "triangles": 48
+  },
+  {
+    "name": "bunker_cylinder",
+    "file": "bunker_cylinder.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_GasCylinder_01.glb",
+    "triangles": 108
+  },
+  {
+    "name": "bunker_gas_mask",
+    "file": "bunker_gas_mask.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_GasMask_01.glb",
+    "triangles": 28
+  },
+  {
+    "name": "bunker_bucket",
+    "file": "bunker_bucket.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_BucketMetal_01.glb",
+    "triangles": 152
+  },
+  {
+    "name": "bunker_fire_extinguisher",
+    "file": "bunker_fire_extinguisher.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_FireExtinguisher_01.glb",
+    "triangles": 112
+  },
+  {
+    "name": "bunker_radio",
+    "file": "bunker_radio.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Radio_01.glb",
+    "triangles": 24
+  },
+  {
+    "name": "bunker_food_can",
+    "file": "bunker_food_can.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_CanFood_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_jar",
+    "file": "bunker_jar.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_PreserveJar_01.glb",
+    "triangles": 80
+  },
+  {
+    "name": "bunker_pallet",
+    "file": "bunker_pallet.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_PalletWood_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_sandbags",
+    "file": "bunker_sandbags.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_SandbagStack_01.glb",
+    "triangles": 12
+  },
+  {
+    "name": "bunker_papers",
+    "file": "bunker_papers.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Papers_01.glb",
+    "triangles": 10
+  },
+  {
+    "name": "bunker_dustbin",
+    "file": "bunker_dustbin.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Dustbin_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_lamp",
+    "file": "bunker_lamp.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_LampHanging_01.glb",
+    "triangles": 84
+  },
+  {
+    "name": "bunker_mug",
+    "file": "bunker_mug.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_Mug_01.glb",
+    "triangles": 96
+  },
+  {
+    "name": "bunker_rope",
+    "file": "bunker_rope.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Prop_RopeCoil_01.glb",
+    "triangles": 12
+  },
+  {
+    "name": "bunker_fusebox",
+    "file": "bunker_fusebox.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Env_FuseBox_01.glb",
+    "triangles": 12
+  },
+  {
+    "name": "bunker_valve",
+    "file": "bunker_valve.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Env_PipeValve_01.glb",
+    "triangles": 56
+  },
+  {
+    "name": "bunker_pipe",
+    "file": "bunker_pipe.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Env_PipeRun_01.glb",
+    "triangles": 84
+  },
+  {
+    "name": "bunker_vent",
+    "file": "bunker_vent.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Env_WallVent_01.glb",
+    "triangles": 12
+  },
+  {
+    "name": "bunker_clock",
+    "file": "bunker_clock.glb",
+    "source": "Jugger / PSX Soviet Bunker",
+    "original": "SM_Env_WallClock_01.glb",
+    "triangles": 8
+  },
+  {
+    "name": "retro_can",
+    "file": "retro_can.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "can",
+    "triangles": 28
+  },
+  {
+    "name": "retro_closet",
+    "file": "retro_closet.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "closet",
+    "triangles": 168
+  },
+  {
+    "name": "retro_cup",
+    "file": "retro_cup.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "cup",
+    "triangles": 328
+  },
+  {
+    "name": "retro_doll",
+    "file": "retro_doll.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "doll",
+    "triangles": 312
+  },
+  {
+    "name": "retro_duck",
+    "file": "retro_duck.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "duck",
+    "triangles": 176
+  },
+  {
+    "name": "retro_fridge",
+    "file": "retro_fridge.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "fridge",
+    "triangles": 248
+  },
+  {
+    "name": "retro_kettle",
+    "file": "retro_kettle.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "kettle",
+    "triangles": 288
+  },
+  {
+    "name": "retro_kitchen_shelf",
+    "file": "retro_kitchen_shelf.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "kitchen_shelf",
+    "triangles": 102
+  },
+  {
+    "name": "retro_oven",
+    "file": "retro_oven.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "oven",
+    "triangles": 202
+  },
+  {
+    "name": "retro_pickles",
+    "file": "retro_pickles.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "pickles",
+    "triangles": 140
+  },
+  {
+    "name": "retro_pillow",
+    "file": "retro_pillow.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "pillow",
+    "triangles": 324
+  },
+  {
+    "name": "retro_radio",
+    "file": "retro_radio.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "radio",
+    "triangles": 360
+  },
+  {
+    "name": "retro_shelf",
+    "file": "retro_shelf.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "shelf",
+    "triangles": 184
+  },
+  {
+    "name": "retro_sink",
+    "file": "retro_sink.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "sink",
+    "triangles": 1442
+  },
+  {
+    "name": "retro_sofa",
+    "file": "retro_sofa.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "sofa",
+    "triangles": 540
+  },
+  {
+    "name": "retro_table",
+    "file": "retro_table.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "table",
+    "triangles": 252
+  },
+  {
+    "name": "retro_toilet",
+    "file": "retro_toilet.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "toilet",
+    "triangles": 350
+  },
+  {
+    "name": "retro_tomatoes",
+    "file": "retro_tomatoes.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "tomatoes",
+    "triangles": 140
+  },
+  {
+    "name": "retro_tv",
+    "file": "retro_tv.glb",
+    "source": "chikievna / Retro furniture",
+    "original": "tv",
+    "triangles": 312
+  },
+  {
+    "name": "dining_chair",
+    "file": "dining_chair.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "chair.glb",
+    "triangles": 632
+  },
+  {
+    "name": "dining_table_folded",
+    "file": "dining_table_folded.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "table_folded.glb",
+    "triangles": 88
+  },
+  {
+    "name": "dining_table_extended",
+    "file": "dining_table_extended.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "table_extended.glb",
+    "triangles": 408
+  },
+  {
+    "name": "dining_radiator",
+    "file": "dining_radiator.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "radiator.glb",
+    "triangles": 2360
+  },
+  {
+    "name": "dining_tablecloth",
+    "file": "dining_tablecloth.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "tablecloth.glb",
+    "triangles": 214
+  },
+  {
+    "name": "dining_basin",
+    "file": "dining_basin.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "basin.glb",
+    "triangles": 256
+  },
+  {
+    "name": "dining_bread_box",
+    "file": "dining_bread_box.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "bread_box.glb",
+    "triangles": 110
+  },
+  {
+    "name": "dining_metal_box_flour",
+    "file": "dining_metal_box_flour.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "metal_box_flour.glb",
+    "triangles": 284
+  },
+  {
+    "name": "dining_metal_box_sugar",
+    "file": "dining_metal_box_sugar.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "metal_box_sugar.glb",
+    "triangles": 284
+  },
+  {
+    "name": "dining_mug",
+    "file": "dining_mug.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "mug.glb",
+    "triangles": 232
+  },
+  {
+    "name": "dining_pitcher",
+    "file": "dining_pitcher.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "pitcher.glb",
+    "triangles": 336
+  },
+  {
+    "name": "dining_plate",
+    "file": "dining_plate.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "plate.glb",
+    "triangles": 112
+  },
+  {
+    "name": "dining_pot",
+    "file": "dining_pot.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "pot.glb",
+    "triangles": 256
+  },
+  {
+    "name": "dining_samovar",
+    "file": "dining_samovar.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "samovar.glb",
+    "triangles": 1120
+  },
+  {
+    "name": "dining_teapot",
+    "file": "dining_teapot.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "teapot.glb",
+    "triangles": 388
+  },
+  {
+    "name": "dining_frying_pan",
+    "file": "dining_frying_pan.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "frying_pan.glb",
+    "triangles": 176
+  },
+  {
+    "name": "dining_canned_food",
+    "file": "dining_canned_food.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "canned_food.glb",
+    "triangles": 156
+  },
+  {
+    "name": "dining_condensed_milk",
+    "file": "dining_condensed_milk.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "condensed_milk.glb",
+    "triangles": 156
+  },
+  {
+    "name": "dining_sprats_closed",
+    "file": "dining_sprats_closed.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "sprats_closed.glb",
+    "triangles": 156
+  },
+  {
+    "name": "dining_coffee",
+    "file": "dining_coffee.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "coffee.glb",
+    "triangles": 124
+  },
+  {
+    "name": "dining_bread",
+    "file": "dining_bread.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "bread.glb",
+    "triangles": 92
+  },
+  {
+    "name": "dining_cocoa",
+    "file": "dining_cocoa.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "cocoa.glb",
+    "triangles": 12
+  },
+  {
+    "name": "dining_salt",
+    "file": "dining_salt.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "salt.glb",
+    "triangles": 12
+  },
+  {
+    "name": "dining_baking_soda",
+    "file": "dining_baking_soda.glb",
+    "source": "chikievna / Post-Soviet Retro Dining",
+    "original": "baking_soda.glb",
+    "triangles": 12
+  }
+]

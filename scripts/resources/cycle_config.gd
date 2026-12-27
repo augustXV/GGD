@@ -2,7 +2,6 @@ class_name CycleConfig
 extends Resource
 
 @export_group("Длительности фаз (сек)")
-@export var day_duration: float = 180.0
 @export var siren_duration: float = 12.0
 @export var samosbor_duration: float = 45.0
 

@@ -4,6 +4,7 @@ extends Resource
 @export var resident_name: String = "Семёныч"
 @export var role_title: String = "Слесарь этажа"
 @export var is_warden: bool = false
+@export_enum("none", "mechanic", "electric") var field_skill: String = "none"
 @export var work_specialty: String = "none" # "farm", "workshop", "medbay", "guard", "accounting", "none"
 @export var work_efficiency_mult: float = 1.0
 

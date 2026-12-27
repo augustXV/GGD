@@ -23,7 +23,10 @@ var contamination: int = 0
 var slow_mult: float = 1.0
 var is_sprinting: bool = false
 var is_crouching: bool = false
-var is_carrying_heavy: bool = false
+var is_carrying_heavy: bool = false:
+	set(value):
+		is_carrying_heavy = value
+		set_collision_mask_value(7,value)
 var is_input_locked: bool = false
 
 var _collision_shape: CollisionShape3D = null
@@ -39,6 +42,7 @@ var _last_move_direction: Vector3 = Vector3.FORWARD
 var _turn_slip_timer: float = 0.0
 
 func _ready() -> void:
+	floor_snap_length = 0.35
 	_ensure_sprint_action()
 	_ensure_crouch_action()
 	_collision_shape = get_node_or_null("CollisionShape3D") as CollisionShape3D
@@ -54,11 +58,9 @@ func _ready() -> void:
 	if camera_rig == null:
 		camera_rig = _find_camera_rig(get_tree().current_scene)
 	_setup_warden_visual()
-	if interaction_zone != null:
+	if interaction_zone:
 		interaction_zone.body_entered.connect(_on_interactable_entered)
-		interaction_zone.body_exited.connect(_on_interactable_exited)
 		interaction_zone.area_entered.connect(_on_interactable_entered)
-		interaction_zone.area_exited.connect(_on_interactable_exited)
 
 func _ensure_sprint_action() -> void:
 	if not InputMap.has_action("sprint"):
@@ -78,6 +80,7 @@ func set_crouching(enabled: bool) -> void:
 	if is_crouching == enabled:
 		return
 	is_crouching = enabled
+	set_meta("visual_crouched", enabled)
 	if is_crouching:
 		is_sprinting = false
 	if _collision_shape != null and _collision_shape.shape is CapsuleShape3D:
@@ -90,12 +93,20 @@ func set_crouching(enabled: bool) -> void:
 		flashlight.position.y = base_y - (0.38 if is_crouching else 0.0)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_input_locked or DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
+	if is_input_locked or has_meta("monster_stunned") or has_meta("fused_grabbed_by") or DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
 		return
 	if event.is_action_pressed("crouch"):
 		set_crouching(not is_crouching)
 	elif event.is_action_pressed("toggle_flashlight"):
-		flashlight.visible = not flashlight.visible
+		if has_meta("archive_lamp"):
+			EconomyManager.status_message.emit("Фонарь у Завхозника. Проверьте учётную кучу.")
+		elif has_meta("flashlight_disabled"):
+			EconomyManager.status_message.emit("Батарея фонаря разряжена, подождите.")
+		else:
+			set_flashlight_enabled(not flashlight.visible)
+			AudioManager.play_at("flashlight",global_position,-7.0,8.0)
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G and ExpeditionManager.is_expedition_active:
+		_use_chemical_on_slime()
 	elif event.is_action_pressed("interact") and is_instance_valid(_current_target):
 		_current_target.interact(self)
 	elif event.is_action_pressed("attack"):
@@ -111,6 +122,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_input_locked:
 		return
+	if has_meta("monster_stunned") or has_meta("fused_grabbed_by"):
+		velocity = Vector3.ZERO
+		return
+	_refresh_interaction()
 
 	_handle_movement(delta)
 	_handle_aim_rotation(delta)
@@ -121,14 +136,37 @@ func _physics_process(delta: float) -> void:
 
 func set_flashlight_enabled(enabled: bool) -> void:
 	if flashlight != null:
-		flashlight.visible = enabled
+		flashlight.visible = enabled and not has_meta("flashlight_disabled") and not has_meta("archive_lamp")
+
+func _use_chemical_on_slime() -> void:
+	var senses := preload("res://scripts/npc/monster_senses.gd")
+	var closest: Node3D
+	var distance := 3.5
+	for node in get_tree().get_nodes_in_group("slimeneeks"):
+		var slime := node as Node3D
+		if not is_instance_valid(slime) or slime.is_queued_for_deletion(): continue
+		var d := slime.global_position.distance_to(global_position)
+		if d < distance and senses.clear(self,global_position+Vector3.UP*0.6,slime.global_position+Vector3.UP*0.35):
+			closest = slime
+			distance = d
+	if closest == null:
+		EconomyManager.status_message.emit("Слизневик должен быть рядом, в пределах 3,5 м.")
+		return
+	if EconomyManager.try_spend({"meds":1}):
+		closest.apply_chemical_damage(1)
+	else:
+		EconomyManager.status_message.emit("Нет химии для уничтожения Слизневика.")
 
 func take_damage(amount: int) -> void:
 	if _is_dead:
 		return
+	var agent := get_node_or_null("SquadMateAI") as SquadMateAI
+	if amount > 0 and agent != null and agent.current_command in [SquadMateAI.Command.INTERACT, SquadMateAI.Command.DRIVE]:
+		agent.set_command(SquadMateAI.Command.FOLLOW)
+		EconomyManager.status_message.emit("Ранение прервало задачу.")
 	current_hp = maxi(0, current_hp - amount)
 	hp_changed.emit(current_hp, weapon_config.max_hp)
-	AudioManager.play_sfx("hurt", -4.0)
+	AudioManager.play_at("hurt",global_position,-5.0,22.0)
 	if amount > 15:
 		for node: Node in get_tree().get_nodes_in_group("heavy_cargo"):
 			var cargo: HeavyCargo = node as HeavyCargo
@@ -152,8 +190,9 @@ func _die() -> void:
 		GameManager.trigger_game_over("Управдом погиб. Блок остался без хозяина.")
 		return
 	var ai: SquadMateAI = get_node_or_null("SquadMateAI") as SquadMateAI
-	if ai != null and not ai.is_downed:
-		ai.enter_downed()
+	if ai != null:
+		if not ai.is_downed:
+			ai.enter_downed()
 		return
 	_is_dead = true
 	velocity = Vector3.ZERO
@@ -191,70 +230,32 @@ func _handle_contamination(delta: float) -> void:
 func _try_attack() -> void:
 	if is_carrying_heavy or _attack_cooldown > 0.0:
 		return
-	if EconomyManager.get_amount("ammo") > 0 and EconomyManager.try_spend({"ammo": 1}):
+	if not has_meta("archive_unarmed") and EconomyManager.get_amount("ammo") > 0 and EconomyManager.try_spend({"ammo": 1}):
 		_fire_shot()
 	else:
 		_melee_strike()
 
 func _fire_shot() -> void:
 	_attack_cooldown = weapon_config.fire_cooldown
-	AudioManager.play_sfx("shot", -3.0)
-	GameManager.emit_noise(global_position, ExpeditionManager.config.shot_noise_radius)
-	var origin: Vector3 = visual_pivot.global_position
-	var dir: Vector3 = -visual_pivot.global_transform.basis.z
-	dir.y = 0.0
-	dir = dir.normalized()
-	var spread_deg: float = resident_data.raid_spread_deg if resident_data != null else 4.0
-	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
-	velocity -= dir * 0.65
-	var dmg_mult: float = resident_data.raid_damage_mult if resident_data != null else 1.0
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		origin, origin + dir * weapon_config.fire_range, 1 | 4, [get_rid()]
-	)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	var hit_position: Vector3 = origin + dir * weapon_config.fire_range
-	if hit.is_empty():
-		_show_shot_trace(origin, hit_position)
-		return
-	var collider: Object = hit["collider"] as Object
-	hit_position = hit["position"] as Vector3
-	_show_shot_trace(origin, hit_position)
-	if collider != null and collider.has_method("take_damage"):
-		collider.call("take_damage", roundi(float(weapon_config.shot_damage) * dmg_mult))
-		if collider is RigidBody3D:
-			(collider as RigidBody3D).apply_central_impulse(dir * 3.0)
-
-func _show_shot_trace(origin: Vector3, end: Vector3) -> void:
-	var beam := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.018
-	mesh.bottom_radius = 0.018
-	var distance: float = origin.distance_to(end)
-	mesh.height = distance
-	beam.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.78, 0.35)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.55, 0.15)
-	material.emission_energy_multiplier = 3.0
-	beam.material_override = material
-	get_tree().current_scene.add_child(beam)
-	beam.global_position = (origin + end) * 0.5
-	beam.look_at(end, Vector3.UP)
-	beam.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-	get_tree().create_timer(0.08).timeout.connect(func() -> void:
-		if is_instance_valid(beam):
-			beam.queue_free()
-	)
+	var forward: Vector3 = -visual_pivot.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	velocity -= forward * 0.65
+	preload("res://scripts/combat/shot_effects.gd").fire(self, visual_pivot.global_position + forward * weapon_config.fire_range)
 
 func _melee_strike() -> void:
+	var skin := visual_pivot.get_node_or_null("ActorVisual")
+	if skin != null:
+		skin.perform_attack()
 	_attack_cooldown = weapon_config.melee_cooldown
-	AudioManager.play_sfx("melee", -4.0)
+	AudioManager.play_at("melee",global_position,-5.0,18.0)
 	var forward: Vector3 = -visual_pivot.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	var dmg_mult: float = resident_data.raid_damage_mult if resident_data != null else 1.0
-	for node: Node in get_tree().get_nodes_in_group("enemies"):
+	var candidates := get_tree().get_nodes_in_group("enemies")
+	candidates.append_array(get_tree().get_nodes_in_group("archive_workers"))
+	for node: Node in candidates:
 		var enemy: Node3D = node as Node3D
 		if enemy == null:
 			continue
@@ -263,12 +264,16 @@ func _melee_strike() -> void:
 			continue
 		to_enemy.y = 0.0
 		if to_enemy.length() <= weapon_config.melee_range and forward.dot(to_enemy.normalized()) > 0.25:
+			if enemy.is_in_group("archive_workers"):
+				if not enemy.visible or not enemy.call("sees",self) or enemy.get("dazed")>0:
+					continue
+				enemy.call("hit_by",self,roundi(weapon_config.melee_damage*dmg_mult))
+				return
 			if enemy.has_method("take_damage"):
 				if enemy.has_method("take_melee_damage"):
 					enemy.call("take_melee_damage", roundi(float(weapon_config.melee_damage) * dmg_mult), "melee")
 				else:
 					enemy.call("take_damage", roundi(float(weapon_config.melee_damage) * dmg_mult))
-				PhysicsManager.hitstop()
 				if enemy is RigidBody3D:
 					(enemy as RigidBody3D).apply_central_impulse(forward * 4.0 + Vector3.UP)
 				elif enemy is CharacterBody3D:
@@ -281,8 +286,8 @@ func _handle_footsteps(delta: float) -> void:
 		_step_timer -= delta
 		if _step_timer <= 0.0:
 			_step_timer = SPRINT_STEP_INTERVAL if is_sprinting else (STEP_INTERVAL * 1.35 if is_crouching else STEP_INTERVAL)
-			var vol_db: float = -14.0 if is_sprinting else (-28.0 if is_crouching else -20.0)
-			AudioManager.play_sfx("step", vol_db)
+			var vol_db: float = -7.0 if is_sprinting else (-19.0 if is_crouching else -10.0)
+			AudioManager.footstep(self,vol_db)
 			if is_sprinting:
 				var noise_mult: float = resident_data.raid_noise_mult if resident_data != null else 1.0
 				GameManager.emit_noise(global_position, config.sprint_noise_radius * noise_mult)
@@ -357,12 +362,45 @@ func _handle_aim_rotation(delta: float) -> void:
 			visual_pivot.rotation.y = lerp_angle(visual_pivot.rotation.y, target_angle, config.rotation_speed * delta)
 
 func _on_interactable_entered(node: Node3D) -> void:
-	if node.has_method("interact") and node.has_method("get_prompt_text"):
+	if ExpeditionManager.is_expedition_active:
+		# Let the physics tick resolve overlapping items and solid walls together.
+		return
+	if not is_instance_valid(_current_target) and node.has_method("interact") and node.has_method("get_prompt_text"):
 		_set_current_interactable(node)
 
-func _on_interactable_exited(node: Node3D) -> void:
-	if node == _current_target:
-		_set_current_interactable(null)
+func _refresh_interaction() -> void:
+	if not interaction_zone or not interaction_zone.monitoring:
+		return
+	var best: Node3D
+	var score := INF
+	var origin := visual_pivot.global_position
+	var forward := -visual_pivot.global_basis.z
+	var candidates: Array = []
+	candidates.append_array(interaction_zone.get_overlapping_bodies())
+	candidates.append_array(interaction_zone.get_overlapping_areas())
+	for node: Node3D in candidates:
+		if not node.has_method("interact") or not node.has_method("get_prompt_text") or node.is_queued_for_deletion():
+			continue
+		if node is HeavyCargo and (node.carrier_front or not node.visible):
+			continue
+		var offset := node.global_position - origin
+		offset.y = 0
+		var cost := offset.length() - forward.dot(offset.normalized()) * 1.4
+		if node is LootContainer and node.is_looted:
+			cost += 10.0
+		if cost >= score:
+			continue
+		var end := origin + offset
+		if node.is_in_group("field_supplies") or node.is_in_group("shift_logs"):
+			end.y = node.global_position.y + 0.25
+		var ray := PhysicsRayQueryParameters3D.create(origin,end,PhysicsManager.WORLD_LAYER,[get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty() and hit.collider != node:
+			continue
+		score = cost
+		best = node
+	if best != _current_target or (not is_instance_valid(_current_target) and not is_same(_current_target,null)):
+		_set_current_interactable(best)
 
 func _set_current_interactable(target: Node) -> void:
 	if is_instance_valid(_current_target) and _current_target.has_signal("prompt_changed") and _current_target.prompt_changed.is_connected(_on_target_prompt_updated):
@@ -393,9 +431,17 @@ func _setup_warden_visual() -> void:
 	for child: Node in find_children("*", "VisualInstance3D", true, false):
 		if child != flashlight and child.name != "WardenModel":
 			(child as VisualInstance3D).visible = false
-	var model := WardenVisualBuilder.new()
-	model.name = "WardenModel"
-	model.position.y = -visual_pivot.position.y
-	visual_pivot.add_child(model)
+	var actor_visual = preload("res://scripts/visual/actor_visual.gd")
+	var model = actor_visual.mount(self, visual_pivot, actor_visual.person(resident_data, resident_data == null), false, -visual_pivot.position.y)
+	if model == null:
+		var fallback := WardenVisualBuilder.new()
+		fallback.name = "WardenModel"
+		fallback.position.y = -visual_pivot.position.y
+		visual_pivot.add_child(fallback)
+		preload("res://scripts/visual/held_weapon_visual.gd").mount(self, visual_pivot, fallback)
 	if flashlight != null:
-		flashlight.position = Vector3(-0.19, 1.40 - visual_pivot.position.y, -0.36)
+		# Keep the source inside the player's collision radius (0.31m).
+		flashlight.position = Vector3(-0.08, 1.40 - visual_pivot.position.y, -0.22)
+		flashlight.shadow_enabled = true
+		flashlight.shadow_bias = 0.035
+		flashlight.shadow_normal_bias = 0.20

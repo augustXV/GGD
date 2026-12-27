@@ -10,3 +10,4 @@ extends Resource
 
 @export_group("Хранение")
 @export var base_storage_cap: int = 30
+@export_range(4, 200, 4) var start_quota_target: int = 24

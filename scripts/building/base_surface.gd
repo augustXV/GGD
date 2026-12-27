@@ -1,0 +1,118 @@
+extends RefCounted
+const WALL_VISUAL := preload("res://scripts/building/base_wall_visual.gd")
+const SURFACE_SHADER := preload("res://assets/textures/base_floor.gdshader")
+const WALL_SHADER := preload("res://assets/textures/base_wall.gdshader")
+static var _cache: Dictionary = {}
+static var _walls: Dictionary = {}
+const FADE_RADIUS := 6.0
+static var _max_top := 0.0
+static var _fade_center := Vector3.INF
+static var _fade_camera := Vector3.INF
+static var _fade_range_sq := INF
+static var _shadow_material: StandardMaterial3D
+static var _shadow_meshes: Dictionary = {}
+
+static func wall_material(kind: String, height: float) -> ShaderMaterial:
+	if kind == "wall_glass_block":
+		return wall_material_from(null, height, 0.0, true)
+	return wall_material_from(WallMaterialLibrary.get_material(kind, false), height)
+
+static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false) -> ShaderMaterial:
+	var key: String = "%s:%.2f:%.2f:%s" % [source.get_instance_id() if source != null else 0, height, bottom, glass_blocks]
+	if _walls.has(key):
+		return _walls[key]
+	var mat := ShaderMaterial.new()
+	mat.shader = WALL_SHADER
+	mat.set_shader_parameter("glass_blocks", glass_blocks)
+	if source != null:
+		if source.albedo_texture != null:
+			mat.set_shader_parameter("wall_texture", source.albedo_texture)
+		mat.set_shader_parameter("tint", source.albedo_color)
+	else:
+		mat.set_shader_parameter("tint", Color(0.43, 0.42, 0.37))
+	mat.set_shader_parameter("wall_height", height)
+	mat.set_shader_parameter("wall_bottom", bottom)
+	mat.set_shader_parameter("fade_inner", 3.8)
+	mat.set_shader_parameter("fade_radius", FADE_RADIUS)
+	mat.set_shader_parameter("min_opacity", 0.0)
+	_max_top = maxf(_max_top, height + bottom)
+	if _fade_center.is_finite():
+		mat.set_shader_parameter("fade_center", _fade_center)
+		mat.set_shader_parameter("fade_camera", _fade_camera)
+		_update_fade_range()
+	_walls[key] = mat
+	return mat
+
+static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector3(0.57735, 0.57735, 0.57735)) -> void:
+	var moved := center != _fade_center
+	var turned := camera_direction != _fade_camera
+	if not moved and not turned:
+		return
+	_fade_center = center
+	_fade_camera = camera_direction
+	if turned:
+		_update_fade_range()
+	for mat: ShaderMaterial in _walls.values():
+		if moved:
+			mat.set_shader_parameter("fade_center", center)
+		if turned:
+			mat.set_shader_parameter("fade_camera", camera_direction)
+
+static func _update_fade_range() -> void:
+	# Bound the shader's entire projected segment, including its rounded far end.
+	var reach := _max_top * Vector2(_fade_camera.x, _fade_camera.z).length() / maxf(_fade_camera.y, 0.2)
+	_fade_range_sq = (reach + FADE_RADIUS) * (reach + FADE_RADIUS)
+
+static func outside_fade(point: Vector3) -> bool:
+	var offset := point - _fade_center
+	return offset.x * offset.x + offset.z * offset.z > _fade_range_sq
+
+static func wall_visual(size: Vector3, kind: String) -> MeshInstance3D:
+	var visual := WALL_VISUAL.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.material_override = wall_material(kind, size.y)
+	if kind == "wall_glass_block":
+		visual.add_to_group("glass_block_visuals")
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	attach_wall_shadow(visual, size, mesh)
+	return visual
+
+# Transparency affects only camera visibility. An opaque, shadow-only surface
+# keeps the light occlusion identical to the full physical wall.
+static func attach_wall_shadow(wall: Node3D, size: Vector3, existing_mesh: BoxMesh = null) -> MeshInstance3D:
+	var previous := wall.get_node_or_null("WallShadowCaster") as MeshInstance3D
+	if previous != null:
+		return previous
+	if _shadow_material == null:
+		_shadow_material = StandardMaterial3D.new()
+		_shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var proxy := MeshInstance3D.new()
+	proxy.name = "WallShadowCaster"
+	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	proxy.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var mesh := existing_mesh
+	if mesh == null:
+		if not _shadow_meshes.has(size):
+			var shared := BoxMesh.new()
+			shared.size = size
+			_shadow_meshes[size] = shared
+		mesh = _shadow_meshes[size]
+	proxy.mesh = mesh
+	proxy.material_override = _shadow_material
+	wall.add_child(proxy)
+	return proxy
+
+static func floor_material(kind: String) -> ShaderMaterial:
+	if _cache.has(kind):
+		return _cache[kind]
+	var mat := ShaderMaterial.new()
+	mat.shader = SURFACE_SHADER
+	var path := "res://assets/textures/floors/%s.png" % kind
+	if not ResourceLoader.exists(path):
+		path = "res://assets/textures/floors/hall.png"
+	mat.set_shader_parameter("floor_texture", load(path) as Texture2D)
+	mat.set_shader_parameter("tile_span", 4.0 if kind in ["workshop", "storage", "ruins"] else 2.4)
+	_cache[kind] = mat
+	return mat

@@ -13,6 +13,8 @@ var seal_worn: bool = false
 var seal_cost_meds: int = 1
 var seal_cost_parts: int = 1
 var _saw_samosbor: bool = false
+var _door_tween: Tween
+var _audio_ready := false
 
 @onready var door_mesh: Node3D = $DoorMesh
 @onready var door_collider: CollisionShape3D = $CollisionShape3D
@@ -23,6 +25,7 @@ func _ready() -> void:
 	WallMaterialLibrary.paint(self, "wall_shared_bulkhead_steel")
 	GameManager.phase_changed.connect(_on_phase_changed)
 	_on_phase_changed(GameManager.current_phase, GameManager.current_day)
+	_audio_ready=true
 
 func get_prompt_text() -> String:
 	if is_welded:
@@ -54,30 +57,50 @@ func _on_phase_changed(phase: int, _day: int) -> void:
 		_saw_samosbor = true
 		close()
 	elif phase == GameManager.Phase.SIREN:
-		close()
+		# Сирена предупреждает; дверь закрывается только при Самосборе или вручную.
+		pass
 	elif phase == GameManager.Phase.DAY:
 		if _saw_samosbor:
 			seal_worn = true
 			_saw_samosbor = false
 		open()
 
-func close() -> void:
-	if not is_open:
+func _sync_collision() -> void:
+	# An open doorway is an interaction trigger, not a wall. The player can still close it.
+	collision_layer = PhysicsManager.TRIGGER_LAYER if is_open else PhysicsManager.WORLD_LAYER
+	collision_mask = 0
+
+func _set_open(value: bool) -> void:
+	if is_open == value:
+		_sync_collision()
 		return
-	is_open = false
-	door_collider.disabled = false
-	var tw: Tween = create_tween()
-	tw.tween_property(door_mesh, "position:y", 0.0, 0.25)
+	is_open = value
+	if _audio_ready:
+		AudioManager.play_at("door_open" if value else "door_close",global_position,-4.0,28.0)
+	_sync_collision()
+	if _door_tween != null and _door_tween.is_valid():
+		_door_tween.kill()
+	door_mesh.show()
+	_door_tween = create_tween()
+	_door_tween.tween_property(door_mesh, "position:y", open_offset_y if is_open else 0.0, 0.25)
+	_door_tween.finished.connect(func() -> void:
+		if is_open:
+			door_mesh.hide())
 	_notify_prompt_updated()
 
+func sync_after_floor_activation() -> void:
+	_sync_collision()
+	if _door_tween != null and _door_tween.is_valid():
+		_door_tween.kill()
+	door_mesh.position.y = open_offset_y if is_open else 0.0
+	door_mesh.visible = not is_open
+	door_collider.set_deferred("disabled", false)
+
+func close() -> void:
+	_set_open(false)
+
 func open() -> void:
-	if is_open:
-		return
-	is_open = true
-	door_collider.disabled = true
-	var tw: Tween = create_tween()
-	tw.tween_property(door_mesh, "position:y", open_offset_y, 0.25)
-	_notify_prompt_updated()
+	_set_open(true)
 
 func repair_seal() -> bool:
 	if not seal_worn:
@@ -87,18 +110,14 @@ func repair_seal() -> bool:
 		EconomyManager.status_message.emit("Для восстановления герметичности нужны 1 Химия и 1 Деталь.")
 		return false
 	seal_worn = false
+	AudioManager.play_at("repair",global_position,-8.0,18.0)
 	current_hp = max_hp
 	EconomyManager.status_message.emit("Уплотнители гермодвери восстановлены: 1 Химия + 1 Деталь.")
 	_notify_prompt_updated()
 	return true
 
 func toggle_open() -> void:
-	is_open = not is_open
-	door_collider.disabled = is_open
-	var target_y: float = open_offset_y if is_open else 0.0
-	var tw: Tween = create_tween()
-	tw.tween_property(door_mesh, "position:y", target_y, 0.25)
-	_notify_prompt_updated()
+	_set_open(not is_open)
 
 func take_damage(amount: int) -> void:
 	if is_open:

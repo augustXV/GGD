@@ -18,9 +18,12 @@ var _resources: Dictionary = {
 	"meds": 3,
 	"ammo": 6,
 }
+const MODULE_LABELS := {"mounting_kit": "Монтажный комплект", "filter": "Фильтрующий блок", "motor": "Электродвигатель", "seed_box": "Контейнер мицелия", "medical_kit": "Стерильный модуль"}
+var module_stock: Dictionary = {}
+var accounting_bonus: int = 0
 var base_storage_cap: int = 30
 var storage_bonus: int = 0
-var quota_target: int = 120
+var quota_target: int = 24
 var quota_progress: int = 0
 var quota_cycle_day: int = 3
 var quota_failures: int = 0
@@ -38,7 +41,35 @@ func load_from_config(cfg: EconomyConfig) -> void:
 	}
 	base_storage_cap = cfg.base_storage_cap
 	storage_bonus = 0
+	module_stock.clear()
+	accounting_bonus = 0
+	quota_target = cfg.start_quota_target
+	quota_progress = 0
+	quota_failures = 0
+	quota_active = true
 	resources_changed.emit(_resources.duplicate())
+
+func has_module(module_id: String) -> bool:
+	return int(module_stock.get(module_id, 0)) > 0
+
+func add_module(module_id: String) -> void:
+	if MODULE_LABELS.has(module_id):
+		module_stock[module_id] = int(module_stock.get(module_id, 0)) + 1
+		resources_changed.emit(_resources.duplicate())
+
+func spend_module(module_id: String) -> bool:
+	if not has_module(module_id):
+		return false
+	module_stock[module_id] = int(module_stock[module_id]) - 1
+	resources_changed.emit(_resources.duplicate())
+	return true
+
+func module_summary() -> String:
+	var entries: PackedStringArray = []
+	for module_id: String in MODULE_LABELS:
+		if has_module(module_id):
+			entries.append("%s ×%d" % [MODULE_LABELS[module_id], module_stock[module_id]])
+	return ", ".join(entries) if not entries.is_empty() else "нет"
 
 func get_storage_cap() -> int:
 	return base_storage_cap + storage_bonus
@@ -97,19 +128,26 @@ func submit_quota_item(quota_value: int, submitter: ResidentData = null) -> bool
 	var value: float = float(quota_value)
 	if submitter != null and submitter.resident_name.contains("Шнырь"):
 		value *= 0.85 if GameManager.has_flag("shnyr_hand_injured") else 1.25
-	quota_progress += roundi(value)
+	quota_progress += roundi(value) + accounting_bonus
+	accounting_bonus = 0
 	resources_changed.emit(_resources.duplicate())
 	status_message.emit("Квота Партии: %d / %d очков" % [quota_progress, quota_target])
 	return true
 
 func check_quota_day(day: int) -> void:
-	if day <= 0 or not quota_active or (day - 1) % quota_cycle_day != 0:
+	if day <= 1 or not quota_active or (day - 1) % quota_cycle_day != 0:
 		return
+	BaseEventManager.record_quota(quota_progress >= quota_target)
 	if quota_progress >= quota_target:
 		quota_failures = 0
+		add_bundle({"food": 3, "fuel": 2})
 		status_message.emit("Квота выполнена: блок сохраняет внешнее питание.")
 	else:
 		quota_failures += 1
+		for node: Node in get_tree().get_nodes_in_group("residents"):
+			var resident := node as ResidentController
+			if resident != null and not resident.on_expedition and not bool(resident.get_meta("guest_worker", false)) and not FloorLayout.get_floor_of(resident) is ExpeditionSector:
+				resident.apply_social_deltas(0, -mini(9, quota_failures * 3), 0)
 		if quota_failures == 1:
 			status_message.emit("САНКЦИЯ I: внешнее питание отключено. Запущен аварийный дизель.")
 		else:

@@ -1,6 +1,12 @@
 class_name ExpeditionSector
 extends BuildingFloor
 
+const SURFACE := preload("res://scripts/building/base_surface.gd")
+const FLOOR_PROFILE := preload("res://scripts/expedition/expedition_floor_profile.gd")
+const ROOM_LAYOUT := preload("res://scripts/expedition/expedition_room_layout.gd")
+const FIELD_ENCOUNTER := preload("res://scripts/expedition/field_encounter.gd")
+const ANOMALY := preload("res://scripts/expedition/anomaly_zone.gd")
+const TECH_PANEL := preload("res://scripts/expedition/tech_panel.gd")
 const ENTRY_ROOM_PATH := "res://scenes/expedition/rooms/room_entry_lift.tscn"
 const STANDARD_ROOM_PATHS: Array[String] = [
 	"res://scenes/expedition/rooms/room_apartments_1x1.tscn",
@@ -39,6 +45,12 @@ var expedition_config: ExpeditionConfig
 var generator: ExpeditionGenerator = null
 var nav_region: NavigationRegion3D = null
 var generation_stats: Dictionary = {}
+var floor_memory: Dictionary = {}
+var _floor_rng := RandomNumberGenerator.new()
+var _room_rng := RandomNumberGenerator.new()
+var _landmark: ModularRoom
+var _changed_room: ModularRoom
+var current_room_title: String = "Лифт"
 
 # Совместимость со старым кодом/тестами
 var placements: Array[Dictionary] = []
@@ -46,23 +58,32 @@ var clusters: Array[Node3D] = []
 var entry_cluster: Node3D = null
 
 var _entry_room: ModularRoom = null
-var _damage_acc: float = 0.0
+const COMMUNITY_BLOCK := preload("res://scripts/expedition/community_block.gd")
+const SERVICE := preload("res://scripts/expedition/service_station.gd")
+var service: SERVICE
 var _tick_acc: float = 0.0
 
-func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT") -> void:
+func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT", floor_seed: int = 0) -> void:
 	sector_kind = kind
 	expedition_config = cfg
 	biome_id = target_biome
+	if floor_seed == 0:
+		_floor_rng.randomize()
+	else:
+		_floor_rng.seed = floor_seed
 	floor_display_name = "Секретный сектор (вентиляция)" if kind == "secret" else "Сектор вылазки (%s)" % kind
 
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion3D"
 	var nav_mesh := NavigationMesh.new()
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	nav_mesh.cell_size = 0.65
-	nav_mesh.cell_height = 0.35
+	nav_mesh.cell_size = 0.375
+	nav_mesh.cell_height = 0.25
+	# Simplify furniture contours to keep long lift-to-wing routes within the search budget.
+	nav_mesh.edge_max_error = 1.5
+	nav_mesh.agent_max_climb = 0.5
 	nav_mesh.agent_height = 2.0
-	nav_mesh.agent_radius = 0.55
+	nav_mesh.agent_radius = 0.375
 	nav_region.navigation_mesh = nav_mesh
 	add_child(nav_region)
 
@@ -73,9 +94,156 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	_configure_generator_pools()
 	nav_region.add_child(generator)
 
-	generation_stats = generator.generate_floor(biome_id)
+	generation_stats = generator.generate_floor(biome_id, floor_seed)
+	generation_stats["biome"] = biome_id
+	_mark_community_rooms()
+	_configure_rooms(floor_seed)
+	generation_stats["shifted_links"] = ROOM_LAYOUT.INNER.shift_links(_get_non_entry_rooms(),floor_seed,self)
+	_enable_wall_fade()
+	generation_stats["coplanar_faces_removed"] = preload("res://scripts/building/coplanar_face_cleanup.gd").expedition(_get_all_modular_rooms())
 	_setup_entry_and_rooms()
+	service = SERVICE.new()
+	_entry_room.add_child(service)
+	service.install(self, _entry_room, floor_memory.get("has_service", false))
+	_install_community_blocks()
+	if floor_memory.get("has_archive",false) and biome_id!="BETONVOROT_BIOME":
+		preload("res://scripts/expedition/poveryev.gd").new().install(self,_entry_room)
+	if GameManager.get("district") != null:
+		GameManager.get("district").install_posts(self)
 	_populate_factions_and_recruits()
+	if biome_id=="BETONVOROT_BIOME":
+		_instantiate_recruit_npc(load(RESIDENT_SCENE_PATH),"res://data/residents/demid.tres",_entry_room.to_global(Vector3(-13,0.1,-9)))
+		preload("res://scripts/expedition/beton_bath.gd").new().install(self,_entry_room)
+	if not ExpeditionManager.get_floor_communities(str(floor_memory.get("floor_number", ""))).is_empty():
+		_ensure_initial_enemy()
+	if sector_kind == "deep":
+		generation_stats["marked_extra_enemies"] = spawn_threat_wave(mini(2, maxi(0, expedition_config.max_enemies - _count_own_enemies())))
+	_place_patrols(floor_seed)
+
+func _place_patrols(floor_seed: int) -> void:
+	var sites: Array[ModularRoom] = []
+	for room in _get_non_entry_rooms():
+		if room.has_meta("community_id") or room.has_meta("assigned_faction_anchor") or room == _landmark:
+			continue
+		if room.get_meta("incident","") == "Привал смены" or room.get_meta("route_role","") == "arrival":
+			continue
+		sites.append(room)
+	var order := RandomNumberGenerator.new()
+	order.seed = hash([floor_seed,"patrol"])
+	for i in range(sites.size()-1,0,-1):
+		var j := order.randi_range(0,i)
+		var swap := sites[i]
+		sites[i] = sites[j]
+		sites[j] = swap
+	var limit := 14 if sector_kind == "deep" else (9 if FLOOR_PROFILE.is_quiet(biome_id) else 12)
+	if biome_id == "QUIET_DEN":
+		limit = 4
+	var count := mini(sites.size(),mini(limit,expedition_config.max_enemies) - _count_own_enemies())
+	var special_types: Array[String] = []
+	match biome_id:
+		"INDUSTRIAL","LIFT_SHAFT_BIOME","SANTEKH_BIOME":
+			special_types = ["lamp"]
+		"CONTAMINATED","FROST_CONDENSER_BIOME":
+			special_types = ["slime","fused"]
+		"GREENHOUSE":
+			special_types = ["mushroom","slime"]
+		"ABANDONED","BETONVOROT_BIOME":
+			special_types = ["fused"]
+		"RESIDENTIAL","OCCUPIED":
+			if order.randf()<0.45: special_types = ["fused"]
+	var installed := 0
+	# Replace a small number of ordinary patrols, preserve the existing enemy budget.
+	for kind in special_types:
+		if count-installed <= 4: break
+		var wanted: Array = {"lamp":["service","workshop"],"slime":["mold","cold","ruins"],"fused":["gallery","ruins","apartments"],"mushroom":["mold"]}[kind]
+		var room: ModularRoom
+		for candidate in sites:
+			if candidate.get_meta("room_style","") in wanted:
+				room = candidate
+				if kind=="fused" or candidate.has_meta("patrol_sites"):
+					break
+		if room == null: continue
+		if _spawn_special_monster(room,kind):
+			sites.erase(room)
+			installed += 1
+	generation_stats["lore_monsters"] = installed
+	count = mini(sites.size(),maxi(0,count-installed))
+	var indoors: Array[ModularRoom] = []
+	for candidate in sites:
+		if candidate.has_meta("patrol_sites"):
+			indoors.append(candidate)
+	for candidate in indoors:
+		sites.erase(candidate)
+	sites = indoors+sites
+	var inside := 0
+	for i in range(count):
+		var room := sites[i]
+		var enemy := (load(ENEMY_SCENE_PATH) as PackedScene).instantiate() as PossessedEnemy
+		var axis := Vector3.BACK if i % 2 == 0 else Vector3.RIGHT
+		var spawn := room.to_global(-axis * order.randf_range(3.0,12.0) + Vector3.UP * 0.1)
+		var places: Array = room.get_meta("patrol_sites",[])
+		if not places.is_empty():
+			spawn = room.to_global(places[0].position)
+			var destination := room.to_global(places[-1].position) if places.size()>1 else room.global_position
+			enemy.patrol = [destination,spawn]
+			inside += 1
+		else:
+			enemy.patrol = [room.to_global(-axis*14),room.to_global(axis*14)]
+		_add_field_enemy(enemy)
+		enemy.global_position = spawn
+	generation_stats["indoor_patrols"] = inside
+	generation_stats["patrols"] = maxi(0,count)
+
+func _spawn_special_monster(room: ModularRoom, kind: String) -> bool:
+	var enemy: CharacterBody3D
+	var point := _get_room_spawn_point(room)
+	var facing := 0.0
+	match kind:
+		"lamp": enemy = LampovikEnemy.new()
+		"slime": enemy = SlimeneekEnemy.new()
+		"mushroom": enemy = MushroomMatriarchEnemy.new()
+		"fused":
+			# A wall-side ambush faces into the room, just beside a connected doorway.
+			var socket: RoomSocket
+			for candidate in room.get_sockets():
+				if candidate.is_connected and candidate.socket_type == RoomSocket.SocketType.MAIN_DOOR:
+					socket = candidate
+					break
+			if socket == null: return false
+			var inward := -socket.get_outward_direction()
+			point = socket.global_position+socket.global_basis.x*3.2+inward*0.72
+			point.y = room.global_position.y
+			facing = atan2(-inward.x,-inward.z)
+			enemy = SrosshiesyaEnemy.new()
+		_: return false
+	if kind!="fused" and room.has_meta("patrol_sites"):
+		var preferred: Array = {"lamp":["repair","valves","dispatch"],"slime":["freeze","filter"],"mushroom":["seed","filter"]}[kind]
+		var places: Array = room.get_meta("patrol_sites")
+		var local: Vector3 = places[0].position
+		for place in places:
+			if place.activity in preferred:
+				local = place.position
+				break
+		point = room.to_global(local)
+		ROOM_LAYOUT.habitat(room,local,kind)
+	_add_field_enemy(enemy)
+	enemy.global_position = point
+	enemy.rotation.y = facing
+	return true
+
+func _enable_wall_fade() -> void:
+	for room: ModularRoom in _get_all_modular_rooms():
+		for container_name in ["Walls", "Sockets"]:
+			var container := room.get_node_or_null(container_name)
+			if container == null:
+				continue
+			for wall: CSGBox3D in container.find_children("*", "CSGBox3D", true, false):
+				if wall.is_queued_for_deletion():
+					continue
+				var bottom := maxf(0.0, room.to_local(wall.global_position).y - wall.size.y * 0.5)
+				wall.material = SURFACE.wall_material_from(wall.material as StandardMaterial3D, wall.size.y, bottom)
+				wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				SURFACE.attach_wall_shadow(wall, wall.size)
 
 func _configure_generator_pools() -> void:
 	if ResourceLoader.exists(ENTRY_ROOM_PATH):
@@ -94,23 +262,27 @@ func _configure_generator_pools() -> void:
 	if sector_kind == "shallow":
 		generator.base_target_cells = 28
 		generator.size_variance = 0.25
-		generator.base_siren_time_sec = 315.0
 	elif sector_kind == "secret":
 		generator.base_target_cells = 28
 		generator.size_variance = 0.25
-		generator.base_siren_time_sec = 315.0
 	else:
 		generator.base_target_cells = 28
 		generator.size_variance = 0.25
-		generator.base_siren_time_sec = 315.0
 
 func get_entry_position() -> Vector3:
 	if _entry_room != null:
 		var spawn: Marker3D = _entry_room.find_child("PlayerSpawnPoint", true, false) as Marker3D
 		if spawn != null:
-			return global_position + _entry_room.position + spawn.position
-		return global_position + _entry_room.position + Vector3(0.0, 0.4, 0.0)
+			return spawn.global_position
+		return _entry_room.global_position + Vector3(0.0, 0.4, 0.0)
 	return global_position + Vector3(0.0, 0.4, 0.0)
+
+func get_exit_position() -> Vector3:
+	if is_instance_valid(_entry_room):
+		var exit_node := _entry_room.get_node_or_null("ElevatorExit") as Node3D
+		if is_instance_valid(exit_node):
+			return exit_node.global_position + _entry_room.global_basis.x * 3.0
+	return get_entry_position()
 
 func light_cluster(_cluster: Node3D) -> void:
 	pass
@@ -139,20 +311,28 @@ func is_position_in_lit_room(world_pos: Vector3) -> bool:
 			return true
 	return false
 
-func spawn_threat_wave(count: int) -> int:
+func spawn_threat_wave(count: int, noise_pos: Vector3 = Vector3.INF) -> int:
 	var cap: int = expedition_config.max_enemies + expedition_config.siren_extra_enemies + expedition_config.samosbor_extra_enemies
 	var to_spawn: int = mini(count, maxi(0, cap - _count_own_enemies()))
 	if to_spawn <= 0 or not ResourceLoader.exists(ENEMY_SCENE_PATH):
 		return 0
 	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
 	var candidates: Array[ModularRoom] = _get_non_entry_rooms()
+	candidates = candidates.filter(func(r: ModularRoom) -> bool: return not r.has_meta("community_id"))
+	if biome_id == "QUIET_DEN":
+		candidates = candidates.filter(func(r: ModularRoom) -> bool: return r != _landmark)
 	if candidates.is_empty():
 		return 0
+	if noise_pos != Vector3.INF:
+		candidates.sort_custom(func(a: ModularRoom, b: ModularRoom) -> bool: return a.global_position.distance_squared_to(noise_pos) < b.global_position.distance_squared_to(noise_pos))
+		candidates = candidates.filter(func(r: ModularRoom) -> bool: return _get_room_spawn_point(r).distance_to(noise_pos) > 9.0)
+		if candidates.is_empty():
+			return 0
 	var spawned: int = 0
 	for _i: int in range(to_spawn):
-		var room: ModularRoom = candidates[randi() % candidates.size()]
+		var room: ModularRoom = candidates[_floor_rng.randi_range(0, mini(candidates.size() - 1, 3) if noise_pos != Vector3.INF else candidates.size() - 1)]
 		var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
-		add_child(enemy)
+		_add_field_enemy(enemy)
 		enemy.global_position = _get_room_spawn_point(room)
 		spawned += 1
 	return spawned
@@ -160,6 +340,10 @@ func spawn_threat_wave(count: int) -> int:
 func _process(delta: float) -> void:
 	if GameManager.is_game_over or expedition_config == null:
 		return
+	var focus := get_tree().get_first_node_in_group("player") as Node3D
+	var cam := get_viewport().get_camera_3d()
+	if is_instance_valid(focus) and is_instance_valid(cam):
+		SURFACE.update_wall_fade(focus.global_position, cam.global_basis.z)
 	_tick_acc += delta
 	if _tick_acc < BACKGROUND_TICK:
 		return
@@ -167,15 +351,208 @@ func _process(delta: float) -> void:
 	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
 	if player == null or player.get_floor_index() != floor_index:
 		return
-	# По канону v19.0 вне Самосбора здоровье само по себе не утекает (урон идёт только при активном Самосборе или от Фона >= порога)
-	if not GameManager.is_samosbor_active():
+	var local := to_local(player.global_position)
+	var cell := Vector2i(roundi(local.x / ExpeditionGenerator.CELL_SIZE), roundi(local.z / ExpeditionGenerator.CELL_SIZE))
+	for room: ModularRoom in _get_all_modular_rooms():
+		if room.occupied_cells.has(cell):
+			var title := str(FLOOR_PROFILE.STYLE_TITLES.get(str(room.get_meta("room_style", "")), "Лифт"))
+			if title != current_room_title:
+				current_room_title = title
+				ExpeditionManager.cargo_changed.emit()
+			break
+
+func resolve_samosbor() -> void:
+	var mgr := ExpeditionManager.squad_manager
+	if mgr == null:
 		return
-	var rate: float = expedition_config.samosbor_hp_per_sec
-	_damage_acc += rate * BACKGROUND_TICK
-	if _damage_acc >= 1.0:
-		var dmg: int = int(_damage_acc)
-		_damage_acc -= float(dmg)
-		player.take_damage(dmg)
+	for person in mgr.members.duplicate():
+		if not service.protected(person):
+			mgr._on_member_died(person)
+
+func _mark_community_rooms() -> void:
+	var number := str(floor_memory.get("floor_number", ""))
+	if number.is_empty():
+		return
+	var candidates := _get_non_entry_rooms().filter(func(r: ModularRoom) -> bool:
+		return r.grid_size == Vector2i.ONE and not r.has_meta("assigned_faction_anchor"))
+	candidates.sort_custom(func(a: ModularRoom, b: ModularRoom) -> bool:
+		return int(a.get_meta("route_depth", 0)) > int(b.get_meta("route_depth", 0)))
+	for c: Dictionary in ExpeditionManager.get_floor_communities(number):
+		if candidates.is_empty():
+			break
+		var room: ModularRoom = candidates.pop_back() if c.attitude == "friendly" else candidates.pop_front()
+		room.set_meta("community_id", c.id)
+
+func _install_community_blocks() -> void:
+	for room: ModularRoom in _get_non_entry_rooms():
+		if room.has_meta("community_id"):
+			var c := ExpeditionManager.get_community(str(room.get_meta("community_id")))
+			if not c.is_empty():
+				COMMUNITY_BLOCK.install(self, room, c)
+
+func _configure_rooms(floor_seed: int) -> void:
+	var rooms := _get_non_entry_rooms()
+	if rooms.is_empty():
+		return
+	var special := FLOOR_PROFILE.SPECIAL.has(biome_id)
+	if special:
+		for room: ModularRoom in rooms:
+			if room.grid_size != Vector2i.ONE:
+				_landmark = room
+				break
+		if _landmark == null:
+			_landmark = rooms.back()
+	var change_day := int(floor_memory.get("change_day", 0))
+	if change_day > 0:
+		_changed_room = rooms[posmod(floor_seed + change_day, rooms.size())]
+	var counts: Dictionary = {}
+	# Reserve the mandatory landmark before choosing adjacent interiors.
+	if _landmark:
+		rooms.erase(_landmark)
+		rooms.push_front(_landmark)
+	var needs_flats := biome_id in ["RESIDENTIAL","ABANDONED","OCCUPIED","QUIET_DEN"]
+	for room: ModularRoom in rooms:
+		var cell: Vector2 = room.get_center_cell()
+		_room_rng.seed = int(hash([floor_seed, cell.x, cell.y]))
+		var style: String = FLOOR_PROFILE.style_for(biome_id, _room_rng, str(room.get_meta("route_role", "passage")))
+		if room.grid_size != Vector2i.ONE:
+			style = "atrium"
+		if room.has_meta("community_id"):
+			style = "gallery"
+		if room == _landmark:
+			match biome_id:
+				"BETONVOROT_BIOME": style = "ruins"
+				"FROST_CONDENSER_BIOME": style = "cold"
+				"LIFT_SHAFT_BIOME": style = "gallery"
+				"SANTEKH_BIOME": style = "service"
+				"GREENHOUSE": style = "mold"
+				"QUIET_DEN": style = "apartments"
+		if room != _landmark and not room.has_meta("community_id") and room.grid_size == Vector2i.ONE:
+			if needs_flats and room.get_meta("route_role","") != "arrival":
+				style = "apartments"
+				needs_flats = false
+			for socket: RoomSocket in room.get_sockets():
+				if socket.connected_to == null:
+					continue
+				var other: Node = socket.connected_to.get_parent()
+				while other != null and not other is ModularRoom:
+					other = other.get_parent()
+				if other and other.has_meta("room_style") and not FLOOR_PROFILE.compatible(style,other.get_meta("room_style")):
+					style = "service" if style == "workshop" else "gallery"
+					break
+		room.set_meta("floor_biome", biome_id)
+		ROOM_LAYOUT.furnish(room, style, _room_rng, room == _landmark, floor_memory)
+		counts[style] = int(counts.get(style, 0)) + 1
+		if room == _changed_room:
+			room.set_meta("changed_after_samosbor", true)
+			ROOM_LAYOUT.alter(room)
+	generation_stats["room_styles"] = counts
+	generation_stats["altered_section"] = str(_changed_room.get_center_cell()) if _changed_room != null else ""
+	generation_stats["landmark"] = str(FLOOR_PROFILE.TITLES.get(biome_id, "")) if _landmark != null else ""
+
+func _room_key(room: ModularRoom, kind: String) -> String:
+	return "%s:%s" % [str(room.get_center_cell()), kind]
+
+func _field_encounter(room: ModularRoom, kind: String, pos: Vector3, title: String, faction: String = "", reward: Dictionary = {}, suffix: String = "") -> void:
+	var marker = FIELD_ENCOUNTER.new()
+	marker.kind = kind
+	marker.memory = floor_memory
+	marker.memory_key = _room_key(room, kind + suffix + faction)
+	marker.faction = faction
+	marker.reward = reward
+	marker.display_name = title
+	room.add_child(marker)
+	marker.global_position = pos
+
+func _add_anomaly(room: ModularRoom, location: Vector3, icy: bool = false) -> void:
+	var area = ANOMALY.new()
+	area.collision_layer = 0
+	area.collision_mask = PhysicsManager.CHARACTER_LAYER
+	area.contamination_per_sec = 0.0 if icy else 4.0
+	area.cold_damage_per_sec = 2.0 if icy else 0.0
+	area.slow_mult = 0.65 if icy else 0.5
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(7, 2, 7)
+	shape.position.y = 1.0
+	shape.shape = box
+	area.add_child(shape)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(7, 0.05, 7)
+	mesh_node.mesh = mesh
+	mesh_node.position.y = 0.035
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.66, 0.76) if icy else Color(0.36, 0.20, 0.37)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color * 0.3
+	mesh_node.material_override = mat
+	area.add_child(mesh_node)
+	room.add_child(area)
+	area.global_position = location
+
+func _add_tech_panel(room: ModularRoom, pos: Vector3) -> void:
+	var panel = TECH_PANEL.new()
+	panel.display_name = "Аварийный щиток"
+	panel.memory = floor_memory
+	panel.memory_key = _room_key(room, "tech")
+	panel.is_activated = bool(floor_memory.get("used", {}).get(panel.memory_key, false))
+	if panel.is_activated:
+		light_room_and_neighbors(room)
+	panel.collision_layer = PhysicsManager.TRIGGER_LAYER
+	panel.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.8, 1.2, 0.8)
+	shape.position.y = 0.6
+	shape.shape = box
+	panel.add_child(shape)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.65, 1.1, 0.5)
+	mesh_node.mesh = mesh
+	mesh_node.position.y = 0.55
+	mesh_node.material_override = WallMaterialLibrary.get_material("wall_shared_utility_pipes", false)
+	panel.add_child(mesh_node)
+	if preload("res://scripts/visual/prop_visual.gd").mount(panel, "custom_console", mesh_node.position, mesh.size) != null:
+		mesh_node.hide()
+	room.add_child(panel)
+	panel.global_position = pos
+
+func _populate_room_features(room: ModularRoom) -> void:
+	var style: String = str(room.get_meta("room_style", ""))
+	if style.is_empty():
+		return
+	var point: Vector3 = room.to_global(Vector3(8.0, 0.12, -7.0))
+	if room.has_meta("incident"):
+		var incident: String = room.get_meta("incident")
+		if incident == "Привал смены":
+			_field_encounter(room,"rest",room.to_global(Vector3(13.8,0.1,13)),incident)
+		else:
+			_field_encounter(room,"stash",room.to_global(Vector3(13.8,0.1,10)),incident,"",{"parts":2,"meds":1},":brigade")
+	if style == "service":
+		_add_tech_panel(room, point)
+	elif style in ["mold", "cold"]:
+		_add_anomaly(room, point, style == "cold")
+	elif style in ["storage", "ruins"] and _floor_rng.randf() < 0.36:
+		_field_encounter(room, "stash", point, "Забаррикадированный тайник", "", {"parts": 3, "fuel": 1})
+	if room == _changed_room:
+		if biome_id not in ["BETONVOROT_BIOME", "SANTEKH_BIOME"] and not room.has_meta("flat_count") and not room.has_meta("community_id"):
+			_add_anomaly(room, room.to_global(Vector3(-8, 0.12, 10)))
+		_field_encounter(room, "clue", room.to_global(Vector3(-8, 0.1, 1.7)), "След Самосбора", "", {}, ":" + str(floor_memory.get("change_day", 0)))
+	elif room == _landmark:
+		var center := Vector3(float(room.grid_size.x - 1) * 21.0, 0, float(room.grid_size.y - 1) * 21.0)
+		_field_encounter(room, "clue", room.to_global(center + Vector3(-8, 0.1, 4)), "Записи экспедиции")
+		if biome_id == "QUIET_DEN":
+			_spawn_trade(room, "skvoznyaki", room.to_global(center + Vector3(4, 0.1, 7)))
+
+func remaining_crates() -> int:
+	var count := 0
+	for node in find_children("*", "LootContainer", true, false):
+		var crate := node as LootContainer
+		if crate != null and not crate.is_looted and not crate.has_meta("optional_drawer"):
+			count += 1
+	return count
 
 func _setup_entry_and_rooms() -> void:
 	for room: ModularRoom in _get_all_modular_rooms():
@@ -183,7 +560,56 @@ func _setup_entry_and_rooms() -> void:
 			_entry_room = room
 			_configure_entry_exit(room)
 		_populate_room_loot(room)
+		_populate_room_features(room)
+	_signpost_exit_routes()
 	_sync_legacy_cluster_aliases()
+
+func _signpost_exit_routes() -> void:
+	if _entry_room == null:
+		return
+	var distances: Dictionary = {_entry_room: 0}
+	var queue: Array[ModularRoom] = [_entry_room]
+	var routes: Dictionary = {}
+	while not queue.is_empty():
+		var room: ModularRoom = queue.pop_front()
+		for socket: RoomSocket in room.get_sockets():
+			if not socket.is_connected or socket.connected_to == null:
+				continue
+			var neighbor: Node = socket.connected_to.get_parent()
+			while neighbor != null and not neighbor is ModularRoom:
+				neighbor = neighbor.get_parent()
+			if neighbor is ModularRoom and not distances.has(neighbor):
+				distances[neighbor] = int(distances[room]) + 1
+				routes[neighbor] = socket.connected_to
+				queue.append(neighbor)
+	for room: ModularRoom in _get_all_modular_rooms():
+		for socket: RoomSocket in room.get_sockets():
+			if not socket.is_connected or socket.connected_to == null:
+				continue
+			var neighbor := socket.connected_to.get_parent()
+			while neighbor != null and not neighbor is ModularRoom:
+				neighbor = neighbor.get_parent()
+			if not neighbor is ModularRoom:
+				continue
+			var title := "Лифт" if neighbor == _entry_room else str(FLOOR_PROFILE.STYLE_TITLES.get(str(neighbor.get_meta("room_style", "")), "Проход"))
+			if neighbor == _landmark:
+				title = str(FLOOR_PROFILE.TITLES.get(biome_id, title))
+			var address := str(neighbor.get_meta("route_label", ""))
+			var text := title if address.is_empty() else "%s · %s" % [address, title]
+			if routes.get(room) == socket:
+				text += "\nК лифту · %d" % int(distances[room])
+			var half_gap := 1.8
+			match socket.socket_type:
+				RoomSocket.SocketType.ARCH: half_gap = 5.0
+				RoomSocket.SocketType.BREACH: half_gap = 2.6
+				RoomSocket.SocketType.VENT_DUCT: half_gap = 1.0
+			var inward := -socket.get_outward_direction()
+			var at := socket.global_position + socket.global_basis.x * (half_gap + 1.75) + inward * 0.31 + Vector3.UP * 1.85
+			var parts := preload("res://scripts/expedition/interior_parts.gd")
+			var plaque := parts.plaque(room, room.to_local(at), room.global_basis.inverse() * inward, text, 3.0, room.get_node("Walls"))
+			if plaque != null:
+				plaque.set_meta("socket", socket)
+	generation_stats["exit_routes"] = routes.size()
 
 func _sync_legacy_cluster_aliases() -> void:
 	var rooms: Array[ModularRoom] = _get_all_modular_rooms()
@@ -211,6 +637,12 @@ func _sync_legacy_cluster_aliases() -> void:
 	clusters = used
 
 func _configure_entry_exit(entry_room: ModularRoom) -> void:
+	var floor_mesh := entry_room.get_node_or_null("Floor") as CSGBox3D
+	if floor_mesh != null:
+		floor_mesh.material = SURFACE.floor_material("hall")
+	var exit_mesh := entry_room.get_node_or_null("ElevatorExit/LiftMesh") as CSGBox3D
+	if exit_mesh != null:
+		exit_mesh.material = WallMaterialLibrary.get_material("wall_shared_utility_pipes", false)
 	# Если в room_entry_lift.tscn стоит ElevatorEntry (который открывает меню старта вылазки),
 	# переключаем его на ExpeditionExit для эвакуации отряда и выноса DOWNED на базу.
 	var elev: Node = entry_room.find_child("ElevatorEntry", true, false)
@@ -218,26 +650,35 @@ func _configure_entry_exit(entry_room: ModularRoom) -> void:
 		elev.set_script(load(EXIT_SCRIPT_PATH))
 		elev.set("display_name", "Клеть лифта / эвакуация в блок")
 
+var _base_module_placed: bool = false
+
 func _populate_room_loot(room: ModularRoom) -> void:
 	if room.loot_spawn_points.is_empty() or not ResourceLoader.exists(LOOT_SCRIPT_PATH):
 		return
 	var loot_script: Script = load(LOOT_SCRIPT_PATH) as Script
-	var base_items: Dictionary = expedition_config.loot_common.duplicate()
+	var style: String = str(room.get_meta("room_style", ""))
+	var base_items: Dictionary = FLOOR_PROFILE.LOOT.get(style, expedition_config.loot_common).duplicate()
+	if room.category == ModularRoom.RoomCategory.ENTRY_LIFT:
+		base_items = {"food": 1, "meds": 1}
 	if sector_kind == "secret":
 		base_items = expedition_config.loot_secret.duplicate()
-	elif room.category == ModularRoom.RoomCategory.ATRIUM or room.category == ModularRoom.RoomCategory.UNIQUE_FACTION:
+	elif room.category == ModularRoom.RoomCategory.ATRIUM or room.category == ModularRoom.RoomCategory.UNIQUE_FACTION or (sector_kind == "deep" and room.category != ModularRoom.RoomCategory.ENTRY_LIFT):
 		base_items = expedition_config.loot_rare.duplicate()
 
 	for marker: Marker3D in room.loot_spawn_points:
 		if marker == null:
 			continue
-		var loot_generator := LootGenerator.new()
-		if randf() < 0.45:
-			loot_generator.spawn_room_loot(room, marker.global_position, 1.0)
 		var box_body := StaticBody3D.new()
 		box_body.set_script(loot_script)
 		box_body.set("display_name", "Контейнер сектора")
 		box_body.set("loot_items", base_items.duplicate())
+		if not _base_module_placed and room.category != ModularRoom.RoomCategory.ENTRY_LIFT:
+			var keys: Array = EconomyManager.MODULE_LABELS.keys()
+			var module_id: String = str(keys[_floor_rng.randi_range(0, keys.size() - 1)])
+			box_body.set("loot_items", expedition_config.loot_rare.duplicate() if sector_kind == "deep" else expedition_config.loot_common.duplicate())
+			box_body.set("base_module_id", module_id)
+			box_body.set("display_name", str(EconomyManager.MODULE_LABELS[module_id]))
+			_base_module_placed = true
 		room.add_child(box_body)
 		box_body.global_position = marker.global_position + Vector3(0.0, 0.5, 0.0)
 		var shape := CollisionShape3D.new()
@@ -245,18 +686,22 @@ func _populate_room_loot(room: ModularRoom) -> void:
 		box.size = Vector3(1.6, 1.0, 1.6)
 		shape.shape = box
 		box_body.add_child(shape)
-		var mesh := CSGBox3D.new()
-		mesh.size = Vector3(1.2, 0.9, 1.2)
-		box_body.add_child(mesh)
+		var key := "bunker_toolbox" if not str(box_body.get("base_module_id")).is_empty() else ("bunker_crate" if base_items.has("parts") else "bunker_footlocker")
+		if preload("res://scripts/visual/prop_visual.gd").mount(box_body, key, Vector3(0,-0.05,0), Vector3(1.2,0.9,1.2)) == null:
+			var mesh := CSGBox3D.new()
+			mesh.size = Vector3(1.2, 0.9, 1.2)
+			mesh.material = WallMaterialLibrary.get_material("wall_shared_concrete_panel", false)
+			box_body.add_child(mesh)
 
 func _populate_factions_and_recruits() -> void:
 	for room: ModularRoom in _get_all_modular_rooms():
 		if room.has_meta("assigned_faction_anchor"):
 			var faction_id: String = str(room.get_meta("assigned_faction_anchor"))
 			_spawn_faction_anchor(room, faction_id)
-		if room.has_meta("spawn_hidden_recruit") and bool(room.get_meta("spawn_hidden_recruit")):
+		if not room.has_meta("community_id") and room.has_meta("spawn_hidden_recruit") and bool(room.get_meta("spawn_hidden_recruit")):
 			_spawn_hidden_recruit(room)
-	_ensure_initial_enemy()
+	if not FLOOR_PROFILE.is_quiet(biome_id) or (sector_kind == "deep" and biome_id != "QUIET_DEN") or biome_id == "DEFAULT":
+		_ensure_initial_enemy()
 
 func _ensure_initial_enemy() -> void:
 	if _count_own_enemies() > 0:
@@ -264,16 +709,19 @@ func _ensure_initial_enemy() -> void:
 	if not ResourceLoader.exists(ENEMY_SCENE_PATH):
 		return
 	var candidates: Array[ModularRoom] = _get_non_entry_rooms()
+	candidates = candidates.filter(func(r: ModularRoom) -> bool: return not r.has_meta("community_id") and r.get_meta("route_role","") != "arrival")
+	if biome_id == "QUIET_DEN":
+		candidates = candidates.filter(func(r: ModularRoom) -> bool: return r != _landmark)
 	if candidates.is_empty():
 		return
-	var room: ModularRoom = candidates[randi() % candidates.size()]
+	var room: ModularRoom = candidates[_floor_rng.randi_range(0, candidates.size() - 1)]
 	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
 	if enemy_packed == null:
 		return
 	var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
 	if enemy == null:
 		return
-	add_child(enemy)
+	_add_field_enemy(enemy)
 	enemy.global_position = _get_room_spawn_point(room)
 
 func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
@@ -292,14 +740,17 @@ func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
 	elif faction_id == "skvoznyaki" or faction_id == "santekh":
 		standing = 15
 
-	room.set_meta("faction_standing", standing)
-	if faction_id == "mutants" and ResourceLoader.exists(ENEMY_SCENE_PATH):
+	room.set_meta("faction_standing", standing + int(ExpeditionManager.faction_relations.get(faction_id, 0)))
+	if standing >= 0:
+		_spawn_trade(room, faction_id, anchor.global_position)
+		return
+	if faction_id in ["mutants", "betonvorot", "witnesses"] and ResourceLoader.exists(ENEMY_SCENE_PATH):
 		var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
 		if enemy_packed != null:
 			var count: int = mini(2, expedition_config.max_enemies - _count_own_enemies())
 			for i: int in range(count):
 				var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
-				add_child(enemy)
+				_add_field_enemy(enemy)
 				enemy.global_position = anchor.global_position + Vector3(float(i) * 2.5, 0.2, 0.0)
 	if ResourceLoader.exists(PHYSICAL_ENEMY_SCENE_PATH) and faction_id in ["mutants", "shatuny", "liquidators"]:
 		var enemy_scene: PackedScene = load(PHYSICAL_ENEMY_SCENE_PATH) as PackedScene
@@ -310,24 +761,38 @@ func _spawn_faction_anchor(room: ModularRoom, faction_id: String) -> void:
 					enemy.enemy_type = PhysicalEnemy.EnemyType.SHATUN
 				elif faction_id == "liquidators":
 					enemy.enemy_type = PhysicalEnemy.EnemyType.LIQUIDATOR
-				add_child(enemy)
+				_add_field_enemy(enemy)
 				enemy.global_position = anchor.global_position + Vector3(1.5, 0.2, 1.5)
+
+func _spawn_trade(room: ModularRoom, faction_id: String, pos: Vector3) -> void:
+	var names := {"liquidators": "Ликвидатор", "skvoznyaki": "Сквозняк", "santekh": "Сантехмонтаж"}
+	var bonus := 1 if int(ExpeditionManager.faction_relations.get(faction_id, 0)) >= 10 else 0
+	_field_encounter(room, "trade", pos, str(names.get(faction_id, "Незнакомец")), faction_id, {"fuel": 2 + bonus, "meds": 1})
 
 func _spawn_hidden_recruit(room: ModularRoom) -> void:
 	if room.recruit_hide_points.is_empty() or not ResourceLoader.exists(RESIDENT_SCENE_PATH):
 		return
-	var hide_marker: Marker3D = room.recruit_hide_points[randi() % room.recruit_hide_points.size()]
+	var hide_marker: Marker3D = room.recruit_hide_points[_floor_rng.randi_range(0, room.recruit_hide_points.size() - 1)]
 	if hide_marker == null:
 		return
 
-	var valid_paths: Array[String] = []
-	for path: String in RECRUIT_DATA_POOL:
-		if ResourceLoader.exists(path):
-			valid_paths.append(path)
-	if valid_paths.is_empty():
-		return
-
-	var chosen_path: String = valid_paths[randi() % valid_paths.size()]
+	var chosen_path: String = str(floor_memory.get("recruit_path", ""))
+	if chosen_path.is_empty():
+		var existing_names: Array[String] = []
+		for existing in get_tree().get_nodes_in_group("residents"):
+			if existing is ResidentController and existing.data != null:
+				existing_names.append(existing.data.resident_name)
+		var valid_paths: Array[String] = []
+		for path: String in RECRUIT_DATA_POOL:
+			if ResourceLoader.exists(path):
+				var data := load(path) as ResidentData
+				if data != null and not existing_names.has(data.resident_name):
+					valid_paths.append(path)
+		if valid_paths.is_empty():
+			return
+		chosen_path = valid_paths[_floor_rng.randi_range(0, valid_paths.size() - 1)]
+		if not floor_memory.is_empty():
+			floor_memory["recruit_path"] = chosen_path
 	var resident_packed: PackedScene = load(RESIDENT_SCENE_PATH) as PackedScene
 	_instantiate_recruit_npc(resident_packed, chosen_path, hide_marker.global_position)
 
@@ -340,9 +805,17 @@ func _instantiate_recruit_npc(packed: PackedScene, data_path: String, world_pos:
 	if npc == null:
 		return
 	var res_data: Resource = load(data_path)
-	if res_data != null:
-		npc.set("data", res_data)
+	if res_data == null or bool(floor_memory.get("rescued", {}).get(data_path, false)):
+		npc.queue_free()
+		return
+	for existing in get_tree().get_nodes_in_group("residents"):
+		if existing is ResidentController and existing.data != null and existing.data.resident_name == res_data.resident_name:
+			npc.queue_free()
+			return
+	npc.set("data", res_data)
 	npc.set_meta("recruitable", true)
+	npc.set_meta("recruit_id", data_path)
+	npc.set_meta("recruit_group", "" if data_path.ends_with("/demid.tres") else "survivors")
 	add_child(npc)
 	npc.global_position = world_pos
 
@@ -379,10 +852,17 @@ func _get_room_spawn_point(room: ModularRoom) -> Vector3:
 		return room.faction_anchor_points[0].global_position
 	return room.global_position + Vector3(0.0, 0.3, 0.0)
 
+func _add_field_enemy(enemy: Node3D) -> void:
+	add_child(enemy)
+	var agent := enemy.get_node_or_null("NavigationAgent3D") as NavigationAgent3D
+	if agent != null:
+		agent.path_desired_distance = 0.85
+		agent.target_desired_distance = 0.9
+
 func _count_own_enemies() -> int:
 	var count: int = 0
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		var enemy: PossessedEnemy = node as PossessedEnemy
-		if enemy != null and enemy.get_floor_index() == floor_index:
+		var enemy := node as Node3D
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and FloorLayout.get_floor_of(enemy) == self:
 			count += 1
 	return count

@@ -1,10 +1,6 @@
 class_name SquadManager
 extends Node
 
-## Координатор отряда вылазки (1–3 бойца, канон v19.0):
-## Переключение Лидера (Tab / 1-3), единый отрядный приказ (Z / X / C / V) с сохранением при смене Лидера,
-## пересчёт слотов формации и назначение профильного специалиста.
-
 signal leader_changed(new_leader: PlayerController, index: int)
 signal squad_updated(members: Array[PlayerController])
 
@@ -16,9 +12,7 @@ var leader_index: int = 0
 var camera_rig: IsoCameraRig = null
 var evac_point: Vector3 = Vector3.ZERO
 
-var active_command: SquadMateAI.Command = SquadMateAI.Command.FOLLOW
-var active_hold_pos: Vector3 = Vector3.ZERO
-var active_interact_target: Node3D = null
+var selected_mate: PlayerController
 
 func _ready() -> void:
 	_ensure_squad_actions()
@@ -29,6 +23,9 @@ func _ensure_squad_actions() -> void:
 		"squad_1": KEY_1,
 		"squad_2": KEY_2,
 		"squad_3": KEY_3,
+		"cmd_search": KEY_G,
+		"cmd_guard": KEY_H,
+		"cmd_return_home": KEY_B,
 		"cmd_follow": KEY_Z,
 		"cmd_hold": KEY_X,
 		"cmd_interact": KEY_C,
@@ -45,9 +42,6 @@ func setup_squad(squad_bodies: Array[PlayerController], rig: IsoCameraRig, entry
 	members.clear()
 	camera_rig = rig
 	evac_point = entry_evac_pos
-	active_command = SquadMateAI.Command.FOLLOW
-	active_hold_pos = Vector3.ZERO
-	active_interact_target = null
 
 	for i: int in range(mini(MAX_SQUAD_SIZE, squad_bodies.size())):
 		var m: PlayerController = squad_bodies[i]
@@ -61,6 +55,8 @@ func setup_squad(squad_bodies: Array[PlayerController], rig: IsoCameraRig, entry
 			m.add_child(ai)
 		if not ai.member_died.is_connected(_on_member_died):
 			ai.member_died.connect(_on_member_died)
+		if not ai.downed_state_changed.is_connected(_on_downed):
+			ai.downed_state_changed.connect(_on_downed)
 		members.append(m)
 
 	if not members.is_empty():
@@ -76,6 +72,11 @@ func select_leader(index: int) -> void:
 		EconomyManager.status_message.emit("Боец без сознания — нельзя передать управление!")
 		return
 
+	if index != leader_index:
+		for cargo: HeavyCargo in get_tree().get_nodes_in_group("heavy_cargo"):
+			if is_instance_valid(cargo.carrier_rear) and members.has(cargo.carrier_front):
+				cargo.transfer_control(target, get_active_leader())
+	selected_mate = null
 	leader_index = index
 	var wing_slot: int = 1
 	for i: int in range(members.size()):
@@ -87,94 +88,105 @@ func select_leader(index: int) -> void:
 			if not is_new_leader:
 				m_ai.formation_slot = wing_slot
 				wing_slot += 1
-				_apply_shared_command_to(m_ai)
+			elif m_ai.current_command in [SquadMateAI.Command.INTERACT, SquadMateAI.Command.DRIVE]:
+				m_ai.set_command(SquadMateAI.Command.FOLLOW)
 
 	if camera_rig != null:
 		camera_rig.target = target
 	leader_changed.emit(target, leader_index)
+	AudioManager.play_sfx("ui_select",-6.0)
 
 func get_active_leader() -> PlayerController:
 	if leader_index >= 0 and leader_index < members.size():
 		return members[leader_index]
 	return null
 
-func _apply_shared_command_to(ai: SquadMateAI) -> void:
-	if ai == null or ai.is_downed:
-		return
-	match active_command:
-		SquadMateAI.Command.RETREAT:
-			ai.set_command(SquadMateAI.Command.RETREAT, evac_point)
-		SquadMateAI.Command.HOLD:
-			ai.set_command(SquadMateAI.Command.HOLD, active_hold_pos)
-		SquadMateAI.Command.INTERACT:
-			if is_instance_valid(active_interact_target):
-				ai.set_command(SquadMateAI.Command.INTERACT, active_interact_target.global_position, active_interact_target)
-			else:
-				active_command = SquadMateAI.Command.FOLLOW
-				ai.set_command(SquadMateAI.Command.FOLLOW)
-		_:
-			ai.set_command(SquadMateAI.Command.FOLLOW)
+func _on_downed(member: PlayerController, down: bool) -> void:
+	if down and member == get_active_leader():
+		_cycle_next_alive_leader()
+
+func _available(m: PlayerController) -> bool:
+	if m == get_active_leader() or (selected_mate != null and selected_mate != m):
+		return false
+	var ai := m.get_node("SquadMateAI") as SquadMateAI
+	return not ai.is_downed and not m.is_carrying_heavy and (selected_mate == m or ai.current_command == SquadMateAI.Command.FOLLOW)
+
 func issue_command(cmd: SquadMateAI.Command) -> void:
-	var leader: PlayerController = get_active_leader()
+	var leader := get_active_leader()
 	if leader == null:
 		return
-
-	active_command = cmd
-	if cmd == SquadMateAI.Command.HOLD:
-		active_hold_pos = leader.global_position
-		active_interact_target = null
-	elif cmd == SquadMateAI.Command.INTERACT:
+	if cmd == SquadMateAI.Command.INTERACT:
 		_dispatch_specialist_interact(leader)
 		return
-	else:
-		active_interact_target = null
-
-	for i: int in range(members.size()):
-		if i == leader_index:
+	for m in members:
+		if m == leader or (selected_mate != null and m != selected_mate):
 			continue
-		var m_ai: SquadMateAI = members[i].get_node_or_null("SquadMateAI") as SquadMateAI
-		_apply_shared_command_to(m_ai)
+		var ai := m.get_node("SquadMateAI") as SquadMateAI
+		if not ai.is_downed:
+			if ai.current_command == SquadMateAI.Command.CARRY_DUO and m.is_carrying_heavy and cmd != SquadMateAI.Command.FOLLOW:
+				continue
+			if cmd == SquadMateAI.Command.FOLLOW:
+				if ai.carrying_target != null:
+					ai.drop_carried_mate()
+				for cargo in get_tree().get_nodes_in_group("heavy_cargo"):
+					cargo.drop_if_carrier(m)
+			ai.set_command(cmd, evac_point if cmd == SquadMateAI.Command.RETREAT else m.global_position)
 
 func _dispatch_specialist_interact(leader: PlayerController) -> void:
 	if leader.is_carrying_heavy:
+		var carrier := leader.get_node("SquadMateAI") as SquadMateAI
+		if carrier.carrying_target != null:
+			carrier.drop_carried_mate()
+			return
 		for node: Node in get_tree().get_nodes_in_group("heavy_cargo"):
 			var cargo: HeavyCargo = node as HeavyCargo
-			if cargo != null and cargo.carrier_front == leader:
-				cargo.throw_solo(-leader.visual_pivot.global_transform.basis.z)
-				active_command = SquadMateAI.Command.FOLLOW
-				EconomyManager.status_message.emit("Груз брошен.")
+			if cargo != null and (cargo.carrier_front == leader or cargo.carrier_rear == leader):
+				if cargo.carry_type == HeavyCargo.CarryType.DUO:
+					cargo.drop_cargo()
+				else:
+					cargo.throw_solo(-leader.visual_pivot.global_transform.basis.z)
+				EconomyManager.status_message.emit("Груз оставлен.")
 				return
 	# 1. Приоритет: если рядом лежит раненый DOWNED, отправляем свободного напарника стабилизировать/поднять
 	for m: PlayerController in members:
 		var m_ai: SquadMateAI = m.get_node_or_null("SquadMateAI") as SquadMateAI
-		if m_ai != null and m_ai.is_downed:
-			var rescuer: PlayerController = _pick_best_follower_for("carry", m.global_position)
-			if rescuer != null:
-				active_interact_target = m
-				for i: int in range(members.size()):
-					if i == leader_index:
-						continue
-					var r_ai: SquadMateAI = members[i].get_node_or_null("SquadMateAI") as SquadMateAI
-					if r_ai != null and not r_ai.is_downed:
-						r_ai.set_command(SquadMateAI.Command.INTERACT, m.global_position, m)
-				EconomyManager.status_message.emit("Приказ отряду: спасти раненого (%s)!" % _get_member_name(m))
+		if m_ai != null and m_ai.is_downed and m_ai.being_carried_by == null:
+			if members.any(func(person: PlayerController): return person.get_node("SquadMateAI").interact_target == m):
+				EconomyManager.status_message.emit("К раненому уже идут.")
 				return
+			var rescuer := _pick_best_follower_for("carry", m.global_position)
+			if rescuer != null:
+				rescuer.get_node("SquadMateAI").set_command(SquadMateAI.Command.INTERACT, m.global_position, m)
+			elif leader.global_position.distance_to(m.global_position) <= 2.2:
+				m_ai.try_stabilize(leader)
+				leader.get_node("SquadMateAI").pickup_downed_mate(m)
+			else:
+				EconomyManager.status_message.emit("Подойдите к раненому или освободите напарника.")
+			return
 
 	# 2. Иначе ищем ближайший интерактивный объект (тайник, щиток, лут, груз HeavyCargo)
 	var target_obj: Node3D = _find_nearest_interactable(leader.global_position)
+	if is_instance_valid(leader._current_target) and leader._current_target.is_in_group("interactables") and leader._current_target is HeavyCargo:
+		target_obj = leader._current_target
 	if target_obj == null:
-		active_command = SquadMateAI.Command.FOLLOW
-		active_interact_target = null
 		EconomyManager.status_message.emit("Рядом нет целей для приказа отряду.")
 		return
 
 	var heavy: HeavyCargo = target_obj as HeavyCargo
+	if heavy != null and heavy.carry_type == HeavyCargo.CarryType.SOLO and selected_mate != null:
+		if not _available(selected_mate) or (selected_mate.resident_data != null and not selected_mate.resident_data.can_carry_heavy):
+			EconomyManager.status_message.emit("Этот боец не может взять груз.")
+			return
+		selected_mate.get_node("SquadMateAI").set_command(SquadMateAI.Command.INTERACT, heavy.global_position, heavy)
+		return
+	if heavy != null and leader.global_position.distance_to(heavy.global_position) > 2.5:
+		EconomyManager.status_message.emit("Подойдите ближе к грузу.")
+		return
 	if heavy != null and heavy.carry_type == HeavyCargo.CarryType.SOLO:
 		heavy.pickup_solo(leader)
 		return
 	if heavy != null and heavy.carry_type == HeavyCargo.CarryType.DUO:
 		if members.size() < 2:
-			active_command = SquadMateAI.Command.FOLLOW
 			EconomyManager.status_message.emit("Нужен напарник, чтобы поднять")
 			return
 		var rear: PlayerController = null
@@ -184,35 +196,25 @@ func _dispatch_specialist_interact(leader: PlayerController) -> void:
 				continue
 			var candidate: PlayerController = members[i]
 			var candidate_ai: SquadMateAI = candidate.get_node_or_null("SquadMateAI") as SquadMateAI
-			if candidate_ai != null and not candidate_ai.is_downed and not candidate.is_carrying_heavy:
+			if candidate.resident_data != null and not candidate.resident_data.can_carry_heavy:
+				continue
+			if _available(candidate) and candidate.global_position.distance_to(heavy.global_position) <= 3.0:
 				if rear == null or candidate.global_position.distance_to(heavy.global_position) < rear.global_position.distance_to(heavy.global_position):
 					rear = candidate
 					rear_ai = candidate_ai
 		if rear == null or rear_ai == null:
-			active_command = SquadMateAI.Command.FOLLOW
 			EconomyManager.status_message.emit("Нужен свободный напарник, чтобы поднять")
 			return
-		if heavy.pickup_duo(leader, rear):
-			rear_ai.set_command(SquadMateAI.Command.CARRY_DUO, heavy.global_position)
-			active_command = SquadMateAI.Command.CARRY_DUO
-			active_interact_target = heavy
+		heavy.pickup_duo(leader, rear)
 		return
 
-	var task_type: String = "carry" if target_obj.is_in_group("heavy_cargo") else "hack"
-	var specialist: PlayerController = _pick_best_follower_for(task_type, target_obj.global_position)
+	var task := "electric" if target_obj is TechPanel else "loot"
+	var specialist := _pick_best_follower_for(task, target_obj.global_position)
 	if specialist == null:
-		active_command = SquadMateAI.Command.FOLLOW
-		active_interact_target = null
+		EconomyManager.status_message.emit("Нет свободного напарника. Z — отозвать.")
 		return
-
-	active_interact_target = target_obj
-	for i: int in range(members.size()):
-		if i == leader_index:
-			continue
-		var m_ai: SquadMateAI = members[i].get_node_or_null("SquadMateAI") as SquadMateAI
-		if m_ai != null and not m_ai.is_downed:
-			m_ai.set_command(SquadMateAI.Command.INTERACT, target_obj.global_position, target_obj)
-	EconomyManager.status_message.emit("Приказ отряду: к объекту!")
+	specialist.get_node("SquadMateAI").set_command(SquadMateAI.Command.INTERACT, target_obj.global_position, target_obj)
+	EconomyManager.status_message.emit("%s — %s" % [_get_member_name(specialist), target_obj.display_name])
 
 func _pick_best_follower_for(task_type: String, target_pos: Vector3) -> PlayerController:
 	var best: PlayerController = null
@@ -223,15 +225,18 @@ func _pick_best_follower_for(task_type: String, target_pos: Vector3) -> PlayerCo
 			continue
 		var m: PlayerController = members[i]
 		var ai: SquadMateAI = m.get_node_or_null("SquadMateAI") as SquadMateAI
-		if ai == null or ai.is_downed or m.is_carrying_heavy:
+		if ai == null or not _available(m):
 			continue
 		if task_type == "carry" and m.resident_data != null and not m.resident_data.can_carry_heavy:
 			continue
 
 		var score: float = -m.global_position.distance_to(target_pos) * 0.5
 		if m.resident_data != null:
-			if task_type == "hack":
-				score += m.resident_data.raid_hack_speed_mult * 15.0
+			if task_type == "electric":
+				if m.resident_data.field_skill == "electric":
+					score += 30
+				elif m.resident_data.field_skill == "mechanic":
+					score += 15
 			elif task_type == "carry":
 				score += m.resident_data.raid_speed_mult * 10.0
 		if score > best_score:
@@ -240,12 +245,37 @@ func _pick_best_follower_for(task_type: String, target_pos: Vector3) -> PlayerCo
 
 	return best
 
-func _find_nearest_interactable(origin: Vector3) -> Node3D:
+func search_area() -> void:
+	var origin := get_active_leader().global_position
+	var mate := _pick_best_follower_for("loot", origin)
+	if mate == null:
+		EconomyManager.status_message.emit("Нет свободного бойца для обыска.")
+		return
+	var ai := mate.get_node("SquadMateAI") as SquadMateAI
+	ai.set_command(SquadMateAI.Command.FOLLOW)
+	next_container(ai, origin)
+
+func next_container(ai: SquadMateAI, origin: Vector3) -> void:
+	var target := _find_nearest_interactable(origin, true)
+	if target == null:
+		ai.set_command(SquadMateAI.Command.FOLLOW)
+		EconomyManager.status_message.emit("Обыск завершён. Свободных контейнеров рядом нет.")
+		return
+	ai.set_command(SquadMateAI.Command.INTERACT, origin, target)
+	ai.search_origin = origin
+
+func _find_nearest_interactable(origin: Vector3, containers_only := false) -> Node3D:
 	var best: Node3D = null
 	var best_dist: float = INTERACT_SEARCH_RADIUS
 	for node: Node in get_tree().get_nodes_in_group("interactables"):
 		var obj: Node3D = node as Node3D
 		if obj == null or absf(obj.global_position.y - origin.y) > 2.2:
+			continue
+		if containers_only and not obj is LootContainer:
+			continue
+		if obj is LootContainer and obj.is_looted or obj is TechPanel and (obj.is_activated or obj.service != null) or obj is HeavyCargo and obj.carrier_front != null:
+			continue
+		if members.any(func(m: PlayerController): return m.get_node("SquadMateAI").interact_target == obj):
 			continue
 		if not obj.has_method("interact"):
 			continue
@@ -256,9 +286,26 @@ func _find_nearest_interactable(origin: Vector3) -> Node3D:
 	return best
 
 func _unhandled_input(event: InputEvent) -> void:
-	if members.is_empty() or DialogueManager.is_dialogue_active or GameManager.is_game_over:
+	if is_queued_for_deletion() or members.is_empty() or DialogueManager.is_dialogue_active or GameManager.is_game_over:
 		return
-	if event.is_action_pressed("squad_next"):
+	if get_active_leader().get_node("SquadMateAI").is_downed:
+		return
+	if event is InputEventKey and event.echo:
+		return
+	if event is InputEventKey and event.pressed and event.shift_pressed and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+		var idx: int = event.physical_keycode - KEY_1
+		selected_mate = members[idx] if idx < members.size() and idx != leader_index and members[idx] != selected_mate else null
+		EconomyManager.status_message.emit("Приказы: " + (_get_member_name(selected_mate) if selected_mate else "всем"))
+	elif event.is_action_pressed("cmd_return_home") and ExpeditionManager.current_profile == "patrol":
+		if get_active_leader().global_position.distance_to(evac_point) <= 4.0:
+			ExpeditionManager.evacuate()
+		else:
+			EconomyManager.status_message.emit("Вернитесь к месту сбора у стола Управдома.")
+	elif event.is_action_pressed("cmd_search"):
+		search_area()
+	elif event.is_action_pressed("cmd_guard"):
+		issue_command(SquadMateAI.Command.GUARD)
+	elif event.is_action_pressed("squad_next"):
 		_cycle_next_alive_leader()
 	elif event.is_action_pressed("squad_1"):
 		select_leader(0)
@@ -293,13 +340,25 @@ func _on_member_died(member: PlayerController) -> void:
 		GameManager.trigger_game_over("Управдом погиб в вылазке. Блок остался без хозяина.")
 		return
 	EconomyManager.status_message.emit("%s погиб в секторе..." % _get_member_name(member))
+	var previous := get_active_leader()
+	if selected_mate == member:
+		selected_mate = null
+	for cargo in get_tree().get_nodes_in_group("heavy_cargo"):
+		cargo.drop_if_carrier(member)
 	members.erase(member)
+	member.remove_from_group("player")
+	member.remove_from_group("squad_members")
 	member.queue_free()
 	squad_updated.emit(members)
 	if members.is_empty():
-		ExpeditionManager.evacuate()
+		ExpeditionManager.abort_expedition()
 	else:
-		select_leader(0)
+		leader_index = maxi(0, members.find(previous))
+		for i in range(members.size()):
+			var index := (leader_index + i) % members.size()
+			if not members[index].get_node("SquadMateAI").is_downed:
+				select_leader(index)
+				break
 
 func _get_member_name(member: PlayerController) -> String:
 	if member != null and member.resident_data != null:
