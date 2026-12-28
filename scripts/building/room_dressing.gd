@@ -59,6 +59,22 @@ static func kitchen(parent: Node3D, surface: Vector3, rng: RandomNumberGenerator
 	size = entry[1]
 	prop(parent,entry[0],surface+Vector3(0.40,size.y*0.5,0),size)
 
+static func stock_shelf(body: Node3D, size: Vector3, center := Vector3.ZERO) -> void:
+	# Shelf tops in the 1.8 m bunker_shelf GLB are at 0.175, 0.625, 1.075 and 1.525 m.
+	var across := size.x>size.z
+	var width := maxf(size.x,size.z)
+	var depth := minf(size.x,size.z)
+	var variant := posmod(hash([body.position,center,body.get_parent_node_3d().position if body.get_parent_node_3d() else Vector3.ZERO]),4)
+	for level in 4:
+		if level==variant:
+			continue
+		var box := level<2 or variant==0
+		var dim := Vector3(width*0.36,size.y*(0.19 if box else 0.08),depth*0.74)
+		var x := width*(0.2 if (level+variant)%2 else -0.2)
+		var y := size.y*((0.175+0.45*level)/1.8-0.5)+dim.y/2
+		var offset := Vector3(x,y,0) if across else Vector3(0,y,x)
+		prop(body,"bunker_carton" if box else "bunker_rope",center+offset,dim,0.0 if across else PI/2)
+
 # Attached to actual wall geometry; uses the same fade as existing signage.
 static func wall_prop(parent: Node3D, at: Vector3, normal: Vector3, key: String, size: Vector3, search_root: Node3D = null) -> void:
 	var mount := WALL.mount(parent,at,normal,size.y,true,search_root)

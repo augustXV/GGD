@@ -105,7 +105,13 @@ func interact(_actor: Node3D) -> void:
 
 func mark_occupied(type_name: String) -> void:
 	built_type = type_name
+	refresh_dressing()
 	_notify_prompt_updated()
+
+func refresh_dressing() -> void:
+	var unpacked := get_node_or_null("Unpacked") as Node3D
+	if unpacked:
+		unpacked.visible = built_type in ["","occupied"] and not get_children().any(func(child: Node): return child.has_meta("furnishing"))
 
 func build(type_name: String, inherited: bool = false) -> bool:
 	if type_name=="armory" and Armory.station(): return false
@@ -122,17 +128,19 @@ func build(type_name: String, inherited: bool = false) -> bool:
 		EconomyManager.status_message.emit("Не хватает ресурсов: %s" % EconomyManager.format_bundle(cost))
 		return false
 	built_type = type_name
+	refresh_dressing()
 	var interior: Node3D
 	if ROOM_CATALOG.ROOMS.has(type_name):
 		interior = ROOM_CATALOG.make_interior(type_name)
 	else:
 		var packed := load(str(INTERIOR_SCENES[type_name])) as PackedScene
 		interior = packed.instantiate() as Node3D
-		var models := {"housing":["bunker_cot","bunker_cot","bunker_cot"],"farm":["custom_planter"],"workshop":["custom_workbench","custom_workbench"],"medbay":["bunker_cabinet","bunker_cot"],"storage":["bunker_shelf","bunker_shelf","bunker_sandbags","bunker_sandbags"]}
+		var models := {"housing":["bunker_cot","bunker_cot","bunker_cot"],"farm":["custom_planter"],"workshop":["custom_workbench","custom_workbench"],"medbay":["bunker_cabinet","bunker_cot"],"storage":["bunker_shelf","bunker_shelf","bunker_crate","bunker_crate"]}
 		var shapes := interior.find_children("*", "CSGBox3D", true, false)
 		var visual_keys: Array = models.get(type_name, [])
 		for i in mini(shapes.size(), visual_keys.size()):
 			preload("res://scripts/visual/prop_visual.gd").replace_csg(shapes[i], visual_keys[i])
+			ROOM_CATALOG.dress_station(shapes[i],visual_keys[i],i)
 	if facility_size != Vector2.ZERO:
 		# Doors of the new apartments are on -Z. Workstations face the entrance from the far wall.
 		interior.rotation.y = PI

@@ -91,6 +91,10 @@ func build(room: ModularRoom, interior: Node3D, rng: RandomNumberGenerator, styl
 			_wall(outline[3],outline[4])
 		var activity: String = activities[index%mini(3,activities.size())]
 		var floor_kind := "workshop" if activity in ["valves","repair","sew"] else ("storage" if activity in ["guard","sort"] else "living")
+		if activity in ["clinic","filter"]:
+			floor_kind = "bath"
+		elif activity=="canteen":
+			floor_kind = "kitchen"
 		if style in ["ruins","mold","cold"]:
 			floor_kind = {"ruins":"ruins","mold":"bath","cold":"cold"}[style]
 		var cut := (11.45 if corridor else 12.6) if split else EDGE
@@ -101,6 +105,15 @@ func build(room: ModularRoom, interior: Node3D, rng: RandomNumberGenerator, styl
 			_floor(Vector2(side_cut,start.y)*sign2,Vector2(EDGE,EDGE)*sign2,"storage")
 		if step.x>0:
 			_floor((start+Vector2(0,step.y))*sign2,Vector2(start.x+step.x,cut)*sign2,floor_kind)
+		# A runner ties the seating together without putting obstacles on the route.
+		if activity in ["dispatch","beds","canteen"] and style=="gallery":
+			var span := Vector2(side_cut,cut)-start-step
+			var center := (start+step+span/2)*sign2
+			var size := Vector3(span.x*0.68,0.008,1.86) if span.x>=span.y else Vector3(1.86,0.008,span.y*0.68)
+			var tint := Color("754838") if activity=="canteen" else Color("495d58")
+			P.part(parent,Vector3(center.x,0.009,center.y),size,tint)
+			P.part(parent,Vector3(center.x,0.017,center.y),size-Vector3(0.18,0,0.18),Color("b8a47a"))
+			P.part(parent,Vector3(center.x,0.025,center.y),size-Vector3(0.27,0,0.27),tint)
 		if split:
 			_opening(Vector2(start.x,cut)*sign2,Vector2(EDGE,cut)*sign2,Vector2(rng.randf_range(14.5,18),cut)*sign2)
 			if corridor:

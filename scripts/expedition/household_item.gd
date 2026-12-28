@@ -13,12 +13,12 @@ var record: Dictionary
 var item_key: String
 var history: Dictionary
 
-static func make(parent: Node3D, kind: String, pos: Vector3, key: String, memory: Dictionary, wear: int) -> void:
+static func make(parent: Node3D, kind: String, pos: Vector3, key: String, memory: Dictionary, wear: int) -> Node3D:
 	if not memory.has("furniture"):
 		memory.furniture = {}
 	var history_: Dictionary = memory.furniture
 	if history_.get(key,{}).get("taken",false):
-		return
+		return null
 	var item = new()
 	item.record = {"kind":kind,"wear":wear,"source":str(memory.get("floor_number","?")) + " · " + key.get_slice("/",0)}
 	item.history = history_
@@ -40,6 +40,7 @@ static func make(parent: Node3D, kind: String, pos: Vector3, key: String, memory
 	if history_.has(key):
 		var sector := FloorLayout.get_floor_of(parent)
 		item.global_transform = sector.global_transform * history_[key].pose
+	return item
 
 func _ready() -> void:
 	super._ready()

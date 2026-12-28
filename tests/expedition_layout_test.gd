@@ -42,6 +42,23 @@ func geometry_signature(room: ModularRoom) -> String:
 	result.sort()
 	return str(result)
 
+func check_zone(room: ModularRoom, zone: Dictionary, blocked: Array[String]) -> void:
+	var groups := [0,0]
+	var storage: bool = room.get_meta("room_style")=="storage"
+	for item: Node3D in room.get_node("FunctionalInterior").get_children():
+		if item.is_in_group("passage_furniture") or not (item.is_in_group("room_equipment") or item.is_in_group("raid_worksites")):
+			continue
+		var p: Vector2 = Vector2(item.position.x,item.position.z)*zone.side
+		if p.x<zone.start.x or p.y<zone.start.y or (p.x<zone.start.x+zone.step.x and p.y<zone.start.y+zone.step.y):
+			continue
+		var annex: bool = p.x>zone.side_cut or p.y>zone.cut
+		groups[int(annex)] += 1
+		if item.get_meta("activity")!=("sort" if storage or annex else zone.activity):
+			blocked.append("mixed furnishings "+str(room.get_center_cell()))
+	var space: float = (zone.side_cut-zone.start.x)*(zone.cut-zone.start.y)-zone.step.x*zone.step.y
+	if groups[0]==0 or groups[0]>maxi(2,ceili(space/24.0)) or ((zone.cut<20 or zone.side_cut<20) and groups[1]==0):
+		blocked.append("furniture density %s %s %s" % [room.get_center_cell(),zone.side,groups])
+
 func _run() -> void:
 	var parts := preload("res://scripts/expedition/interior_parts.gd")
 	var widths := {}
@@ -61,7 +78,7 @@ func _run() -> void:
 	var suites := 0
 	var stepped := 0
 	var annexes := 0
-	var empty_halls := 0
+	var waiting_halls := 0
 	var links := 0
 	var corridors := 0
 	var furnished := 0
@@ -125,10 +142,10 @@ func _run() -> void:
 		links += int(stats.get("shifted_links",0))
 		patrols += int(stats.get("indoor_patrols",0))
 		for module in rooms:
-			if module.has_meta("empty_hall"):
-				empty_halls += 1
-				if module.has_meta("worksites") or module.has_meta("inner_zones"):
-					blocked.append("furnished empty hall")
+			if module.has_meta("waiting_hall"):
+				waiting_halls += 1
+				if module.has_meta("inner_zones") or module.find_children("Prop_custom_bench*","",true,false).size()<4:
+					blocked.append("missing waiting area")
 			equipment += int(module.get_meta("floor_fixtures",0))
 			for route: Rect2 in module.get_meta("inner_corridors",[]):
 				corridors += 1
@@ -154,6 +171,7 @@ func _run() -> void:
 				if gate.has_meta("offset") and (gate.global_position.distance_to(gate.connected_to.global_position)>0.05 or not reaches(nav_map,module.global_position,gate.global_position,1.25)):
 					blocked.append("offset "+str(module.get_center_cell()))
 			for zone: Dictionary in module.get_meta("inner_zones",[]):
+				check_zone(module,zone,blocked)
 				suites += 1
 				stepped += int(zone.step.x>0)
 				annexes += int(zone.cut<20 or zone.side_cut<20)
@@ -216,7 +234,7 @@ func _run() -> void:
 		check(unreachable.is_empty(), "Physical navigation to rooms, loot, posts and lift: " + str(unreachable))
 		sector.queue_free()
 		await wait_frames(10)
-	check(suites>stepped and stepped>0 and annexes>0 and empty_halls>0 and empty_halls*10<suites,"Interior rooms %d, L-shaped %d, back rooms %d, empty halls %d" % [suites,stepped,annexes,empty_halls])
+	check(suites>stepped and stepped>0 and annexes>0 and waiting_halls>0 and waiting_halls*10<suites,"Interior rooms %d, L-shaped %d, back rooms %d, waiting halls %d" % [suites,stepped,annexes,waiting_halls])
 	check(furnished>0,"Furnished corridors with 2.4m clearance %d/%d" % [furnished,corridors])
 	check(links>0 and corridors>0 and equipment>suites and patrols>0,"Offset joins %d, corridors %d, equipment %d, indoor patrols %d" % [links,corridors,equipment,patrols])
 	check(galleries > 0, "Through galleries tested: %d" % galleries)

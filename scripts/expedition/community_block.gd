@@ -143,6 +143,8 @@ static func _unit(parent: Node3D, at: Vector3, key: String, size: Vector3, yaw :
 	var center := Vector3.UP*size.y/2
 	P.solid(unit,center,size)
 	PROP.mount(unit,key,center,size)
+	if key=="bunker_shelf":
+		preload("res://scripts/building/room_dressing.gd").stock_shelf(unit,size,center)
 	return unit
 
 static func _light(parent: Node3D, at: Vector3, tint: Color) -> void:
@@ -182,7 +184,8 @@ static func _furnish(room: ModularRoom, shelter: Node3D, c: Dictionary) -> void:
 		_unit(room,Vector3(x,0,-16.95),"bunker_cabinet" if sick else "custom_counter",Vector3(3.55,1.65 if sick else 0.96,0.98))
 		var work := _unit(room,Vector3(-16.95,0,6.5+i*4.4),"custom_workbench",Vector3(3.2,0.95,1.1),PI/2)
 		PROP.mount(work,"bunker_toolbox",Vector3(-0.7,1.14,0),Vector3(0.75,0.38,0.49))
-		PROP.mount(work,"retro_radio",Vector3(0.7,1.17,0),Vector3(0.6,0.44,0.34))
+		var task: String = ["retro_radio","bunker_valve","custom_motor"][i]
+		PROP.mount(work,task,Vector3(0.7,1.17,0),Vector3(0.6,0.44,0.34))
 		_unit(room,Vector3(-5.8-i*3.8,0,16.75),"custom_motor",Vector3(2.5,1.18,1.4),PI)
 		for z in [7.0,16.7]:
 			_unit(room,Vector3(x,0,z),"bunker_shelf",Vector3(2.95,1.84,1.08),PI if z>10 else 0.0)

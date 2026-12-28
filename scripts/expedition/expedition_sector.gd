@@ -453,10 +453,11 @@ func _configure_rooms(floor_seed: int) -> void:
 					style = "service" if style == "workshop" else "gallery"
 					break
 		room.set_meta("floor_biome", biome_id)
+		if room == _changed_room:
+			room.set_meta("changed_after_samosbor", true)
 		ROOM_LAYOUT.furnish(room, style, _room_rng, room == _landmark, floor_memory)
 		counts[style] = int(counts.get(style, 0)) + 1
 		if room == _changed_room:
-			room.set_meta("changed_after_samosbor", true)
 			ROOM_LAYOUT.alter(room)
 	generation_stats["room_styles"] = counts
 	generation_stats["altered_section"] = str(_changed_room.get_center_cell()) if _changed_room != null else ""
