@@ -101,3 +101,23 @@ func _on_game_over(reason: String) -> void:
 
 func _on_restart_pressed() -> void:
 	GameManager.restart_game()
+
+var _weapon_timer := 0.0
+
+func _process(delta: float) -> void:
+	_weapon_timer -= delta
+	if _weapon_timer>0 or not is_instance_valid(player): return
+	_weapon_timer = 0.12
+	var gun := Armory.weapon(player)
+	if gun.is_empty():
+		ammo_lbl.text = "Без оружия"
+		return
+	var s: Dictionary = gun.stats
+	var reserve := Armory.reserve(s.ammo)
+	var state := "Нагрев %d%%"%gun.heat
+	if gun.wait>0: state = "Готовность %.1f с"%gun.wait
+	elif gun.hot: state = "Перегрев"
+	elif gun.jam: state = "[R] Клин"
+	elif s.min_hp<=0: state = "[P] Поломка"
+	elif gun.used>=s.capacity: state = "[R] Зарядить"
+	ammo_lbl.text = "%s  %d/%d\n%s"%[s.calibre,mini(reserve,s.capacity-gun.used),reserve,state]

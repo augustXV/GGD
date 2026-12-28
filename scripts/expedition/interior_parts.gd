@@ -7,6 +7,7 @@ const IVORY := Color("c2b18f")
 const STEEL := Color("495a58")
 static var materials := {}
 static var shapes := {}
+static var _collision_shapes := {}
 
 static func part(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
 	if not materials.has(tint):
@@ -14,9 +15,9 @@ static func part(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> Mes
 		material.albedo_color = tint
 		material.roughness = 0.88
 		materials[tint] = material
-	if shapes.size() >= 4096:
-		shapes.clear()
 	if not shapes.has(size):
+		if shapes.size() >= 4096:
+			shapes.clear()
 		var shape := BoxMesh.new()
 		shape.size = size
 		shapes[size] = shape
@@ -25,15 +26,29 @@ static func part(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> Mes
 	item.material_override = materials[tint]
 	item.position = at
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	item.visibility_range_end = 45.0
+	# The first visual exactly matching a large physical box casts a shadow; trim does not.
+	if parent is StaticBody3D and parent.get_child_count()==1 and size.y>=0.60 and minf(size.x,size.z)>=0.30:
+		var collider := parent.get_child(0) as CollisionShape3D
+		var box := collider.shape as BoxShape3D if collider != null else null
+		if box != null and box.size.is_equal_approx(size) and collider.position.is_equal_approx(at):
+			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	parent.add_child(item)
 	return item
 
 static func collision(parent: Node3D, size: Vector3) -> CollisionShape3D:
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
+	if parent is StaticBody3D:
+		if not _collision_shapes.has(size):
+			if _collision_shapes.size() >= 4096:
+				_collision_shapes.clear()
+			var box := BoxShape3D.new()
+			box.size = size
+			_collision_shapes[size] = box
+		shape.shape = _collision_shapes[size]
+	else:
+		var box := BoxShape3D.new()
+		box.size = size
+		shape.shape = box
 	parent.add_child(shape)
 	return shape
 

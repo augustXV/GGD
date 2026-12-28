@@ -1,7 +1,9 @@
 extends RefCounted
 
 const ROOT := "res://assets/props/"
+const PBR := preload("res://scripts/building/period_pbr.gd")
 static var _models: Dictionary = {}
+static var _model_bounds: Dictionary = {}
 static var _worn_materials: Dictionary = {}
 
 # Visual shell fitted to a pre-existing gameplay volume; does not create colliders.
@@ -36,19 +38,25 @@ static func mount_path(parent: Node3D, path: String, key: String, center: Vector
 		return null
 	visual.add_child(imported)
 	for mesh: MeshInstance3D in imported.find_children("*", "MeshInstance3D", true, false):
-		mesh.visibility_range_end = 60.0
+		mesh.visibility_range_begin = 0.0
+		mesh.visibility_range_end = 0.0
 		if size.length() < 0.72:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key.begins_with("custom_"):
 			_weather(mesh)
-	var bounds := _bounds(visual, imported)
+	if not _model_bounds.has(path):
+		_model_bounds[path] = _bounds(visual, imported)
+	var bounds: AABB = _model_bounds[path]
 	if bounds.size.x <= 0.001 or bounds.size.y <= 0.001 or bounds.size.z <= 0.001:
 		visual.queue_free()
 		return null
 	# Match long furniture to a rotated existing footprint.
 	if maxf(size.x, size.z) > minf(size.x, size.z) * 1.2 and maxf(bounds.size.x, bounds.size.z) > minf(bounds.size.x, bounds.size.z) * 1.2 and (size.x > size.z) != (bounds.size.x > bounds.size.z):
 		imported.rotate_y(PI * 0.5)
-		bounds = _bounds(visual, imported)
+		var rotated_key := path + ":rotated"
+		if not _model_bounds.has(rotated_key):
+			_model_bounds[rotated_key] = _bounds(visual, imported)
+		bounds = _model_bounds[rotated_key]
 	var factor := size / bounds.size
 	visual.scale = factor
 	visual.position = center - bounds.get_center() * factor
@@ -68,8 +76,16 @@ static func _weather(mesh: MeshInstance3D) -> void:
 			var worn := original.duplicate() as StandardMaterial3D
 			worn.albedo_texture = load(path)
 			worn.albedo_color = original.albedo_color.darkened(0.15)
-			worn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+			worn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			worn.uv1_scale = Vector3(2,2,2)
+			var name := original.resource_name.to_lower()
+			if name == "wood":
+				var maps := PBR.maps("rosewood_veneer_02")
+				if not maps.is_empty():
+					worn.albedo_texture = maps[0]
+					worn.albedo_color = Color(0.9,0.85,0.78)
+					worn.roughness = 0.82
+					worn.uv1_scale = Vector3.ONE
 			_worn_materials[id] = worn
 		mesh.set_surface_override_material(surface, _worn_materials[id])
 

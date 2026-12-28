@@ -285,6 +285,8 @@ func surrender() -> void:
 
 func finish() -> void:
 	mercy = false
+	Armory.reward("vasek",posts.loot.global_position+Vector3(-1,0,1),feud or surrendered)
+	Armory.reward("tolik",posts.loot.global_position+Vector3(1,0,1),feud or surrendered)
 	memory.bath_end = "surrender" if surrendered else ("feud" if feud else "combat")
 	for f in fighters:
 		if f.is_in_group("enemies"):

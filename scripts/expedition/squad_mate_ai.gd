@@ -373,7 +373,7 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 		var stance_mult: float = body.config.sprint_speed_mult if want_sprint else (body.config.crouch_speed_mult if body.is_crouching else 1.0)
 		# Небольшой бонус +8% при догоне слота, чтобы ведомые не отставали от Лидера
 		var catchup_mult: float = 1.08 if current_command == Command.FOLLOW else 1.0
-		var spd: float = body.config.move_speed * char_mult * heavy_mult * stance_mult * catchup_mult
+		var spd: float = Armory.mobility(body) * body.config.move_speed * char_mult * heavy_mult * stance_mult * catchup_mult
 		if carrying_target != null and current_command == Command.FOLLOW and direct and not arrived:
 			# Ease into the following distance without alternating full speed and braking.
 			spd = minf(spd, (dist_to_dest - SLOT_ARRIVE_DIST) * 3.0)
@@ -653,7 +653,7 @@ func _process_tactical_aim_and_combat(threat: Node3D, parasite: Node3D) -> void:
 		var yaw: float = atan2(-look_dir.x, -look_dir.z)
 		body.visual_pivot.rotation.y = yaw
 
-	if _fire_timer > 0.0 or body.is_carrying_heavy or dist > AUTO_FIRE_RANGE:
+	if _fire_timer > 0.0 or body.is_carrying_heavy or dist > minf(AUTO_FIRE_RANGE,Armory.weapon(body).get("stats",{}).get("reach",0.0)):
 		return
 	if target.has_method("blocks_shot_from") and target.blocks_shot_from(body.global_position):
 		return
@@ -663,9 +663,9 @@ func _process_tactical_aim_and_combat(threat: Node3D, parasite: Node3D) -> void:
 	var senses := preload("res://scripts/npc/monster_senses.gd")
 	if not senses.clear(body,body.global_position+Vector3.UP,target.global_position+Vector3.UP*0.9):
 		return
-	if body.has_meta("archive_unarmed") or EconomyManager.get_amount("ammo") <= 1:
+	if body.has_meta("archive_unarmed") or Armory.ready_rounds(body) <= 0:
 		return
-	if EconomyManager.try_spend({"ammo": 1}):
+	if Armory.prepare(body,true):
 		_fire_timer = body.weapon_config.fire_cooldown * 1.45
 		var aim := target.global_position + Vector3.UP * 0.9
 		preload("res://scripts/combat/shot_effects.gd").fire(body, aim, true)

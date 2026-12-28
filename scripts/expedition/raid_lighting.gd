@@ -1,0 +1,257 @@
+extends Node3D
+
+const LAMP := preload("res://scripts/expedition/raid_lamp.gd")
+const SHADOW := preload("res://scripts/visual/lamp_shadow.gd")
+const LIMIT := 14
+var changes: Dictionary
+var circuits := {}
+var sectors := {}
+var fixtures := {}
+var buckets := {}
+var pool: Array[OmniLight3D] = []
+var assigned: Dictionary = {}
+var nearby: Array[LAMP] = []
+var dark_glass := StandardMaterial3D.new()
+var paints := {}
+var clock := 0.0
+var surge := false
+var timer := 0.0
+var refresh_left := 0.0
+var click_after := 0.0
+var listener := Vector3.INF
+var hum := AudioStreamPlayer3D.new()
+var starter := AudioStreamPlayer3D.new()
+var last_focus := Vector3.INF
+var rng := RandomNumberGenerator.new()
+
+func install(site: ExpeditionSector, floor_seed: int) -> void:
+	changes = site.floor_memory.get_or_add("lamps",{})
+	dark_glass.albedo_color = Color("756e60")
+	var rooms := site._get_all_modular_rooms()
+	var queue: Array[ModularRoom] = []
+	for room: ModularRoom in rooms:
+		for node in room.get_children():
+			if node is TechPanel and node.service==null:
+				_bind(room,node,queue)
+	# Each circuit follows connected doors. Limit the number of rooms per panel.
+	var remaining := rooms.duplicate()
+	while not remaining.is_empty():
+		if queue.is_empty():
+			var first: ModularRoom = remaining.front()
+			var breaker := site._add_tech_panel(first,first.to_global(Vector3(1.1,0.05,1.1)),self)
+			_bind(first,breaker,queue)
+		var current: ModularRoom = queue.pop_front()
+		remaining.erase(current)
+		var source: TechPanel = sectors[current]
+		for sock in current.get_sockets():
+			if circuits[source].size() >= 5: break
+			if not sock.is_connected or not sock.connected_to: continue
+			var other: Node = sock.connected_to.get_parent()
+			while other and not other is ModularRoom: other = other.get_parent()
+			if other and not sectors.has(other):
+				_bind(other,source,queue)
+	for room: ModularRoom in rooms:
+		rng.seed = hash([floor_seed,room.get_center_cell(),"lighting"])
+		_furnish(room)
+	for panel: TechPanel in circuits:
+		panel.network = self
+		panel.room_count = circuits[panel].size()
+		var powered: bool = panel.is_activated or (not panel.repaired and posmod(hash([floor_seed,panel.memory_key]),3)!=0)
+		panel.is_activated = powered
+		if powered: panel.repaired = true
+		switch(panel,powered,false)
+	# Unique halls have their own lamps outside the modular room circuit pool.
+	for light: OmniLight3D in site.find_children("*","OmniLight3D",true,false):
+		if light.visible and not light.is_in_group("hand_lights") and not light.get_parent() is CharacterBody3D:
+			SHADOW.configure(light)
+	for i in LIMIT:
+		var source := make_source(i)
+		add_child(source)
+		pool.append(source)
+	_sound(hum,true)
+	_sound(starter,false)
+
+static func make_source(_index: int) -> OmniLight3D:
+	var source := OmniLight3D.new()
+	source.visible = false
+	SHADOW.configure(source)
+	source.light_specular = 0.3
+	return source
+
+func _bind(room: ModularRoom, panel: TechPanel, queue: Array[ModularRoom]) -> void:
+	sectors[room] = panel
+	circuits.get_or_add(panel,[]).append(room)
+	queue.append(room)
+
+func _add(room: ModularRoom, pos: Vector3, kind: String) -> LAMP:
+	var id := "%s/%s/%s" % [room.get_center_cell(),kind,room.to_local(pos).snapped(Vector3.ONE*0.1)]
+	var lamp := LAMP.new()
+	lamp.setup(room,pos,kind,id,self,rng)
+	# Fixtures are physical geometry, not part of the distance-limited light pool.
+	lamp.build_visual()
+	buckets.get_or_add(_cell(pos),[]).append(lamp)
+	fixtures.get_or_add(room,[]).append(lamp)
+	return lamp
+
+func _furnish(room: ModularRoom) -> void:
+	var style: String = room.get_meta("room_style","gallery")
+	var factory := style in ["workshop","service","storage","cold"]
+	# Convert the layout's task lights into controlled fixtures. Replace broad ambient fills.
+	for old: OmniLight3D in room.find_children("*","OmniLight3D",true,false):
+		if old.is_in_group("hand_lights") or old.get_parent() is CharacterBody3D: continue
+		if old.omni_range<15 and not old.get_parent().has_meta("address"):
+			_add(room,old.global_position,"pendant" if factory else ("cage" if room.has_meta("flat_count") else "tube"))
+		old.hide()
+	for anchor in room.get_meta("lamp_anchors",[]):
+		_add(room,room.to_global(anchor.at),anchor.kind)
+	for item in room.find_children("*","HeavyCargo",true,false):
+		if not item.is_in_group("household_items") or item.record.kind not in ["table","desk"]: continue
+		var lamp_pos: Vector3 = item.to_global(Vector3(-0.56 if item.record.kind=="desk" else 0.45,0.8,0))
+		var desk_lamp := _add(room,lamp_pos,"desk")
+		item.set_meta("desk_lamp",desk_lamp)
+	var axis: Vector3 = room.get_meta("gallery_axis",Vector3.RIGHT)
+	var center := Vector3(room.grid_size.x-1,0,room.grid_size.y-1)*21
+	for i in range(-3,4):
+		var at := center + axis*i*5.7 + Vector3.UP*2.58
+		_add(room,room.to_global(at),"alarm" if i==-3 else ("cage" if room.has_meta("flat_count") else "tube"))
+	for zone in room.get_meta("inner_zones",[]):
+		var point: Vector2 = (zone.start+Vector2(zone.side_cut,zone.cut))*0.5*zone.side
+		_add(room,room.to_global(Vector3(point.x,2.6,point.y)),"pendant" if factory else "tube")
+	if not room.has_meta("flat_count") and not room.has_meta("inner_zones"):
+		for x in [-12,12]:
+			for z in [-12,12]:
+				_add(room,room.to_global(center+Vector3(x,2.85,z)),"pendant" if factory else "cage")
+
+func switch(panel: TechPanel, powered: bool, stagger := true) -> void:
+	var index := 0
+	for room: ModularRoom in circuits[panel]:
+		room.is_lit = powered
+		for lamp: LAMP in fixtures[room]:
+			lamp.fed = powered
+			lamp.start_at = clock+0.12+fmod(lamp.phase,0.7)+index*0.08 if powered and stagger else 0.0
+			lamp.refresh(clock,surge)
+			if stagger: lamp._notify_prompt_updated()
+		index += 1
+	refresh_left = 0
+
+func material_for(tint: Color) -> StandardMaterial3D:
+	if not paints.has(tint):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = tint
+		paints[tint] = mat
+	return paints[tint]
+
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x/12),floori(at.z/12))
+
+func lamps_near(at: Vector3, radius: float) -> Array[LAMP]:
+	var result: Array[LAMP] = []
+	var start := _cell(at-Vector3.ONE*radius)
+	var end := _cell(at+Vector3.ONE*radius)
+	for x in range(start.x,end.x+1):
+		for z in range(start.y,end.y+1):
+			for lamp: LAMP in buckets.get(Vector2i(x,z),[]):
+				if lamp.global_position.distance_squared_to(at)<radius*radius:
+					result.append(lamp)
+	return result
+
+func lit(at: Vector3) -> bool:
+	for lamp in lamps_near(at,9):
+		lamp.refresh(clock,surge)
+		if lamp.glow<0.25 or lamp.global_position.distance_squared_to(at+Vector3.UP)>pow(lamp.reach*0.73,2): continue
+		var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP,lamp.global_position,PhysicsManager.WORLD_LAYER)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return true
+	return false
+
+func aimed(camera: Camera3D, mouse: Vector2) -> Node3D:
+	if not camera: return null
+	var best := 16.0
+	var chosen: Node3D
+	for lamp in nearby:
+		if not lamp.visual.visible or lamp.state=="broken": continue
+		var distance := camera.unproject_position(lamp.global_position).distance_to(mouse)
+		if distance<best:
+			best = distance
+			chosen = lamp
+	return chosen
+
+func _process(delta: float) -> void:
+	clock += delta
+	timer -= delta
+	refresh_left -= delta
+	if timer>0: return
+	timer = 0.075
+	var actor := get_tree().get_first_node_in_group("player") as Node3D
+	if not actor: return
+	listener = actor.global_position
+	surge = GameManager.is_samosbor_active()
+	if refresh_left<=0 or listener.distance_squared_to(last_focus)>9:
+		refresh_left = 0.3
+		last_focus = listener
+		var fresh := lamps_near(listener,28)
+		nearby = fresh
+		nearby.sort_custom(func(a,b): return a.global_position.distance_squared_to(listener)<b.global_position.distance_squared_to(listener))
+	for room in fixtures:
+		for lamp: LAMP in fixtures[room]:
+			lamp.refresh(clock,surge)
+	var active: Array[LAMP] = []
+	var buzzing := false
+	for lamp in nearby:
+		var offset := lamp.global_position-listener
+		if lamp.glow<=0.0 or active.size()>=LIMIT: continue
+		active.append(lamp)
+		if not buzzing and lamp.kind=="tube" and offset.length_squared()<81:
+			buzzing = true
+			hum.global_position = lamp.global_position
+			if not hum.playing: hum.play()
+	# Retain a light's shadow atlas entry when the order of nearby lamps changes.
+	for lamp in assigned.keys():
+		if not active.has(lamp):
+			assigned[lamp].hide()
+			assigned.erase(lamp)
+	for lamp in active:
+		var light := assigned.get(lamp) as OmniLight3D
+		if light == null:
+			for slot in pool:
+				if not slot.visible:
+					light = slot
+					break
+			assigned[lamp] = light
+			light.light_color = lamp.tint
+			light.omni_range = lamp.reach
+			light.show()
+		var at: Vector3 = lamp.global_position-Vector3.UP*0.12
+		if light.global_position != at: light.global_position = at
+		var energy: float = lamp.glow*1.85
+		if not is_equal_approx(light.light_energy,energy): light.light_energy = energy
+	if not buzzing and hum.playing: hum.stop()
+
+func click(at: Vector3) -> void:
+	if clock<click_after or at.distance_squared_to(listener)>100: return
+	click_after = clock+0.24
+	starter.global_position = at
+	starter.play()
+
+func _sound(player: AudioStreamPlayer3D, looped: bool) -> void:
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = 16000
+	var n := 8000 if looped else 1600
+	var data := PackedByteArray()
+	data.resize(n*2)
+	for i in n:
+		var t := i/16000.0
+		var v := sin(TAU*100*t)*0.45+sin(TAU*200*t)*0.12+sin(TAU*300*t)*0.055
+		if not looped: v = rng.randf_range(-1,1)*(exp(-160*t)+0.55*exp(-240*absf(t-0.054)))
+		data.encode_s16(i*2,int(26000*v))
+	wave.data = data
+	if looped:
+		wave.loop_end = n
+		wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	player.stream = wave
+	player.volume_db = -28 if looped else -14
+	player.bus = "World"
+	player.max_distance = 10
+	add_child(player)
+

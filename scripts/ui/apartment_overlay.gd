@@ -42,7 +42,7 @@ func open_for(slot: ApartmentSlot) -> void:
 		if not cost.is_empty():
 			cost_str = "  [%s]" % EconomyManager.format_bundle(cost)
 		btn.text = slot.type_title(type_name) + cost_str
-		btn.disabled = not can_afford
+		btn.disabled = not can_afford or (type_name=="armory" and Armory.station()!=null)
 		btn.custom_minimum_size.y = 44
 		var captured_type: String = type_name
 		btn.pressed.connect(func() -> void:

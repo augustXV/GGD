@@ -407,7 +407,7 @@ func _nearest_holder(bug: Worker, members: Array[PlayerController]) -> PlayerCon
 		if actor.is_carrying_heavy:
 			if not Worker.solo_load(actor):
 				continue
-		elif actor.has_meta("archive_unarmed") or actor.has_meta("archive_lamp") or (EconomyManager.get_amount("ammo")<=0 and not actor.flashlight.visible):
+		elif actor.has_meta("archive_unarmed") or actor.has_meta("archive_lamp") or (Armory.ready_rounds(actor)<=0 and not actor.flashlight.visible):
 			continue
 		var ai := actor.get_node_or_null("SquadMateAI") as SquadMateAI
 		if ai and ai.is_downed:
@@ -656,7 +656,7 @@ func _cycle_workers(delta: float, members: Array[PlayerController]) -> void:
 					var load_item := Worker.solo_load(holder)
 					if load_item:
 						bug.take_item(load_item)
-					elif EconomyManager.get_amount("ammo")>0:
+					elif Armory.ready_rounds(holder)>0:
 						holder.set_meta("archive_unarmed",true)
 						bug.gun.show()
 					else:
@@ -714,6 +714,7 @@ func _finish(method: String) -> void:
 		return
 	phase = Phase.DEFEATED
 	memory.archive_end = method
+	Armory.reward("archive",to_global(Vector3(0,0,3.6)),method=="file")
 	_retire(true)
 	GameManager.register_kill()
 	_say("Дело закрыто. Щёлкнул замок за креслом.")

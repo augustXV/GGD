@@ -22,6 +22,7 @@ var _patrol_index := 0
 var _attack_timer: float = 0.0
 var _breath_timer: float = 5.0
 var _repath_timer: float = 0.0
+var _last_requested_target := Vector3.INF
 var _is_dead: bool = false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _camera_rig: IsoCameraRig = null
@@ -298,7 +299,10 @@ func _get_node_floor(node: Node3D) -> int:
 func _repath_to(world_pos: Vector3) -> void:
 	if _repath_timer <= 0.0:
 		_repath_timer = config.repath_interval
-		nav_agent.target_position = world_pos
+		# NavigationAgent already repaths on map changes and deviations. Retry unreachable routes.
+		if world_pos != _last_requested_target or not nav_agent.is_target_reachable():
+			_last_requested_target = world_pos
+			nav_agent.target_position = world_pos
 
 func _move_along_nav(_delta: float) -> void:
 	if nav_agent.is_navigation_finished():

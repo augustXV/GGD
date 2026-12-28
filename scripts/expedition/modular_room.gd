@@ -42,7 +42,9 @@ func set_lit(lit: bool) -> void:
 
 func get_sockets() -> Array[RoomSocket]:
 	var result: Array[RoomSocket] = []
-	for child: Node in find_children("*", "RoomSocket", true, false):
+	var scope := get_node_or_null("Sockets")
+	# Authored sockets are grouped separately from thousands of interior nodes.
+	for child: Node in (scope if scope != null else self).find_children("*", "RoomSocket", true, false):
 		var sock: RoomSocket = child as RoomSocket
 		if sock != null:
 			result.append(sock)

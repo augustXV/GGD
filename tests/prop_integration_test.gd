@@ -70,7 +70,8 @@ func _run() -> void:
 	check(weapon != null and weapon.visible, "Existing generic firearm has an animated hand visual")
 	if weapon != null:
 		check(weapon.global_position.distance_to(leader.global_position) < 2.1,"Gun follows character")
-		check(weapon.find_child("Prop_custom_samopal",true,false) != null,"Custom fictional firearm art is active")
+		var display := weapon.get_node_or_null("ArmoryDisplay")
+		check(display != null and display.get("slot_nodes").size() == 11,"Modular fictional display uses all eleven existing slots")
 		leader.global_position = sector.get_entry_position() + Vector3.UP * 0.1
 		await frames(5)
 		await capture(leader.global_position + Vector3.UP * 0.8,"model_weapon_detail",3)

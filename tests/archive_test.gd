@@ -108,6 +108,7 @@ func _run() -> void:
 	check(hp == leader.current_hp,"Step out of drop zone")
 	await use("boss")
 	check(hall.memory.get("archive_end") == "stamp","Break stamp")
+	check(hall.memory.get("plans",{}).has("bp_stamp"),"Boss blueprint dropped")
 	await use("safe")
 	await use("safe")
 	check(ExpeditionManager.carried_weight()==7,"Safe looted once")

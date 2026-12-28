@@ -118,6 +118,7 @@ func _run() -> void:
 	check(hall.mercy,"Survivor asks for mercy")
 	await use("pay")
 	check(hall.memory.get("bath_end")=="surrender","Accept surrender")
+	check(hall.memory.get("plans",{}).has_all(["bp_impact","bp_rest"]),"Boss blueprint dropped")
 	await use("loot")
 	await use("loot")
 	check(BaseEventManager.carried_items.get("betonvorot_plumb")==1,"One stolen plumb")

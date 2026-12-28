@@ -195,7 +195,10 @@ func _register_floor_crates(sector: ExpeditionSector, memory: Dictionary) -> voi
 	memory["crate_manifest"] = manifest
 
 func has_loot_at(number: String) -> bool:
-	return int(get_floor_state(number).get("remaining", -1)) != 0
+	for gun in Armory.guns.values():
+		if gun.lost==number and number!="": return true
+	var state := get_floor_state(number)
+	return not state.get("plans",{}).is_empty() or int(state.get("remaining", -1)) != 0
 
 func _discover_next_number() -> void:
 	var used: Array[String] = []
@@ -415,6 +418,7 @@ func evacuate() -> void:
 	if is_instance_valid(active_sector):
 		_store_furniture(true)
 		active_sector.service.leave_floor(true)
+		for fallen in stranded_wounded(): Armory.lose(fallen)
 		_recover_downed_at_elevator()
 		var wash := _facility_bonus("washdown",10,18)
 		if wash > 0 and is_instance_valid(squad_manager):
@@ -443,6 +447,7 @@ func evacuate() -> void:
 			_discover_next_number()
 		memory["remaining"] = remaining
 	var patrol := current_profile == "patrol"
+	Armory.finish(true)
 	_cleanup()
 	if not patrol:
 		expedition_ended.emit()
@@ -461,6 +466,7 @@ func _store_furniture(delivered: bool) -> void:
 	pocket_load = 0
 
 func abort_expedition() -> void:
+	Armory.finish(false)
 	var was_active: bool = is_expedition_active
 	if _camera_rig != null and _camera_rig.is_travelling():
 		_camera_rig.return_from_travel()
@@ -483,10 +489,12 @@ func carried_weight() -> int:
 	var requests := 0
 	for count: int in BaseEventManager.carried_items.values():
 		requests += count
-	return cargo_weight(carried_supplies) + _carried_modules.size() * 5 + requests + _rescue_load + pocket_load
+	return Armory.recovery_weight() + cargo_weight(carried_supplies) + _carried_modules.size() * 5 + requests + _rescue_load + pocket_load
 
 func backpack_entries() -> Array[Dictionary]:
-	return BACKPACK.entries(carried_supplies, _carried_modules, BaseEventManager.carried_items, _rescue_load, pocket_load)
+	var entries := BACKPACK.entries(carried_supplies, _carried_modules, BaseEventManager.carried_items, _rescue_load, pocket_load)
+	for entry in Armory.recovered.values(): entries.append(entry)
+	return entries
 
 func drop_backpack_item(kind: String, id: String, actor: PlayerController) -> bool:
 	if not is_expedition_active or not is_instance_valid(active_sector) or not is_instance_valid(actor) or not active_sector.is_ancestor_of(actor) or not is_instance_valid(squad_manager) or actor != squad_manager.get_active_leader() or actor.current_hp <= 0:
@@ -505,6 +513,7 @@ func drop_backpack_item(kind: String, id: String, actor: PlayerController) -> bo
 				carried_supplies.erase(id)
 		"module":
 			_carried_modules.erase(id)
+		"weapon": Armory.recovered.erase(int(id))
 		"request":
 			BaseEventManager.carried_items[id] -= 1
 			if BaseEventManager.carried_items[id] <= 0:
@@ -516,6 +525,9 @@ func drop_backpack_item(kind: String, id: String, actor: PlayerController) -> bo
 	cache.item = item
 	active_sector.add_child(cache)
 	cache.global_position = actor.global_position
+	if kind=="weapon": Armory.guns[int(id)].location = active_sector.to_local(cache.global_position)
+	if kind=="request" and id.begins_with("bp_"):
+		active_sector.floor_memory.get_or_add("plans",{})[id] = active_sector.to_local(cache.global_position)
 	AudioManager.play_at("drop", actor.global_position, -9.0, 12.0)
 	cargo_changed.emit()
 	return true
@@ -716,6 +728,7 @@ func _setup_expedition_squad(sector: Node, warden_body: PlayerController, roster
 				_raid_origins[mate.get_instance_id()] = origin
 				break
 
+	for member in squad_bodies: Armory.deploy(member)
 	for a: PlayerController in squad_bodies:
 		for b: PlayerController in squad_bodies:
 			if a != b:

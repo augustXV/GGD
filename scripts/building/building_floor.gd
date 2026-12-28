@@ -12,6 +12,7 @@ const SYSTEM_NAMES := {
 const SYSTEMS_CONFIG_PATH := "res://data/default_systems_config.tres"
 const FLOOR_LAYOUT_CONFIG_PATH := "res://data/default_floor_layout_config.tres"
 const EFFECT_TICK: float = 10.0
+const LAMP_SHADOW := preload("res://scripts/visual/lamp_shadow.gd")
 
 @export var building_config: BuildingConfig
 @export var floor_display_name: String = "Этаж 401"
@@ -263,6 +264,8 @@ func _collect_lights(node: Node) -> void:
 	for child: Node in node.get_children():
 		if child is OmniLight3D:
 			_lights.append(child as OmniLight3D)
+			if not child.is_in_group("hand_lights") and not child.get_parent() is CharacterBody3D:
+				LAMP_SHADOW.configure(child)
 		_collect_lights(child)
 
 func _apply_effects_to_residents() -> void:

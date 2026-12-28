@@ -79,6 +79,7 @@ func room_can_build() -> bool:
 func get_prompt_text() -> String:
 	if not room_is_safe():
 		return "Контур не обследован, не герметичен или изолирован. Проверьте насосную."
+	if built_type=="armory": return "[SPACE] Оружейный верстак"
 	if room_can_build():
 		return "[SPACE] Оборудовать квартиру: %s" % display_name
 	if built_type == "technical" and can_upgrade():
@@ -92,6 +93,9 @@ func get_prompt_text() -> String:
 	return "%s (%s)%s" % [type_title(built_type), display_name, " | улучшено" if upgrade_level > 0 else (" | в работе" if upgrade_pending else "")]
 
 func interact(_actor: Node3D) -> void:
+	if built_type=="armory":
+		Armory.open_bench()
+		return
 	if not room_can_build() and not can_upgrade():
 		EconomyManager.status_message.emit("Эта квартира уже занята.")
 		return
@@ -104,6 +108,7 @@ func mark_occupied(type_name: String) -> void:
 	_notify_prompt_updated()
 
 func build(type_name: String, inherited: bool = false) -> bool:
+	if type_name=="armory" and Armory.station(): return false
 	if not room_can_build():
 		return false
 	for item in get_children():
@@ -154,6 +159,7 @@ func upgrade_module_id() -> String:
 	return ""
 
 func can_upgrade() -> bool:
+	if built_type=="armory": return false
 	return room_is_safe() and upgrade_level == 0 and not upgrade_pending and not upgrade_module_id().is_empty()
 
 func upgrade_cost() -> Dictionary:

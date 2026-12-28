@@ -21,6 +21,8 @@ func _ready() -> void:
 		old.hide()
 	add_to_group("interactables")
 	body_entered.connect(_on_body_entered)
+	# Only a carried object needs per-tick scripted position updates.
+	set_physics_process(false)
 
 func interact(actor: Node3D) -> void:
 	var carrier: PlayerController = actor as PlayerController
@@ -39,6 +41,7 @@ func pickup_solo(carrier: PlayerController) -> bool:
 		EconomyManager.status_message.emit("Боец не может перенести тяжёлый груз.")
 		return false
 	carrier_front = carrier
+	set_physics_process(true)
 	if has_meta("archive_stored"):
 		get_meta("archive_stored").call(self,carrier)
 	AudioManager.play_at("pickup",global_position,-7.0,16.0)
@@ -61,6 +64,7 @@ func pickup_duo(front: PlayerController, rear: PlayerController) -> bool:
 			EconomyManager.status_message.emit("Для этого груза нужны два носильщика.")
 			return false
 	carrier_front = front
+	set_physics_process(true)
 	if has_meta("archive_stored"):
 		get_meta("archive_stored").call(self,front)
 	AudioManager.play_at("pickup",global_position,-7.0,16.0)
@@ -104,6 +108,7 @@ func drop_cargo() -> void:
 		carrier_rear.is_carrying_heavy = false
 	carrier_front = null
 	carrier_rear = null
+	set_physics_process(false)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 

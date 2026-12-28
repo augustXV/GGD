@@ -73,6 +73,7 @@ func _run() -> void:
 			if drop is FAUNA.CREATURE.DROP and drop.item.id=="lift_cable":
 				drop.interact(player)
 		check(BaseEventManager.carried_items.get("lift_cable",0)==1,"Cable pickup")
+		check(sector.floor_memory.get("armory_victories",{}).has("lift"),"Boss blueprint dropped")
 	player.global_position = start
 	while sector.nav_region.is_baking():
 		OS.delay_msec(10)

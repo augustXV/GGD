@@ -29,6 +29,9 @@ func sense() -> void:
 			actor.set_flashlight_enabled(false)
 			EconomyManager.status_message.emit("Витя: «Тише... стекло звенит. Гасите фонари!»")
 		var glow := distance<4.5 and actor.flashlight.is_visible_in_tree() and actor.flashlight.light_energy>0 and SENSE.clear(self,actor.flashlight.global_position,global_position+Vector3.UP*0.95)
+		var sector := ExpeditionManager.active_sector
+		if not glow and distance<10 and sector and sector.lighting:
+			glow = sector.lighting.lit(actor.global_position) and SENSE.clear(self,global_position+Vector3.UP,actor.global_position+Vector3.UP)
 		if distance < best and (glow or SENSE.beam_hits(self,actor,global_position+Vector3.UP*0.95)):
 			target = actor
 			best = distance

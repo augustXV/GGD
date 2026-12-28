@@ -49,6 +49,7 @@ var generator: ExpeditionGenerator = null
 var nav_region: NavigationRegion3D = null
 var generation_stats: Dictionary = {}
 var floor_memory: Dictionary = {}
+var lighting: Node3D
 var _floor_rng := RandomNumberGenerator.new()
 var _room_rng := RandomNumberGenerator.new()
 var _landmark: ModularRoom
@@ -122,6 +123,9 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	if sector_kind == "deep":
 		generation_stats["marked_extra_enemies"] = spawn_threat_wave(mini(2, maxi(0, expedition_config.max_enemies - _count_own_enemies())))
 	_place_patrols(floor_seed)
+	lighting = preload("res://scripts/expedition/raid_lighting.gd").new()
+	add_child(lighting)
+	lighting.install(self,floor_seed)
 
 func _place_patrols(floor_seed: int) -> void:
 	var sites: Array[ModularRoom] = []
@@ -294,6 +298,9 @@ func light_cluster(_cluster: Node3D) -> void:
 func light_room_and_neighbors(room: ModularRoom) -> void:
 	if room == null:
 		return
+	if lighting and lighting.sectors.has(room):
+		lighting.sectors[room].set_power(true)
+		return
 	room.set_lit(true)
 	for sock: RoomSocket in room.get_sockets():
 		if sock.is_connected and sock.connected_to != null:
@@ -304,6 +311,7 @@ func light_room_and_neighbors(room: ModularRoom) -> void:
 				(neighbor as ModularRoom).set_lit(true)
 
 func is_position_in_lit_room(world_pos: Vector3) -> bool:
+	if lighting: return lighting.lit(world_pos)
 	var local_x: float = world_pos.x - global_position.x
 	var local_z: float = world_pos.z - global_position.z
 	var cell := Vector2i(
@@ -495,14 +503,14 @@ func _add_anomaly(room: ModularRoom, location: Vector3, icy: bool = false) -> vo
 	room.add_child(area)
 	area.global_position = location
 
-func _add_tech_panel(room: ModularRoom, pos: Vector3) -> void:
+func _add_tech_panel(room: ModularRoom, pos: Vector3, parent: Node3D = null) -> TechPanel:
 	var panel = TECH_PANEL.new()
 	panel.display_name = "Аварийный щиток"
 	panel.memory = floor_memory
 	panel.memory_key = _room_key(room, "tech")
 	panel.is_activated = bool(floor_memory.get("used", {}).get(panel.memory_key, false))
-	if panel.is_activated:
-		light_room_and_neighbors(room)
+	panel.repaired = panel.is_activated or floor_memory.get("switches",{}).has(panel.memory_key)
+	panel.is_activated = floor_memory.get("switches",{}).get(panel.memory_key,panel.is_activated)
 	panel.collision_layer = PhysicsManager.TRIGGER_LAYER
 	panel.collision_mask = 0
 	var shape := CollisionShape3D.new()
@@ -520,8 +528,9 @@ func _add_tech_panel(room: ModularRoom, pos: Vector3) -> void:
 	panel.add_child(mesh_node)
 	if preload("res://scripts/visual/prop_visual.gd").mount(panel, "custom_console", mesh_node.position, mesh.size) != null:
 		mesh_node.hide()
-	room.add_child(panel)
+	(parent if parent else room).add_child(panel)
 	panel.global_position = pos
+	return panel
 
 func _populate_room_features(room: ModularRoom) -> void:
 	var style: String = str(room.get_meta("room_style", ""))

@@ -16,7 +16,7 @@ static func entries(supplies: Dictionary, modules: Array[String], requests: Dict
 		result.append({"kind": "module", "id": id, "label": str(EconomyManager.MODULE_LABELS.get(id, id)), "short": "МОД", "cells": 5})
 	for id: String in requests:
 		for unit in maxi(0, int(requests[id])):
-			var entry := {"kind": "request", "id": id, "label": str(REQUESTS.ITEMS.get(id, id)), "short": "ЗАД", "cells": 1}
+			var entry := {"kind": "request", "id": id, "label": str(REQUESTS.ITEMS.get(id, id)), "short": "СХЕМА" if str(id).begins_with("bp_") else "ЗАД", "cells": 1}
 			if id=="betonvorot_plumb":
 				entry.item_tags = ["betonvorot"]
 			result.append(entry)

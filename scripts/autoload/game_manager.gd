@@ -317,6 +317,7 @@ func trigger_game_over(reason: String) -> void:
 func restart_game() -> void:
 	ExpeditionManager.abort_expedition()
 	ExpeditionManager.reset_floor_memory()
+	Armory.reset()
 	district.reset()
 	district_social.reset()
 	BaseEventManager.reset_run()

@@ -102,10 +102,23 @@ func reachable(actor: Node3D) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func pickup_duo(front: PlayerController, rear: PlayerController) -> bool:
-	return reachable(front) and reachable(rear) and super.pickup_duo(front,rear)
+	if not reachable(front) or not reachable(rear) or not super.pickup_duo(front,rear):
+		return false
+	_leave_lamp()
+	return true
 
 func pickup_solo(carrier: PlayerController) -> bool:
-	return record.kind != "radio" and reachable(carrier) and super.pickup_solo(carrier)
+	if record.kind=="radio" or not reachable(carrier) or not super.pickup_solo(carrier):
+		return false
+	_leave_lamp()
+	return true
+
+func _leave_lamp() -> void:
+	if has_meta("desk_lamp"):
+		var lamp := get_meta("desk_lamp") as Node3D
+		# Leave the lamp at the original location when the table is carried away.
+		lamp.position.y -= SIZES[record.kind].y
+		remove_meta("desk_lamp")
 
 func drop_cargo() -> void:
 	moved = true

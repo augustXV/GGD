@@ -52,6 +52,7 @@ func _ready() -> void:
 	if weapon_config == null:
 		weapon_config = load(WEAPON_CONFIG_PATH) as WeaponConfig
 	assert(weapon_config != null, "Не найден WeaponConfig: " + WEAPON_CONFIG_PATH)
+	weapon_config = weapon_config.duplicate()
 	current_hp = weapon_config.max_hp
 	if camera_rig == null:
 		camera_rig = get_tree().get_first_node_in_group("iso_camera") as IsoCameraRig
@@ -95,6 +96,9 @@ func set_crouching(enabled: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_input_locked or has_meta("monster_stunned") or has_meta("fused_grabbed_by") or DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
 		return
+	if ExpeditionManager.is_expedition_active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_R,KEY_P]:
+		Armory.service(self,event.physical_keycode==KEY_P)
+		return
 	if event.is_action_pressed("crouch"):
 		set_crouching(not is_crouching)
 	elif event.is_action_pressed("toggle_flashlight"):
@@ -113,6 +117,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_attack()
 
 func _physics_process(delta: float) -> void:
+	Armory.tick(self,delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	if _is_dead or DialogueManager.is_dialogue_active or camera_rig == null or GameManager.is_game_over:
 		is_sprinting = false
@@ -164,6 +169,7 @@ func take_damage(amount: int) -> void:
 	if amount > 0 and agent != null and agent.current_command in [SquadMateAI.Command.INTERACT, SquadMateAI.Command.DRIVE]:
 		agent.set_command(SquadMateAI.Command.FOLLOW)
 		EconomyManager.status_message.emit("Ранение прервало задачу.")
+	amount = roundi(amount*Armory.weapon(self).get("stats",{}).get("guard",1.0))
 	current_hp = maxi(0, current_hp - amount)
 	hp_changed.emit(current_hp, weapon_config.max_hp)
 	AudioManager.play_at("hurt",global_position,-5.0,22.0)
@@ -230,9 +236,9 @@ func _handle_contamination(delta: float) -> void:
 func _try_attack() -> void:
 	if is_carrying_heavy or _attack_cooldown > 0.0:
 		return
-	if not has_meta("archive_unarmed") and EconomyManager.get_amount("ammo") > 0 and EconomyManager.try_spend({"ammo": 1}):
+	if Armory.prepare(self,false):
 		_fire_shot()
-	else:
+	elif Armory.ready_rounds(self)<=0 or has_meta("archive_unarmed") or Armory.weapon(self).get("stats",{}).get("min_hp",100)<=0:
 		_melee_strike()
 
 func _fire_shot() -> void:
@@ -240,7 +246,7 @@ func _fire_shot() -> void:
 	var forward: Vector3 = -visual_pivot.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	velocity -= forward * 0.65
+	velocity -= forward * 0.65 * float(Armory.weapon(self).get("stats",{}).get("recoil",1.0))
 	preload("res://scripts/combat/shot_effects.gd").fire(self, visual_pivot.global_position + forward * weapon_config.fire_range)
 
 func _melee_strike() -> void:
@@ -324,7 +330,7 @@ func _handle_movement(delta: float) -> void:
 	var char_mult: float = resident_data.raid_speed_mult if resident_data != null else 1.0
 	var heavy_mult: float = 0.65 if is_carrying_heavy else 1.0
 	var stance_mult: float = config.sprint_speed_mult if is_sprinting else (config.crouch_speed_mult if is_crouching else 1.0)
-	var final_speed: float = config.move_speed * slow_mult * char_mult * heavy_mult * stance_mult
+	var final_speed: float = Armory.mobility(self) * config.move_speed * slow_mult * char_mult * heavy_mult * stance_mult
 
 	if direction != Vector3.ZERO:
 		var acceleration: float = config.acceleration * (0.55 if is_carrying_heavy else 1.0)
@@ -386,6 +392,11 @@ func _refresh_interaction() -> void:
 		var offset := node.global_position - origin
 		offset.y = 0
 		var cost := offset.length() - forward.dot(offset.normalized()) * 1.4
+		if node.is_in_group("raid_lamps"):
+			# Doors and supplies remain easy to reach under a ceiling fixture.
+			var cam := get_viewport().get_camera_3d()
+			var pointed := cam and cam.unproject_position(node.global_position).distance_to(get_viewport().get_mouse_position()) < 16.0
+			cost += -3.0 if pointed else 1.25
 		if node is LootContainer and node.is_looted:
 			cost += 10.0
 		if cost >= score:

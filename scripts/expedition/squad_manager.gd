@@ -338,6 +338,7 @@ func _cycle_next_alive_leader() -> void:
 			return
 
 func _on_member_died(member: PlayerController) -> void:
+	Armory.lose(member)
 	if member.resident_data != null and member.resident_data.is_warden:
 		GameManager.trigger_game_over("Управдом погиб в вылазке. Блок остался без хозяина.")
 		return

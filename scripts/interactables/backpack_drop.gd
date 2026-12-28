@@ -38,6 +38,7 @@ func interact(actor: Node3D) -> void:
 	match item.kind:
 		"resource": accepted = ExpeditionManager.collect_supplies({item.id: int(item.get("count",1))})
 		"module": accepted = ExpeditionManager.collect_base_module(item.id)
+		"weapon": accepted = Armory.recover(int(item.id))
 		"request": accepted = BaseEventManager.collect_item(item.id)
 	if not accepted:
 		EconomyManager.status_message.emit("В рюкзаке нет свободных ячеек.")

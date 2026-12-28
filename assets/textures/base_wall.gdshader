@@ -2,6 +2,17 @@ shader_type spatial;
 render_mode depth_prepass_alpha, diffuse_burley;
 
 uniform sampler2D wall_texture : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://assets/textures/period_pbr.gdshaderinc"
+uniform sampler2D detail_texture : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_pbr = false;
+uniform bool organic_wear = false;
+uniform float wallpaper_print = 0.0;
+uniform float detail_span = 2.0;
+uniform float photo_mix = 0.0;
+uniform float normal_strength = 0.3;
+uniform float rough_floor = 0.75;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool glass_blocks = false;
 uniform float wall_height = 2.5;
@@ -14,11 +25,19 @@ uniform vec3 fade_camera = vec3(0.57735, 0.57735, 0.57735);
 varying vec3 local_pos;
 varying vec3 local_normal;
 varying vec3 world_pos;
+varying vec2 wall_distance;
+varying vec3 tangent_x;
+varying vec3 tangent_z;
+varying vec3 vertical_axis;
 
 void vertex() {
 	local_pos = VERTEX;
 	local_normal = NORMAL;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wall_distance = vec2(dot(world_pos, normalize(MODEL_MATRIX[0].xyz)), -dot(world_pos, normalize(MODEL_MATRIX[2].xyz)));
+	tangent_x = normalize(MODELVIEW_MATRIX[0].xyz);
+	tangent_z = -normalize(MODELVIEW_MATRIX[2].xyz);
+	vertical_axis = (VIEW_MATRIX * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
 }
 
 void fragment() {
@@ -29,8 +48,44 @@ void fragment() {
 	} else if (axis.y > 0.5) {
 		uv = local_pos.xz * 0.28;
 	}
-	ALBEDO = texture(wall_texture, uv).rgb * tint.rgb;
+	if (!glass_blocks && axis.y < 0.5) {
+		uv.x = (axis.x > 0.5 ? wall_distance.y : wall_distance.x) * 0.28;
+	}
+	float authored_footprint = max(length(dFdx(uv)), length(dFdy(uv)));
+	float authored_bias = -0.5 * (1.0 - smoothstep(0.008, 0.025, authored_footprint));
+	ALBEDO = texture(wall_texture, uv, authored_bias).rgb * tint.rgb;
 	ROUGHNESS = 0.86;
+	if (has_pbr && !glass_blocks) {
+		vec2 detail_uv = vec2(axis.x > 0.5 ? wall_distance.y : wall_distance.x, -world_pos.y) / detail_span;
+		if (axis.y > 0.5) {
+			detail_uv = world_pos.xz / detail_span;
+		}
+		float detail_footprint = max(length(dFdx(detail_uv)), length(dFdy(detail_uv)));
+		float detail_bias = -0.5 * (1.0 - smoothstep(0.008, 0.025, detail_footprint));
+		vec3 photo = texture(detail_texture, detail_uv, detail_bias).rgb;
+		float grain = dot(photo, vec3(0.299, 0.587, 0.114));
+		ALBEDO = mix(ALBEDO * mix(0.71, 1.38, grain), photo * tint.rgb, photo_mix);
+		ROUGHNESS = max(rough_floor, texture(detail_roughness, detail_uv).r);
+		if (wallpaper_print > 0.0 && axis.y < 0.5) {
+			// A restrained Soviet diamond print remains readable even on faded paper.
+			vec2 grid = detail_uv * detail_span / wallpaper_print;
+			vec2 q = abs(fract(grid + vec2(0.5 * mod(floor(grid.y), 2.0), 0.0)) - 0.5);
+			float aa = max(length(dFdx(grid)), length(dFdy(grid)));
+			float diamond = 1.0 - smoothstep(0.012, 0.035 + aa, abs(q.x + q.y - 0.33));
+			float centre = 1.0 - smoothstep(0.032, 0.064 + aa, length(q));
+			float ink = (diamond + centre * 0.75) * (1.0 - smoothstep(0.08, 0.23, aa));
+			ALBEDO *= 1.0 - 0.28 * clamp(ink, 0.0, 1.0) * smoothstep(0.12, 0.33, grain);
+		}
+		if (organic_wear) {
+			float damp = smoothstep(0.2, 0.75, 1.0 - grain) * (0.4 + 0.6 * sin(detail_uv.x * 2.3 + sin(detail_uv.y * 4.0)) * sin(detail_uv.x * 2.3 + sin(detail_uv.y * 4.0)));
+			ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.55, 0.84, 0.55), damp * 0.72);
+			ROUGHNESS = mix(ROUGHNESS, 0.63, damp * 0.48);
+		}
+		float detail = 1.0 - smoothstep(0.018, 0.045, max(length(dFdx(detail_uv)), length(dFdy(detail_uv))));
+		if (axis.y < 0.5 && detail > 0.01) {
+			NORMAL = pbr_normal(normalize(NORMAL), axis.x > 0.5 ? tangent_z : tangent_x, vertical_axis, texture(detail_normal, detail_uv).rg, normal_strength * detail);
+		}
+	}
 	// Cast glass blocks have a recessed centre, thick green edges and mortar.
 	// One mesh, no screen texture/refraction pass; physics and shadow proxy stay intact.
 	float glass_alpha = 1.0;

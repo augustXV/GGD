@@ -13,6 +13,7 @@ const STORIES := ["Обжито", "Спешный отъезд", "Разграб
 const EDGE := 18.2
 const LANDING := 4.1
 const FRONT := 7.8
+const SLAB_BOTTOM := -1.90
 var room: ModularRoom
 var rng: RandomNumberGenerator
 var memory: Dictionary
@@ -29,6 +30,13 @@ func build(module: ModularRoom, parent: Node3D, random: RandomNumberGenerator, s
 	var floor_mesh := room.get_node("Floor") as CSGBox3D
 	floor_mesh.size.x = 5.6
 	floor_mesh.material = P.SURFACE.floor_material("hall")
+	# Render the exposed foundation below the crossing; collision stays the original slab.
+	var support_height := floor_mesh.position.y - floor_mesh.size.y * 0.5 - SLAB_BOTTOM
+	var support := P.part(parent, Vector3(0, SLAB_BOTTOM + support_height * 0.5, 0), Vector3(floor_mesh.size.x, support_height, floor_mesh.size.z), P.STEEL)
+	support.name = "StructuralFloorSupport"
+	support.material_override = P.SURFACE.floor_material("hall")
+	support.visibility_range_end = 0.0
+	support.add_to_group("structural_floor_visuals")
 	for side in [-1, 1]:
 		_slab(parent, Vector3(11.9 * side, 0, 0), Vector3(18.2, 0.4, 5.6), "hall")
 	var extra := rng.randi_range(0, 2)
@@ -75,8 +83,14 @@ func build(module: ModularRoom, parent: Node3D, random: RandomNumberGenerator, s
 
 func _slab(parent: Node3D, top: Vector3, size: Vector3, kind: String) -> void:
 	var body := P.solid(parent, top - Vector3.UP * size.y * 0.5, size)
-	var visual := P.part(body, Vector3.ZERO, size, P.STEEL)
+	var visible_size := size
+	if size.y <= 0.5:
+		visible_size.y = maxf(size.y, top.y - SLAB_BOTTOM)
+	var visual := P.part(body, Vector3.DOWN * (visible_size.y - size.y) * 0.5, visible_size, P.STEEL)
+	visual.name = "StructuralFloor"
 	visual.material_override = P.SURFACE.floor_material(kind)
+	visual.visibility_range_end = 0.0
+	visual.add_to_group("structural_floor_visuals")
 
 func _landing(bay: Node3D, rise: float, index: int) -> void:
 	_slab(bay, Vector3(EDGE * 0.5, rise, (EDGE + LANDING) * 0.5), Vector3(EDGE, 0.45, EDGE - LANDING), "hall")
@@ -107,8 +121,11 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 	for j in steps:
 		var top: float = rise * (j + (1 if rise > 0 else 0)) / steps
 		var depth := ramp_run / steps
-		var thickness := top - minf(0,rise) + 0.065
+		var thickness := maxf(top - minf(0,rise) + 0.065, top - SLAB_BOTTOM)
 		var tread := P.part(bay, Vector3(stair_x, top - thickness * 0.5, begin + (j + 0.5) * depth), Vector3(4, thickness, depth), Color("776f62") if j % 2 == 0 else Color("82796c"))
+		tread.material_override = P.SURFACE.floor_material("workshop")
+		tread.visibility_range_end = 0.0
+		tread.add_to_group("structural_floor_visuals")
 		if steps > 1:
 			P.part(tread, Vector3(0, thickness * 0.5 + 0.004, -depth * 0.41), Vector3(3.98,0.01,0.05), P.DARK)
 	if steps > 1:
@@ -127,7 +144,10 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 		var alternate := P.solid(bay, Vector3(15.85, 0.25, LANDING * 0.5), Vector3(4.7, 0.18, Vector2(LANDING, rise).length()))
 		alternate.rotation.x = -atan2(rise, LANDING)
 		alternate.get_child(0).position.y = -0.09
-		P.part(alternate, Vector3(0, -0.09, 0), Vector3(4.7, 0.18, Vector2(LANDING, rise).length()), P.STEEL)
+		var ramp := P.part(alternate, Vector3(0, -0.09, 0), Vector3(4.7, 0.18, Vector2(LANDING, rise).length()), P.STEEL)
+		ramp.material_override = P.SURFACE.floor_material("workshop")
+		ramp.visibility_range_end = 0.0
+		ramp.add_to_group("structural_floor_visuals")
 		P.plaque(bay, Vector3(stair_x + 3.75,1.25,LANDING - 0.11), Vector3.FORWARD, "← Грузовой пандус", 2.7)
 		# The front sign is hidden by the wall on the return trip.
 		P.plaque(bay, Vector3(10.75,1.85,LANDING + 0.11), Vector3.BACK, "С грузом к лифту →", 3.2)
@@ -170,10 +190,20 @@ func _surface(flat: Node3D, title: String, rect: Rect2, kind: String) -> void:
 	var c := rect.get_center()
 	var tile := P.part(flat, Vector3(c.x, 0.012, c.y), Vector3(rect.size.x - 0.04, 0.018, rect.size.y - 0.04), P.WOOD)
 	tile.name = title
-	tile.material_override = P.SURFACE.floor_material(kind)
+	var finish := kind
+	if kind == "parquet":
+		finish = ["parquet", "parquet", "boards", "living"][posmod(hash([serial, flats, flat.get_meta("wear", 1)]),4)]
+	tile.material_override = P.SURFACE.floor_material(finish)
+	tile.visibility_range_end = 0.0
+	tile.add_to_group("structural_floor_visuals")
 	tile.set_meta("audio_surface",kind)
 	tile.add_to_group("audio_floor_tiles")
 	checks.append(room.to_local(tile.global_position))
+	if title=="Коридор": return
+	var anchors: Array = room.get_meta("lamp_anchors",[])
+	var fixture_kind := "chandelier" if title in ["Гостиная","Спальня"] else "cage"
+	anchors.append({"at":room.to_local(tile.global_position+Vector3.UP*2.45),"kind":fixture_kind})
+	room.set_meta("lamp_anchors",anchors)
 
 func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	flats += 1
@@ -300,10 +330,5 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	DRESSING.wall_prop(flat,Vector3(edge-0.85,1.88,0.09),Vector3.BACK,"retro_kitchen_shelf",Vector3(0.65,0.44,0.25))
 	if event in [0,1,5]:
 		DRESSING.prop(flat,"dining_mug",Vector3(edge-0.48,1.03,0.38),Vector3(0.13,0.12,0.13))
-	var lamp := OmniLight3D.new()
-	lamp.omni_range = 8
-	lamp.light_energy = 0.7 if wear > 2 else 1.2
-	lamp.light_color = Color("ffd197")
-	lamp.position = Vector3(hall,2.22,4.3)
-	flat.add_child(lamp)
-
+	var fixtures: Array = room.get_meta("lamp_anchors")
+	fixtures.append({"at":room.to_local(flat.to_global(Vector3(divider+0.4,1.5,9.28))),"kind":"floor"})

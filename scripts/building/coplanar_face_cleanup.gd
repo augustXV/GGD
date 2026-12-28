@@ -32,6 +32,44 @@ static func expedition(rooms: Array[ModularRoom]) -> int:
 	return _clean(boxes)
 
 # Remove only duplicate coplanar render faces; keep both original collision volumes.
+# Index each plane by local 16m squares so distant rooms do not compare faces.
+const BUCKET_SIZE := 16.0
+const MESH_CACHE_LIMIT := 2048
+static var _render_meshes: Dictionary = {}
+
+# Retain the exact original face subtraction order, including full overlaps.
+static func _cover_face(planes: Dictionary, key: Vector3i, face: Rect2) -> Array[Rect2]:
+	if not planes.has(key):
+		planes[key] = {"faces": [], "buckets": {}}
+	var entry: Dictionary = planes[key]
+	var occupied: Array = entry.faces
+	var buckets: Dictionary = entry.buckets
+	var lo := Vector2i(floori(face.position.x / BUCKET_SIZE), floori(face.position.y / BUCKET_SIZE))
+	var hi := Vector2i(floori(face.end.x / BUCKET_SIZE), floori(face.end.y / BUCKET_SIZE))
+	var candidates := {}
+	var idx := occupied.size()
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			var cell := Vector2i(x, y)
+			var bucket: Array = buckets.get(cell, [])
+			for old_idx: int in bucket:
+				candidates[old_idx] = true
+			bucket.append(idx)
+			buckets[cell] = bucket
+	occupied.append(face)
+	var ids := candidates.keys()
+	ids.sort()
+	var remaining: Array[Rect2] = [face]
+	for old_idx: int in ids:
+		var old: Rect2 = occupied[old_idx]
+		var pieces: Array[Rect2] = []
+		for rect: Rect2 in remaining:
+			pieces.append_array(_subtract(rect, old))
+		remaining = pieces
+		if remaining.is_empty():
+			break
+	return remaining
+
 static func _clean(boxes: Array[GeometryInstance3D]) -> int:
 	var planes: Dictionary = {}
 	var clipped_faces := 0
@@ -48,8 +86,7 @@ static func _clean(boxes: Array[GeometryInstance3D]) -> int:
 		else:
 			continue
 		var bounds: AABB = node.global_transform * AABB(-size * 0.5, size)
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var faces: Array = []
 		var modified := false
 		var written := 0
 		for axis: int in range(3):
@@ -59,26 +96,19 @@ static func _clean(boxes: Array[GeometryInstance3D]) -> int:
 			for side: int in [-1, 1]:
 				var plane: float = bounds.position[axis] if side < 0 else bounds.end[axis]
 				var key := Vector3i(axis, side, roundi(plane / EPSILON))
-				var occupied: Array = planes.get(key, [])
-				var remaining: Array[Rect2] = [face]
-				for old: Rect2 in occupied:
-					var pieces: Array[Rect2] = []
-					for rect: Rect2 in remaining:
-						pieces.append_array(_subtract(rect, old))
-					remaining = pieces
-					if remaining.is_empty():
-						break
-				occupied.append(face)
-				planes[key] = occupied
+				var remaining := _cover_face(planes, key, face)
 				if remaining.size() != 1 or remaining[0] != face:
 					modified = true
 					clipped_faces += 1
-				for rect: Rect2 in remaining:
-					_emit_rect(tool, node.global_transform, axis, side, plane, rect)
-					written += 1
+				faces.append([axis, side, plane, remaining])
+				written += remaining.size()
+		# Only build triangles for clipped meshes; untouched boxes retain their resource.
+		var render_mesh: ArrayMesh
+		if modified and written > 0:
+			render_mesh = _clipped_mesh(node.global_transform, faces)
 		if node is MeshInstance3D:
-			if modified and written > 0:
-				node.mesh = tool.commit()
+			if render_mesh != null:
+				node.mesh = render_mesh
 			else:
 				node.mesh = node.get_meta("unclipped_box")
 			node.visible = not modified or written > 0
@@ -89,12 +119,26 @@ static func _clean(boxes: Array[GeometryInstance3D]) -> int:
 			visual.cast_shadow = node.cast_shadow
 			visual.material_override = (node as CSGBox3D).material
 			node.layers = 0
-			if written > 0:
-				visual.mesh = tool.commit()
+			if render_mesh != null:
+				visual.mesh = render_mesh
 				node.add_child(visual)
 			else:
 				visual.free()
 	return clipped_faces
+# Identical transforms and every exact rect preserve the original vertices,
+# normals, UVs and triangles, including world-space texture coordinates.
+static func _clipped_mesh(transform_: Transform3D, faces: Array) -> ArrayMesh:
+	var key := [transform_, faces]
+	if not _render_meshes.has(key):
+		if _render_meshes.size() >= MESH_CACHE_LIMIT:
+			_render_meshes.clear()
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for face: Array in faces:
+			for rect: Rect2 in face[3]:
+				_emit_rect(tool, transform_, face[0], face[1], face[2], rect)
+		_render_meshes[key] = tool.commit()
+	return _render_meshes[key]
 
 static func _subtract(rect: Rect2, old: Rect2) -> Array[Rect2]:
 	var overlap := rect.intersection(old)

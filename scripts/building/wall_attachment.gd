@@ -5,6 +5,69 @@ const SURFACE := preload("res://scripts/building/base_surface.gd")
 var support: GeometryInstance3D
 var sample_height := 0.0
 
+const CELL_SIZE := 12.0
+static var _buckets: Dictionary = {}
+static var _previous: Dictionary = {}
+var _cell := Vector2i(2147483647, 2147483647)
+
+func _ready() -> void:
+	set_process(false)
+	set_notify_transform(true)
+	if is_instance_valid(support):
+		support.tree_exiting.connect(hide, CONNECT_ONE_SHOT)
+	call_deferred("_sync_cell")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree():
+		_sync_cell()
+
+func _exit_tree() -> void:
+	_remove_cell()
+	_cell = Vector2i(2147483647, 2147483647)
+	_previous.erase(self)
+
+func _remove_cell() -> void:
+	if _buckets.has(_cell):
+		_buckets[_cell].erase(self)
+		if _buckets[_cell].is_empty():
+			_buckets.erase(_cell)
+
+static func _cell_at(point: Vector3) -> Vector2i:
+	return Vector2i(floori(point.x / CELL_SIZE), floori(point.z / CELL_SIZE))
+
+func _sync_cell() -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	var next := _cell_at(global_position)
+	if next != _cell:
+		_remove_cell()
+		_cell = next
+		_buckets.get_or_add(_cell, {})[self] = true
+	_process(0.0)
+	if not SURFACE.outside_fade(global_position):
+		_previous[self] = true
+
+# Only mounts in or leaving the local world-space cutaway need an opacity check.
+static func refresh_near() -> void:
+	if not SURFACE._fade_center.is_finite() or not is_finite(SURFACE._fade_range_sq):
+		return
+	var radius := sqrt(SURFACE._fade_range_sq)
+	var center := SURFACE._fade_center
+	var first := _cell_at(center - Vector3(radius, 0, radius))
+	var last := _cell_at(center + Vector3(radius, 0, radius))
+	var current: Dictionary = {}
+	for x in range(first.x, last.x + 1):
+		for z in range(first.y, last.y + 1):
+			for mount in _buckets.get(Vector2i(x, z), {}):
+				if not SURFACE.outside_fade(mount.global_position):
+					current[mount] = true
+	for mount in _previous:
+		if not current.has(mount):
+			mount._process(0.0)
+	for mount in current:
+		mount._process(0.0)
+	_previous = current
+
 static func mount(parent: Node3D, at: Vector3, normal: Vector3, height: float, aligned := false, search_root: Node3D = null) -> Node3D:
 	var point := parent.to_global(at)
 	var world_normal := (parent.global_basis * normal).normalized()

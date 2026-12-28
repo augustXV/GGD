@@ -298,7 +298,10 @@ func _add_room(parent: Node3D, origin: Vector3, row: int, rect: Rect2, mat_name:
 	tile.mesh = mesh
 	tile.position = Vector3(_mx(rect.get_center().x), 0.005, rect.get_center().y)
 	var kind: String = "bath" if mat_name == "wall_base_medbay_mint" else ("kitchen" if mat_name == "wall_base_mushroom_tile" else ("hall" if mat_name == "wall_base_hallway_teal" else "parquet"))
-	tile.material_override = SURFACE.floor_material(kind)
+	var finish := kind
+	if kind == "parquet":
+		finish = ["parquet", "parquet", "boards", "living"][posmod(hash([_rng.seed, origin, rect.position]),4)]
+	tile.material_override = SURFACE.floor_material(finish)
 	tile.set_meta("audio_surface",kind)
 	tile.add_to_group("audio_floor_tiles")
 	parent.add_child(tile)

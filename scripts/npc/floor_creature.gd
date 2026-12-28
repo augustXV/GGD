@@ -202,6 +202,7 @@ func _hurt(amount: int) -> void:
 	if hp>0:
 		return
 	GameManager.register_kill()
+	if kind=="lift": Armory.reward("lift",global_position+Vector3.RIGHT*0.65,weak)
 	AudioManager.play_at("enemy_death",global_position,-6,20)
 	var id: String = REWARDS[kind]
 	var drop := DROP.new()

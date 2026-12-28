@@ -10,6 +10,8 @@ static func build(root: Node3D) -> void:
 	var slab := P.solid(root,Vector3.DOWN*0.2,Vector3(84,0.4,84))
 	var floor_mesh := P.part(slab,Vector3.ZERO,Vector3(84,0.4,84),GREY)
 	floor_mesh.material_override = P.SURFACE.floor_material("workshop")
+	floor_mesh.visibility_range_end = 0.0
+	floor_mesh.add_to_group("structural_floor_visuals")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4182
 	for s in [-1,1]:

@@ -18,6 +18,7 @@ var glow := 0.0
 var visual: Node3D
 var glass: MeshInstance3D
 var on_material: StandardMaterial3D
+var dim_material: StandardMaterial3D
 static var trigger: BoxShape3D
 
 func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, network: Node, rng: RandomNumberGenerator) -> void:
@@ -29,6 +30,7 @@ func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, netw
 	var roll := rng.randf()
 	state = "normal" if roll<0.52 else ("dim" if roll<0.65 else ("blink" if roll<0.73 else ("burnt" if roll<0.91 else "broken")))
 	if kind=="alarm": state = "normal"
+	elif kind=="tube" and room.has_meta("gallery_axis") and rng.randf()<0.57: state = "burnt"
 	state = grid.changes.get(key,state)
 	tint = Color("ffd299")
 	reach = 5.1
@@ -47,7 +49,8 @@ func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, netw
 	display_name = TITLES[kind]
 	collision_layer = PhysicsManager.TRIGGER_LAYER
 	collision_mask = 0
-	room.add_child(self)
+	# Keep nonblocking interaction triggers out of the navigation bake.
+	grid.add_child(self)
 	global_position = at
 	add_to_group("raid_lamps")
 	if not trigger:
@@ -55,7 +58,7 @@ func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, netw
 		trigger.size = Vector3(0.42,1.35,0.42)
 	var shape := CollisionShape3D.new()
 	shape.shape = trigger
-	shape.position.y = 0.9-position.y
+	shape.position.y = -0.3 if kind=="desk" else (-0.6 if kind=="floor" else -1.5)
 	add_child(shape)
 
 func working() -> bool:
@@ -118,8 +121,12 @@ func refresh(now: float, alarm: bool) -> void:
 	if old<0.2 and glow>0.5 and kind=="tube" and now>0.7:
 		grid.click(global_position)
 	if glass:
-		glass.visible = state not in ["broken","empty"]
-		glass.material_override = on_material if glow>0.2 else grid.dark_glass
+		var show_glass := state not in ["broken","empty"]
+		if glass.visible != show_glass:
+			glass.visible = show_glass
+		var material: Material = on_material if glow>0.6 else (dim_material if glow>0.12 else grid.dark_glass)
+		if glass.material_override != material:
+			glass.material_override = material
 
 func build_visual() -> void:
 	visual = Node3D.new()
@@ -136,8 +143,8 @@ func build_visual() -> void:
 			P.part(visual,Vector3.UP*0.09,Vector3(0.41,0.16,0.41),Color("58634b"))
 		"chandelier":
 			P.part(visual,Vector3.UP*0.23,Vector3(0.05,0.42,0.05),METAL)
-			P.part(visual,Vector3.UP*0.1,Vector3(0.74,0.075,0.74),Color("997e4e"))
-			size = Vector3(0.59,0.17,0.59)
+			P.part(visual,Vector3.UP*0.1,Vector3(0.24,0.13,0.24),Color("997e4e"))
+			size = Vector3(0.68,0.21,0.68)
 		"pendant":
 			P.part(visual,Vector3.UP*0.38,Vector3(0.045,0.7,0.045),METAL)
 			P.part(visual,Vector3.UP*0.18,Vector3(0.44,0.25,0.44),METAL)
@@ -148,6 +155,15 @@ func build_visual() -> void:
 			for x in [-0.12,0,0.12]:
 				P.part(visual,Vector3(x,0,0),Vector3(0.026,0.3,0.36),METAL)
 	glass = P.part(visual,Vector3.ZERO,size,Color("676556"))
+	if kind in ["chandelier","floor","desk","pendant"]:
+		var shade := CylinderMesh.new()
+		shade.radial_segments = 12
+		shade.rings = 1
+		shade.height = size.y
+		shade.top_radius = size.x*(0.5 if kind=="chandelier" else 0.38)
+		shade.bottom_radius = size.x*(0.31 if kind=="chandelier" else 0.58)
+		glass.mesh = shade
 	on_material = grid.material_for(tint)
+	dim_material = grid.material_for(tint.darkened(0.4))
 	refresh(grid.clock,grid.surge)
 

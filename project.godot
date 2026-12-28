@@ -28,6 +28,7 @@ PhysicsManager="*res://scripts/autoload/physics_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 ExpeditionManager="*res://scripts/autoload/expedition_manager.gd"
 BaseEventManager="*res://scripts/autoload/base_event_manager.gd"
+Armory="*res://scripts/autoload/armory.gd"
 
 [display]
 
@@ -256,13 +257,13 @@ sprint={
 
 joypads/ignore_joypad_on_unfocused_application=true
 
-[physics]
-
-3d/physics_engine="Jolt Physics"
-
 [navigation]
 
 3d/merge_rasterizer_cell_scale=0.01
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 

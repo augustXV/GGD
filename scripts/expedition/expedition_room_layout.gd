@@ -35,7 +35,7 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 	elif style == "storage":
 		floor_kind = "storage"
 	elif style in ["ruins", "mold"]:
-		wall_kind = "wall_exp_ruined_soot"
+		wall_kind = "wall_exp_mold" if style == "mold" else ("wall_exp_ruined_dry" if room.get_meta("floor_biome","") == "BETONVOROT_BIOME" else "wall_exp_ruined_soot")
 		floor_kind = "ruins" if style == "ruins" else "bath"
 	elif style == "cold":
 		wall_kind = "wall_base_medbay_mint"

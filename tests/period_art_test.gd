@@ -13,16 +13,22 @@ func _check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	var paths := {}
-	for kind in ["hall","living","parquet","kitchen","bath","cold","workshop","storage","ruins"]:
+	for kind in ["hall","living","parquet","boards","kitchen","bath","cold","workshop","storage","ruins"]:
 		var material := SURFACE.floor_material(kind)
 		var texture := material.get_shader_parameter("floor_texture") as Texture2D
-		_check(texture != null and texture.get_size() == Vector2(512,512), "Floor texture: " + kind)
+		_check(texture != null and texture.get_size() == Vector2(1024,1024) and texture.resource_path.contains("polyhaven/"), "Floor texture: " + kind)
 		if texture != null:
 			paths[texture.resource_path] = true
-	_check(paths.size() == 9, "Nine distinct floor materials")
+		_check(material.get_shader_parameter("has_pbr") and material.get_shader_parameter("floor_normal") is Texture2D and material.get_shader_parameter("floor_roughness") is Texture2D, "PBR floor maps: " + kind)
+		_check(SURFACE.floor_material(kind) == material, "Shared floor: " + kind)
+	_check(paths.size() == 10, "Ten distinct floor materials")
 	for old_name in WallMaterialLibrary.ART:
 		var mat := WallMaterialLibrary.get_material(old_name,false)
-		_check(mat != null and mat.albedo_texture.resource_path.contains("wall_art_"), "Period wall: " + old_name)
+		_check(mat != null and mat.has_meta("pbr_profile") and mat.normal_enabled and mat.roughness_texture != null, "Period wall PBR: " + old_name)
+		var authored := mat.get_meta("authored_albedo") as Texture2D
+		_check(authored != null and authored.resource_path.contains("wall_art_"), "Authored period art retained: " + old_name)
+		var shader := SURFACE.wall_material(old_name,2.5)
+		_check(shader.get_shader_parameter("has_pbr") and shader.get_shader_parameter("detail_normal") is Texture2D, "Wall shader PBR: " + old_name)
 	GameManager.current_floor_id = "54321"
 	var main: Node = load("res://scenes/main_test.tscn").instantiate()
 	get_tree().root.add_child(main)

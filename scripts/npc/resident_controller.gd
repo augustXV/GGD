@@ -178,7 +178,7 @@ func set_work_specialty(specialty: String) -> void:
 	_work_search_left = 0.0
 
 func can_join_expedition() -> bool:
-	return not on_expedition and not rest_requested and fatigue < 75 and not _is_panicking and not _is_transformed and not is_queued_for_deletion() and not BaseEventManager.is_training_busy(self) and BaseEventManager.restricted_reason(self).is_empty()
+	return not has_meta("armory_shift") and not on_expedition and not rest_requested and fatigue < 75 and not _is_panicking and not _is_transformed and not is_queued_for_deletion() and not BaseEventManager.is_training_busy(self) and BaseEventManager.restricted_reason(self).is_empty()
 
 func set_rest_requested(active: bool) -> void:
 	rest_requested = active

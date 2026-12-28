@@ -5,6 +5,9 @@ var is_activated: bool = false
 var memory: Dictionary = {}
 var memory_key: String = ""
 
+var network: Node
+var repaired := false
+var room_count := 1
 var diagnosed := false
 var service: Node3D
 
@@ -17,8 +20,8 @@ func repair_cost(data: ResidentData) -> int:
 func get_prompt_text() -> String:
 	if service != null:
 		return "[SPACE] " + service.prompt("power")
-	if is_activated:
-		return "Аварийный свет включён"
+	if repaired:
+		return "[SPACE] %s свет · отсеков %d" % ["Выключить" if is_activated else "Включить",room_count]
 	var leader := get_tree().get_first_node_in_group("player") as PlayerController
 	var data := leader.resident_data if leader != null else null
 	if not diagnosed and data != null and data.field_skill == "mechanic":
@@ -29,8 +32,8 @@ func interact(_actor: Node3D) -> void:
 	if service != null:
 		service.operate("power", _actor)
 		return
-	if is_activated:
-		EconomyManager.status_message.emit("Аварийный свет уже горит.")
+	if repaired:
+		set_power(not is_activated)
 		return
 	var actor := _actor as PlayerController
 	var data := actor.resident_data if actor != null else null
@@ -43,21 +46,15 @@ func interact(_actor: Node3D) -> void:
 	if not ExpeditionManager.spend_field_resources(cost):
 		EconomyManager.status_message.emit("В грузе нужно %d дет. для ремонта." % cost.parts)
 		return
-	is_activated = true
-	if memory.has("used"):
-		memory.used[memory_key] = true
-	var sector: ExpeditionSector = ExpeditionManager.active_sector
-	var room: ModularRoom = _get_own_room()
-	if sector != null and room != null:
-		sector.light_room_and_neighbors(room)
-	EconomyManager.status_message.emit("Аварийный свет залил отсек. Одержимые щурятся и медленнее.")
+	set_power(true)
+
+func set_power(power: bool) -> void:
+	repaired = true
+	is_activated = power
+	memory.get_or_add("switches",{})[memory_key] = power
+	if memory.has("used"): memory.used[memory_key] = true
+	if network:
+		network.switch(self,power)
+	AudioManager.play_at("machine",global_position,-13,11)
+	EconomyManager.status_message.emit("Освещение %s · отсеков %d" % ["включено" if power else "отключено",room_count])
 	_notify_prompt_updated()
-
-func _get_own_room() -> ModularRoom:
-	var p: Node = get_parent()
-	while p != null:
-		if p is ModularRoom:
-			return p as ModularRoom
-		p = p.get_parent()
-	return null
-

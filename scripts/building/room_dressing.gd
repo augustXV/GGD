@@ -39,7 +39,6 @@ static func prop(parent: Node3D, key: String, center: Vector3, size: Vector3, ya
 	pivot.set_meta("decor_key",key)
 	for mesh: MeshInstance3D in mounted.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh.visibility_range_end = 26.0
 	return pivot
 
 # Only call along walls or beside existing fixtures, never in door approaches.

@@ -48,7 +48,49 @@ func _run() -> void:
 			if normals[i].z > 0.9:
 				area += (vertices[i + 1] - vertices[i]).cross(vertices[i + 2] - vertices[i]).length() * 0.5
 		_check(is_equal_approx(area, 4.0), "Visible non-overlapping half has exact area (4m2)")
+	if clipped != null:
+		var repeated_a := CSGBox3D.new()
+		repeated_a.size = a.size
+		repeated_a.use_collision = true
+		probe.add_child(repeated_a)
+		var repeated_b := CSGBox3D.new()
+		repeated_b.size = b.size
+		repeated_b.position = b.position
+		repeated_b.use_collision = true
+		probe.add_child(repeated_b)
+		var repeat_pair: Array[GeometryInstance3D] = [repeated_a, repeated_b]
+		_check(CLEAN._clean(repeat_pair) == 5 and repeated_b.get_node("CleanRenderFaces").mesh == clipped.mesh, "Exact clipped resource reused with independent colliders")
+	var part := preload("res://scripts/expedition/interior_parts.gd")
+	var solid_a := part.solid(probe,Vector3.ZERO,Vector3(0.6,1.2,0.9))
+	var solid_b := part.solid(probe,Vector3.RIGHT,Vector3(0.6,1.2,0.9))
+	_check(solid_a.get_child(0).shape == solid_b.get_child(0).shape and solid_a.get_child(0) != solid_b.get_child(0), "Static shape resource shared, independent collision nodes kept")
+	var wall_a := SURFACE.wall_visual(Vector3(1.2,2.7,0.2), "wall_shared_concrete_panel")
+	var wall_b := SURFACE.wall_visual(Vector3(1.2,2.7,0.2), "wall_shared_concrete_panel")
+	probe.add_child(wall_a)
+	probe.add_child(wall_b)
+	_check(wall_a.mesh == wall_b.mesh and wall_a.get_node("WallShadowCaster").mesh == wall_a.mesh, "Immutable identical wall and shadow box resources shared")
 	probe.queue_free()
+	# The acceleration structure must return exactly the same pieces as a
+	# brute-force plane scan, including negative coordinates and bucket edges.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5520
+	var planes := {}
+	var prior: Array[Rect2] = []
+	var identical := true
+	var key := Vector3i(1, 1, 0)
+	for i in range(160):
+		var rect := Rect2(Vector2(rng.randi_range(-64,64),rng.randi_range(-64,64)), Vector2(rng.randi_range(1,32),rng.randi_range(1,32)))
+		var expected: Array[Rect2] = [rect]
+		for old: Rect2 in prior:
+			var next: Array[Rect2] = []
+			for piece: Rect2 in expected:
+				next.append_array(CLEAN._subtract(piece, old))
+			expected = next
+			if expected.is_empty():
+				break
+		identical = identical and CLEAN._cover_face(planes, key, rect) == expected
+		prior.append(rect)
+	_check(identical, "Indexed clipping matches brute-force pieces on 160 deterministic negative/positive/boundary rectangles")
 
 	if DisplayServer.get_name() != "headless":
 		await _capture(floor_, Vector3(-3.2, 0, -5.6), "base")

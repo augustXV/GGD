@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ROOMS: Dictionary = {
+	"armory": {"title":"Оружейная", "cost":{"parts":8,"fuel":2}, "module":"motor"},
 	"packing": {"title": "Упаковочная · +4 к грузу", "cost": {"parts": 5}, "module": "mounting_kit"},
 	"washdown": {"title": "Санпропускник · −10 заражения при возврате", "cost": {"parts": 5, "meds": 2}, "module": "filter"},
 	"lounge": {"title": "Гостиная", "cost": {"parts": 3}, "module": "mounting_kit"},
@@ -18,7 +19,7 @@ static func make_interior(kind: String) -> Node3D:
 	var result := Node3D.new()
 	result.name = "Interior_" + kind
 	match kind:
-		"packing":
+		"armory", "packing":
 			_box(result,Vector3(-1.65,1,-1.7),Vector3(1.5,2,0.96),Color.SADDLE_BROWN,"bunker_shelf")
 			_box(result,Vector3(0.65,0.52,-1.7),Vector3(2.65,1.04,1.2),Color.SADDLE_BROWN,"custom_workbench")
 			_box(result,Vector3(0,1.35,-1.7),Vector3(0.84,0.62,0.76),Color.TAN,"bunker_carton")

@@ -1,5 +1,6 @@
 extends RefCounted
 const WALL_VISUAL := preload("res://scripts/building/base_wall_visual.gd")
+const PBR := preload("res://scripts/building/period_pbr.gd")
 const SURFACE_SHADER := preload("res://assets/textures/base_floor.gdshader")
 const WALL_SHADER := preload("res://assets/textures/base_wall.gdshader")
 static var _cache: Dictionary = {}
@@ -26,8 +27,20 @@ static func wall_material_from(source: StandardMaterial3D, height: float, bottom
 	mat.set_shader_parameter("glass_blocks", glass_blocks)
 	if source != null:
 		if source.albedo_texture != null:
-			mat.set_shader_parameter("wall_texture", source.albedo_texture)
+			mat.set_shader_parameter("wall_texture", source.get_meta("authored_albedo", source.albedo_texture))
 		mat.set_shader_parameter("tint", source.albedo_color)
+		if source.has_meta("pbr_profile"):
+			var profile: Array = source.get_meta("pbr_profile")
+			mat.set_shader_parameter("has_pbr", true)
+			mat.set_shader_parameter("detail_texture", source.get_meta("pbr_albedo"))
+			mat.set_shader_parameter("detail_normal", source.normal_texture)
+			mat.set_shader_parameter("detail_roughness", source.roughness_texture)
+			mat.set_shader_parameter("detail_span", profile[1])
+			mat.set_shader_parameter("rough_floor", profile[2])
+			mat.set_shader_parameter("normal_strength", profile[3])
+			mat.set_shader_parameter("photo_mix", source.get_meta("photo_mix", 0.44 if source.albedo_texture != source.get_meta("authored_albedo") else 0.0))
+			mat.set_shader_parameter("organic_wear", source.get_meta("organic_wear", false))
+			mat.set_shader_parameter("wallpaper_print", source.get_meta("wallpaper_print", 0.0))
 	else:
 		mat.set_shader_parameter("tint", Color(0.43, 0.42, 0.37))
 	mat.set_shader_parameter("wall_height", height)
@@ -57,6 +70,7 @@ static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector
 			mat.set_shader_parameter("fade_center", center)
 		if turned:
 			mat.set_shader_parameter("fade_camera", camera_direction)
+	load("res://scripts/building/wall_attachment.gd").refresh_near()
 
 static func _update_fade_range() -> void:
 	# Bound the shader's entire projected segment, including its rounded far end.
@@ -69,8 +83,7 @@ static func outside_fade(point: Vector3) -> bool:
 
 static func wall_visual(size: Vector3, kind: String) -> MeshInstance3D:
 	var visual := WALL_VISUAL.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
+	var mesh := _wall_box(size)
 	visual.mesh = mesh
 	visual.material_override = wall_material(kind, size.y)
 	if kind == "wall_glass_block":
@@ -94,15 +107,21 @@ static func attach_wall_shadow(wall: Node3D, size: Vector3, existing_mesh: BoxMe
 	proxy.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	var mesh := existing_mesh
 	if mesh == null:
-		if not _shadow_meshes.has(size):
-			var shared := BoxMesh.new()
-			shared.size = size
-			_shadow_meshes[size] = shared
-		mesh = _shadow_meshes[size]
+		mesh = _wall_box(size)
 	proxy.mesh = mesh
 	proxy.material_override = _shadow_material
 	wall.add_child(proxy)
 	return proxy
+
+# Wall visuals and shadow proxies are identical immutable boxes of the same size.
+static func _wall_box(size: Vector3) -> BoxMesh:
+	if not _shadow_meshes.has(size):
+		if _shadow_meshes.size() >= 4096:
+			_shadow_meshes.clear()
+		var shared := BoxMesh.new()
+		shared.size = size
+		_shadow_meshes[size] = shared
+	return _shadow_meshes[size]
 
 static func floor_material(kind: String) -> ShaderMaterial:
 	if _cache.has(kind):
@@ -113,6 +132,8 @@ static func floor_material(kind: String) -> ShaderMaterial:
 	if not ResourceLoader.exists(path):
 		path = "res://assets/textures/floors/hall.png"
 	mat.set_shader_parameter("floor_texture", load(path) as Texture2D)
+	mat.set_shader_parameter("slab_edge_texture", preload("res://assets/textures/walls/expedition/wall_art_concrete.png"))
 	mat.set_shader_parameter("tile_span", 4.0 if kind in ["workshop", "storage", "ruins"] else 2.4)
+	PBR.set_floor(mat, kind)
 	_cache[kind] = mat
 	return mat
