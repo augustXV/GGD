@@ -15,12 +15,12 @@ func _capture() -> void:
 	var rig := get_tree().get_first_node_in_group("iso_camera") as IsoCameraRig
 	if rig != null:
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/base_camera_near_" + seed_text + ".png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/base_camera_near_" + seed_text + ".png"))
 		rig.camera.size = 36
 		rig._target_zoom_size = 36
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/base_camera_far_" + seed_text + ".png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/base_camera_far_" + seed_text + ".png"))
 		var floor_node := main.get_node("BuildingManager").get_child(0) as BuildingFloor
 		var query := PhysicsRayQueryParameters3D.create(floor_node.to_global(Vector3(0, 1.8, 10.4)), floor_node.to_global(Vector3(0, 1.8, 11.4)))
 		var hit: Dictionary = floor_node.get_world_3d().direct_space_state.intersect_ray(query)
@@ -34,7 +34,7 @@ func _capture() -> void:
 	camera.make_current()
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/base_overview_" + seed_text + ".png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/base_overview_" + seed_text + ".png"))
 	var selected: ApartmentSlot = null
 	for slot: ApartmentSlot in get_tree().get_nodes_in_group("apartment_slots"):
 		if slot.layout_variant == ("Раздельные комнаты" if seed_text == "12345" else "Проходная кухня") and slot.layout_rooms >= 2:
@@ -50,6 +50,6 @@ func _capture() -> void:
 		camera.make_current()
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/base_detail_" + seed_text + ".png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/base_detail_" + seed_text + ".png"))
 		print("BASE VISUAL: ",seed_text," ",selected.display_name)
 	get_tree().quit()

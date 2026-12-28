@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/base_room_catalog_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+rooms = {
+	"armory": {"title":"Оружейная", "cost":{"parts":8,"fuel":2}, "module":"motor"},
+	"packing": {"title": "Упаковочная · +4 к грузу", "cost": {"parts": 5}, "module": "mounting_kit"},
+	"washdown": {"title": "Санпропускник · −10 заражения при возврате", "cost": {"parts": 5, "meds": 2}, "module": "filter"},
+	"lounge": {"title": "Гостиная", "cost": {"parts": 3}, "module": "mounting_kit"},
+	"isolation": {"title": "Изолятор / карантин", "cost": {"parts": 4, "meds": 2}, "module": "filter"},
+	"laundry": {"title": "Прачечная / сушилка", "cost": {"parts": 3, "fuel": 1}, "module": "motor"},
+	"sewing": {"title": "Швейная", "cost": {"parts": 4}, "module": "motor"},
+	"gear": {"title": "Снаряжательная", "cost": {"parts": 3}, "module": "mounting_kit"},
+	"radio": {"title": "Радиорубка / чертёжная", "cost": {"parts": 5, "fuel": 1}, "module": "motor"},
+	"school": {"title": "Учебная / читальня", "cost": {"parts": 3}, "module": "mounting_kit"},
+	"trade": {"title": "Обменный пункт", "cost": {"parts": 3}, "module": "mounting_kit"},
+	"relic_storage": {"title": "Изолированное хранилище", "cost": {"parts": 5, "meds": 1}, "module": "filter"},
+}

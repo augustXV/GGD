@@ -58,7 +58,7 @@ func _run() -> void:
 	_check(right.is_open and not right.door_mesh.visible and not _world_blocked(right), "Reopening restores passage")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/door_return_camera.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/door_return_camera.png"))
 	print("DOOR RETURN RESULT: ", "OK" if failures == 0 else "FAIL", " (", failures, " failures)")
 	get_tree().quit(failures)
 

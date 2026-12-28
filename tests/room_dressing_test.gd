@@ -83,7 +83,7 @@ func save_preview(focus: Vector3, heading: Vector3, zoom: float, filename: Strin
 	camera.make_current()
 	await frames(5)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/"+filename+".png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/"+filename+".png"))
 	camera.queue_free()
 
 func _run() -> void:

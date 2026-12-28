@@ -110,18 +110,18 @@ func _run() -> void:
 		ui.preview._update_camera()
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/armory_rotated_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y])
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/armory_rotated_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y]))
 	ui.preview.reset_view()
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/armory_bench_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y])
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/armory_bench_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y]))
 	ui.preview.set_exploded(true)
 	await get_tree().create_timer(0.45,true).timeout
 	check(ui.preview.explode_amount>0.95,"Smooth exploded layout")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/armory_exploded_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y])
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/armory_exploded_%dx%d.png" % [DisplayServer.window_get_size().x,DisplayServer.window_get_size().y]))
 	ui.preview.set_exploded(false)
 	await get_tree().create_timer(0.45,true).timeout
 	check(ui.preview.explode_amount<0.05,"Smooth reverse assembly")

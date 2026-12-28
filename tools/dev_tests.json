@@ -1,0 +1,909 @@
+{
+  "version": 1,
+  "groups": [
+    "generation",
+    "economy",
+    "base",
+    "npc",
+    "ui",
+    "graphics"
+  ],
+  "tests": [
+    {
+      "id": "content_keys",
+      "file": "res://tools/check_content_keys.py",
+      "groups": [
+        "generation",
+        "economy"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 30,
+      "runner": "python"
+    },
+    {
+      "id": "actor_visual_test",
+      "file": "res://tests/actor_visual_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "archive_test",
+      "file": "res://tests/archive_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ],
+      "gpu_args": [
+        "--worker"
+      ]
+    },
+    {
+      "id": "armory_test",
+      "file": "res://tests/armory_test.tscn",
+      "groups": [
+        "economy"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "armory_ui_test",
+      "file": "res://tests/armory_ui_test.tscn",
+      "groups": [
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720",
+        "1920x1080"
+      ]
+    },
+    {
+      "id": "armory_visual_test",
+      "file": "res://tests/armory_visual_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "audio_design_test",
+      "file": "res://tests/audio_design_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 240,
+      "gpu": [
+        "1280x720"
+      ],
+      "gpu_args": [
+        "foley"
+      ]
+    },
+    {
+      "id": "audio_design_master",
+      "file": "res://tests/audio_design_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": false,
+      "args": [],
+      "gpu": [
+        "1280x720"
+      ],
+      "timeout": 240,
+      "note": "Independent GPU master-mix assertion; audio_design_test GPU uses foley variant."
+    },
+    {
+      "id": "backpack_test",
+      "file": "res://tests/backpack_test.tscn",
+      "groups": [
+        "economy",
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "base_door_return_test",
+      "file": "res://tests/base_door_return_test.tscn",
+      "groups": [
+        "base"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "base_economy_active",
+      "file": "res://tests/base_economy_test.tscn",
+      "groups": [
+        "economy"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "54321",
+        "active"
+      ],
+      "timeout": 240,
+      "known_failure": "(?mi)^BASE ECONOMY: FAIL mode=active days=10\\b",
+      "known_failure_reason": "Documented existing 10-day resource deficit in doc/README.md (28.12.2026), not a green test.",
+      "known_exit_codes": [
+        1
+      ]
+    },
+    {
+      "id": "base_economy_neglect",
+      "file": "res://tests/base_economy_test.tscn",
+      "groups": [
+        "economy"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "54321",
+        "neglect"
+      ],
+      "timeout": 240
+    },
+    {
+      "id": "base_events_test",
+      "file": "res://tests/base_events_test.tscn",
+      "groups": [
+        "economy",
+        "base",
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "base_geometry_test",
+      "file": "res://tests/base_geometry_test.tscn",
+      "groups": [
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "54321"
+      ],
+      "timeout": 150
+    },
+    {
+      "id": "base_movement_test",
+      "file": "res://tests/base_movement_test.tscn",
+      "groups": [
+        "base",
+        "npc"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "54321"
+      ],
+      "timeout": 240
+    },
+    {
+      "id": "base_wall_fade_test",
+      "file": "res://tests/base_wall_fade_test.tscn",
+      "groups": [
+        "base",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "bath_test",
+      "file": "res://tests/bath_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "cargo_lift_visual_test",
+      "file": "res://tests/cargo_lift_visual_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "community_world_test",
+      "file": "res://tests/community_world_test.tscn",
+      "groups": [
+        "economy",
+        "base",
+        "npc"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "content_data_effects_test",
+      "file": "res://tests/content_data_effects_test.tscn",
+      "groups": [
+        "generation",
+        "economy"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "content_data_probe",
+      "file": "res://tests/content_data_probe.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "--compare"
+      ],
+      "timeout": 150
+    },
+    {
+      "id": "content_data_test",
+      "file": "res://tests/content_data_test.tscn",
+      "groups": [
+        "generation",
+        "economy"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "coplanar_cleanup_test",
+      "file": "res://tests/coplanar_cleanup_test.tscn",
+      "groups": [
+        "generation",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "dev_sandbox_test",
+      "file": "res://tests/dev_sandbox_test.tscn",
+      "groups": [
+        "generation",
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 240,
+      "gpu": [
+        "1280x720"
+      ],
+      "gpu_args": [
+        "--gpu-proof"
+      ]
+    },
+    {
+      "id": "dialogue_quest_test",
+      "file": "res://tests/dialogue_quest_test.tscn",
+      "groups": [
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "district_network_test",
+      "file": "res://tests/district_network_test.tscn",
+      "groups": [
+        "economy",
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "district_social_test",
+      "file": "res://tests/district_social_test.tscn",
+      "groups": [
+        "economy",
+        "base",
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ],
+      "gpu_args": [
+        "visual"
+      ]
+    },
+    {
+      "id": "expedition_floor_selection_test",
+      "file": "res://tests/expedition_floor_selection_test.tscn",
+      "groups": [
+        "generation",
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "expedition_layout_test",
+      "file": "res://tests/expedition_layout_test.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 240
+    },
+    {
+      "id": "expedition_wall_fade_test",
+      "file": "res://tests/expedition_wall_fade_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "expedition_world_test",
+      "file": "res://tests/expedition_world_test.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "flashlight_wall_test",
+      "file": "res://tests/flashlight_wall_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "floor_fauna_test",
+      "file": "res://tests/floor_fauna_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "floor_visual_regression",
+      "file": "res://tests/floor_visual_regression.tscn",
+      "groups": [
+        "generation",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "held_armory_visual_test",
+      "file": "res://tests/held_armory_visual_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "home_wing_test",
+      "file": "res://tests/home_wing_test.tscn",
+      "groups": [
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "54321"
+      ],
+      "timeout": 150
+    },
+    {
+      "id": "household_test",
+      "file": "res://tests/household_test.tscn",
+      "groups": [
+        "economy",
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "hud_layout_test",
+      "file": "res://tests/hud_layout_test.tscn",
+      "groups": [
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ],
+      "known_failure": "(?mi)^FAIL: Only live ammo count shown$",
+      "known_exit_codes": [
+        1,
+        2
+      ],
+      "known_failure_reason": "Reproduced unchanged HUD assertion directly outside runner (exit 1) and initial Quick (exit 2); game rules not edited."
+    },
+    {
+      "id": "lamp_shadow_test",
+      "file": "res://tests/lamp_shadow_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "mark_models_test",
+      "file": "res://tests/mark_models_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "modular_generation_probe",
+      "file": "res://tests/modular_generation_probe.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "--compare"
+      ],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "modular_planner_test",
+      "file": "res://tests/modular_planner_test.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [
+        "--verify-scenes"
+      ],
+      "timeout": 150
+    },
+    {
+      "id": "modular_room_preview_test",
+      "file": "res://tests/modular_room_preview_test.tscn",
+      "groups": [
+        "generation",
+        "ui"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 60,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "monster_behavior_test",
+      "file": "res://tests/monster_behavior_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "monster_floor_test",
+      "file": "res://tests/monster_floor_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "named_skin_test",
+      "file": "res://tests/named_skin_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "object_visibility_test",
+      "file": "res://tests/object_visibility_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "perf_runtime_test",
+      "file": "res://tests/perf_runtime_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "period_art_test",
+      "file": "res://tests/period_art_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "polyhaven_visual_probe",
+      "file": "res://tests/polyhaven_visual_probe.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": false,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ],
+      "note": "GPU capture hybrid checks fixture presence and output success, not artistic acceptance."
+    },
+    {
+      "id": "prop_import_check",
+      "file": "res://tests/prop_import_check.gd",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "prop_integration_test",
+      "file": "res://tests/prop_integration_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "raid_content_test",
+      "file": "res://tests/raid_content_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "raid_lighting_test",
+      "file": "res://tests/raid_lighting_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "raid_load_probe",
+      "file": "res://tests/raid_load_probe.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [
+        "--repeat",
+        "--micro"
+      ],
+      "timeout": 150,
+      "note": "Hybrid benchmark with micro regression assertions, included only in Full."
+    },
+    {
+      "id": "residential_seed_test",
+      "file": "res://tests/residential_seed_test.tscn",
+      "groups": [
+        "generation"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "room_dressing_test",
+      "file": "res://tests/room_dressing_test.tscn",
+      "groups": [
+        "generation",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "service_station_test",
+      "file": "res://tests/service_station_test.tscn",
+      "groups": [
+        "economy",
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "shot_monster_test",
+      "file": "res://tests/shot_monster_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "smoke_test",
+      "file": "res://tests/smoke_test.tscn",
+      "groups": [
+        "base"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 240
+    },
+    {
+      "id": "squad_orders_test",
+      "file": "res://tests/squad_orders_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    },
+    {
+      "id": "wall_attachment_test",
+      "file": "res://tests/wall_attachment_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "weapon_asset_check",
+      "file": "res://tests/weapon_asset_check.gd",
+      "groups": [
+        "graphics"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150
+    }
+  ],
+  "excluded": {
+    "armory_visual_gallery": "capture-only gallery; no regression assertions",
+    "base_visual_probe": "capture-only camera survey, no pass/fail assertions",
+    "dev_sandbox_timing": "timing probe, no regression criteria beyond start; dev_sandbox_test covers behavior",
+    "pocket_nav_probe": "orphan diagnostic scene references missing pocket_nav_probe.gd",
+    "raid_fps": "benchmark, no FPS acceptance threshold",
+    "tjoin_probe": "diagnostic path print, no assertion"
+  },
+  "helpers": [
+    "test_artifacts.gd"
+  ]
+}

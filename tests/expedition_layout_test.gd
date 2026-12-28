@@ -70,6 +70,13 @@ func _run() -> void:
 		check(left==right and left.x==size.x and left.z<=size.z,"Panel span and doorway clearance")
 	check(widths.size()==3,"Three partition thicknesses")
 	var cfg := ExpeditionConfig.new()
+	# Keep the fixture's legacy numeric defaults but use the actual authored scene/recruit pools.
+	var authored := preload("res://data/default_expedition_config.tres")
+	cfg.standard_room_paths = authored.standard_room_paths.duplicate()
+	cfg.unique_room_paths = authored.unique_room_paths.duplicate()
+	cfg.recruit_data_pool = authored.recruit_data_pool.duplicate()
+	cfg.entry_room_path = authored.entry_room_path
+	cfg.nina_data_path = authored.nina_data_path
 	var visited := {}
 	var galleries := 0
 	var profiles: Array = PROFILE.ORDINARY + PROFILE.SPECIAL

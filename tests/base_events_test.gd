@@ -139,7 +139,7 @@ func _run() -> void:
 	_check(warden.events_overlay.root.visible, "Events and politics reachable from actual warden board")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/base_events_ui.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/base_events_ui.png"))
 	warden.events_overlay._close()
 	_check(warden.panel.visible, "Return to board works")
 	print("BASE EVENTS RESULT: ", "OK" if failures == 0 else "FAIL", " (", failures, " failures)")

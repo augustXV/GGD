@@ -82,7 +82,7 @@ func _run() -> void:
 	actor._try_attack()
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/shot_effects_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/shot_effects_preview.png"))
 	check(EconomyManager.get_amount("ammo")==before-1,"One ammo unit per pellet volley")
 	check(wide.hp==100-actor.weapon_config.shot_damage,"All pellets on close target retain configured total damage")
 	check(get_children().any(func(n): return str(n.name).begins_with("ShotEffects")), "Temporary visible flash and impact effects spawned")

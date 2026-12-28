@@ -28,6 +28,7 @@ var quota_progress: int = 0
 var quota_cycle_day: int = 3
 var quota_failures: int = 0
 var quota_active: bool = true
+var _quota_config: EconomyConfig = preload("res://data/default_economy_config.tres")
 
 func load_from_config(cfg: EconomyConfig) -> void:
 	if cfg == null:
@@ -43,6 +44,8 @@ func load_from_config(cfg: EconomyConfig) -> void:
 	storage_bonus = 0
 	module_stock.clear()
 	accounting_bonus = 0
+	_quota_config = cfg
+	quota_cycle_day = cfg.quota_cycle_day
 	quota_target = cfg.start_quota_target
 	quota_progress = 0
 	quota_failures = 0
@@ -140,14 +143,14 @@ func check_quota_day(day: int) -> void:
 	BaseEventManager.record_quota(quota_progress >= quota_target)
 	if quota_progress >= quota_target:
 		quota_failures = 0
-		add_bundle({"food": 3, "fuel": 2})
+		add_bundle(_quota_config.quota_success_reward)
 		status_message.emit("Квота выполнена: блок сохраняет внешнее питание.")
 	else:
 		quota_failures += 1
 		for node: Node in get_tree().get_nodes_in_group("residents"):
 			var resident := node as ResidentController
 			if resident != null and not resident.on_expedition and not bool(resident.get_meta("guest_worker", false)) and not FloorLayout.get_floor_of(resident) is ExpeditionSector:
-				resident.apply_social_deltas(0, -mini(9, quota_failures * 3), 0)
+				resident.apply_social_deltas(0, -mini(_quota_config.quota_failure_sanity_cap, quota_failures * _quota_config.quota_failure_sanity_per_cycle), 0)
 		if quota_failures == 1:
 			status_message.emit("САНКЦИЯ I: внешнее питание отключено. Запущен аварийный дизель.")
 		else:

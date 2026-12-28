@@ -79,7 +79,7 @@ func _run() -> void:
 		var front_delta := _sample(on,a)-_sample(off,a)
 		var back_delta := _sample(on,b)-_sample(off,b)
 		print("LIGHT TEST front=",front_delta," behind=",back_delta)
-		on.save_png("res://.godot/flashlight_occlusion.png")
+		on.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/flashlight_occlusion.png"))
 		check(front_delta > 0.06, "Flashlight actually illuminates near side")
 		check(back_delta < maxf(0.018,front_delta*0.10), "Hidden wall blocks light on far side")
 	fixture.queue_free()
@@ -124,7 +124,7 @@ func _run() -> void:
 					lit_samples += 1
 		print("ACTUAL PLAYER LIGHT max=",best," lit samples=",lit_samples)
 		check(best > 0.06 and lit_samples >= 2, "Real Warden model does not block its own flashlight")
-		on.save_png("res://.godot/flashlight_base_actual.png")
+		on.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/flashlight_base_actual.png"))
 		for resident in residents:
 			resident.set_physics_process(true)
 		player.set_physics_process(true)

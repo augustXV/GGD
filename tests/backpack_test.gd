@@ -75,12 +75,12 @@ func _run() -> void:
 	check(not ExpeditionManager.drop_backpack_item("resource","invalid",actor), "Reject bogus item")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/backpack_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/backpack_preview.png"))
 		get_window().size = Vector2i(800,600)
 		await wait_frames(10)
 		check(overlay.grid.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x and overlay.drop.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y, "Small window grid and controls fit")
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/backpack_800_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/backpack_800_preview.png"))
 	_press(KEY_ESCAPE)
 	check(not get_tree().paused and not overlay.modal.visible, "Close resumes gameplay")
 	var food := EconomyManager.get_amount("food")
@@ -110,7 +110,7 @@ func _run() -> void:
 	check(overlay.drop.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y, "Larger grid controls fit")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/backpack_full_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/backpack_full_preview.png"))
 	_press(KEY_I)
 	ExpeditionManager.evacuate()
 	await wait_frames(5)

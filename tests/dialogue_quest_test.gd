@@ -59,7 +59,7 @@ func _run() -> void:
 	_check_layout(overlay)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/dialogue_1200_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/dialogue_1200_preview.png"))
 	var proceed: Button = overlay.choices_box.get_child(0)
 	if DisplayServer.get_name() == "headless":
 		proceed.pressed.emit()
@@ -84,7 +84,7 @@ func _run() -> void:
 	_check_layout(overlay)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/dialogue_800_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/dialogue_800_preview.png"))
 	DialogueManager.close_dialogue()
 	resident.current_dialogue_id = "lyokha_intro"
 	DialogueManager.start_dialogue("lyokha_intro", resident)

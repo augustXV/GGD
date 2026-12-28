@@ -79,7 +79,7 @@ func _run() -> void:
 		camera.adjust_zoom(-6)
 		await frames(50)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/poveryev.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/poveryev.png"))
 	hall.posts.boss.take_damage(150)
 	check(hall.posts.boss.hp==105,"Arm protected")
 	leader.global_position = hall.to_global(Vector3(0,0.05,5))
@@ -141,7 +141,7 @@ func _run() -> void:
 		cam.fov = 35
 		cam.make_current()
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/zavhoznik.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/zavhoznik.png"))
 		cam.queue_free()
 	bug.parcel.hide()
 	leader.global_position = bug.global_position + Vector3.RIGHT

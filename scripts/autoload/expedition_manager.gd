@@ -297,7 +297,7 @@ func get_secret_profile() -> Dictionary:
 		"rooms_max": config.secret_max_rooms,
 	}
 
-func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = [], include_warden: bool = true, destination_number: String = "", destination_title: String = "", auto_fill_roster: bool = true) -> bool:
+func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = [], include_warden: bool = true, destination_number: String = "", destination_title: String = "", auto_fill_roster: bool = true, seed_override: int = 0) -> bool:
 	if GameManager.current_phase != GameManager.Phase.DAY:
 		EconomyManager.status_message.emit("Вылазки возможны только в дневной фазе.")
 		return false
@@ -362,6 +362,8 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 		return true
 	var memory := get_floor_state(current_destination)
 	var floor_seed: int = int(destination_number) if not destination_number.is_empty() else (int(GameManager.current_floor_id) + 90001 if profile_id == "secret" else 0)
+	if seed_override != 0:
+		floor_seed = seed_override
 	if not current_destination.is_empty():
 		memory["visits"] = int(memory.get("visits", 0)) + 1
 		memory["changed_today"] = int(memory.get("last_day", 0)) > 0 and int(memory.last_day) != GameManager.current_day and posmod(floor_seed + GameManager.current_day, 3) == 0

@@ -97,6 +97,6 @@ func _run() -> void:
 		print("LAMP CUBE simultaneous 14 front=",front," behind=",behind)
 		check(front>0.06,"Fourteen active lights illuminate near side")
 		check(behind<maxf(0.025,front*0.12),"Fourteen active lights do not leak through hidden wall")
-		on_all.save_png("res://.godot/lamp_cube_occlusion_14.png")
+		on_all.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/lamp_cube_occlusion_14.png"))
 	print("LAMP SHADOW RESULT ",failures)
 	get_tree().quit(failures)

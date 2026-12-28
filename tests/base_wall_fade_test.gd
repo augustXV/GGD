@@ -46,7 +46,7 @@ func _run() -> void:
 	_check(wall.call("opacity_at", low) > 0.95, "Wall base remains visible")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/wall_occlusion_corner.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/wall_occlusion_corner.png"))
 
 	player.global_position = Vector3(0, 0.4, 10.2)
 	await _wait_frames(30)
@@ -60,7 +60,7 @@ func _run() -> void:
 	_check(not player.get_world_3d().direct_space_state.intersect_ray(query).is_empty(), "Full-height collision preserved")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/wall_occlusion_near.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/wall_occlusion_near.png"))
 
 	player.global_position = Vector3(0, 0.4, -10.2)
 	await _wait_frames(30)

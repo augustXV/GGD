@@ -38,7 +38,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await frames(50)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/landing.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/landing.png"))
 	for direction in [1,-1]:
 		for step in 140:
 			leader.velocity = landing.global_basis * Vector3(0,-1,direction*3)

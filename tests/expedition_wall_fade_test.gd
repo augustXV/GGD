@@ -77,12 +77,12 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var near := get_viewport().get_texture().get_image()
-		near.save_png("res://.godot/exp_wall_near.png")
+		near.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/exp_wall_near.png"))
 		SURFACE.update_wall_fade(focus + Vector3(1000, 0, 1000), direction)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var far := get_viewport().get_texture().get_image()
-		far.save_png("res://.godot/exp_wall_opaque.png")
+		far.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/exp_wall_opaque.png"))
 		_check(near.get_data() != far.get_data(), "Actual renderer changes wall appearance")
 	print("EXPEDITION WALL FADE: ", "OK" if failures == 0 else "FAIL", " | failures=", failures)
 	get_tree().quit(failures)

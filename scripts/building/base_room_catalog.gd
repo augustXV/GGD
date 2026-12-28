@@ -1,21 +1,10 @@
 extends RefCounted
 
+const DATA := preload("res://data/base_room_catalog_data.tres")
+
 const D := preload("res://scripts/building/room_dressing.gd")
 
-const ROOMS: Dictionary = {
-	"armory": {"title":"Оружейная", "cost":{"parts":8,"fuel":2}, "module":"motor"},
-	"packing": {"title": "Упаковочная · +4 к грузу", "cost": {"parts": 5}, "module": "mounting_kit"},
-	"washdown": {"title": "Санпропускник · −10 заражения при возврате", "cost": {"parts": 5, "meds": 2}, "module": "filter"},
-	"lounge": {"title": "Гостиная", "cost": {"parts": 3}, "module": "mounting_kit"},
-	"isolation": {"title": "Изолятор / карантин", "cost": {"parts": 4, "meds": 2}, "module": "filter"},
-	"laundry": {"title": "Прачечная / сушилка", "cost": {"parts": 3, "fuel": 1}, "module": "motor"},
-	"sewing": {"title": "Швейная", "cost": {"parts": 4}, "module": "motor"},
-	"gear": {"title": "Снаряжательная", "cost": {"parts": 3}, "module": "mounting_kit"},
-	"radio": {"title": "Радиорубка / чертёжная", "cost": {"parts": 5, "fuel": 1}, "module": "motor"},
-	"school": {"title": "Учебная / читальня", "cost": {"parts": 3}, "module": "mounting_kit"},
-	"trade": {"title": "Обменный пункт", "cost": {"parts": 3}, "module": "mounting_kit"},
-	"relic_storage": {"title": "Изолированное хранилище", "cost": {"parts": 5, "meds": 1}, "module": "filter"},
-}
+static var ROOMS: Dictionary = DATA.rooms
 
 static func dress_station(shape: CSGBox3D, model: String, index: int) -> void:
 	var top := Vector3.UP*shape.size.y*0.5

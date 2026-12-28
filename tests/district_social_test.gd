@@ -116,7 +116,7 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("visual") and DisplayServer.get_name() != "headless":
 		await frames(10)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/district_overlay_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/district_overlay_preview.png"))
 		get_tree().quit(1 if failures > 0 else 0)
 		return
 	overlay.district_overlay.root.hide()

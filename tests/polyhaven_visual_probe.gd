@@ -16,7 +16,7 @@ func capture(rig: IsoCameraRig, zoom: float, label: String) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	if image.save_png("res://.godot/polyhaven_" + label + ".png") != OK:
+	if image.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/polyhaven_" + label + ".png")) != OK:
 		failures += 1
 	print("CAPTURE ", label, " zoom=", zoom)
 

@@ -66,7 +66,7 @@ func _run() -> void:
 			i += 1
 		await wait_frames(50)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/characters_base_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/characters_base_preview.png"))
 	var base_map := player.get_parent()
 	var enemy := load("res://scenes/enemy_possessed.tscn").instantiate() as PossessedEnemy
 	base_map.add_child(enemy)
@@ -97,7 +97,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await wait_frames(15)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/characters_enemies_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/characters_enemies_preview.png"))
 	for npc in enemies:
 		npc.queue_free()
 	EconomyManager.add_resource("fuel", 30)
@@ -122,7 +122,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await wait_frames(40)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/characters_raid_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/characters_raid_preview.png"))
 	ExpeditionManager.evacuate()
 	await wait_frames(2)
 	print("ACTOR VISUAL RESULT: ", failed, " failures")

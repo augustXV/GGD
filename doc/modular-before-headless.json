@@ -1,0 +1,167 @@
+[
+	{
+		"connected": 54,
+		"fill_usec": 490873,
+		"first_draw_usec": -1,
+		"generator": {
+			"candidate_instances": 29,
+			"filter_instances": 3,
+			"instantiate_usec": 2071,
+			"mixed_plan_assembly_usec": 7258
+		},
+		"lap": 0,
+		"meshes": 18230,
+		"nav_polys": 6659,
+		"nodes": 37503,
+		"ready_usec": 765399,
+		"signature": "ba28161bbcf57b2ea7e40ffe7ca903d224e6e3b24a821d9b197d618304eed2cf",
+		"sockets": 95,
+		"stats": {
+			"active_factions": [
+				"player",
+				"mutants",
+				"santekh",
+				"liquidators"
+			],
+			"altered_section": "",
+			"biome": "RESIDENTIAL",
+			"cells_count": 26,
+			"coplanar_faces_removed": 1748,
+			"exit_routes": 22,
+			"floor_fauna": [
+				"workers",
+				"woodlouse"
+			],
+			"has_recruit": false,
+			"indoor_patrols": 4,
+			"landmark": "",
+			"lore_monsters": 1,
+			"patrols": 5,
+			"room_styles": {
+				"apartments": 8,
+				"atrium": 1,
+				"gallery": 9,
+				"service": 3,
+				"workshop": 1
+			},
+			"rooms_count": 23,
+			"route_branches": 5,
+			"route_depth": 6,
+			"route_loops": 5,
+			"scale_multiplier": 0.93,
+			"shifted_links": 0,
+			"unique_faction_hub": ""
+		},
+		"sync_usec": 556341
+	},
+	{
+		"connected": 54,
+		"fill_usec": 400475,
+		"first_draw_usec": -1,
+		"generator": {
+			"candidate_instances": 29,
+			"filter_instances": 3,
+			"instantiate_usec": 1608,
+			"mixed_plan_assembly_usec": 6120
+		},
+		"lap": 1,
+		"meshes": 18230,
+		"nav_polys": 6659,
+		"nodes": 37503,
+		"ready_usec": 634330,
+		"signature": "ba28161bbcf57b2ea7e40ffe7ca903d224e6e3b24a821d9b197d618304eed2cf",
+		"sockets": 95,
+		"stats": {
+			"active_factions": [
+				"player",
+				"mutants",
+				"santekh",
+				"liquidators"
+			],
+			"altered_section": "",
+			"biome": "RESIDENTIAL",
+			"cells_count": 26,
+			"coplanar_faces_removed": 1748,
+			"exit_routes": 22,
+			"floor_fauna": [
+				"workers",
+				"woodlouse"
+			],
+			"has_recruit": false,
+			"indoor_patrols": 4,
+			"landmark": "",
+			"lore_monsters": 1,
+			"patrols": 5,
+			"room_styles": {
+				"apartments": 8,
+				"atrium": 1,
+				"gallery": 9,
+				"service": 3,
+				"workshop": 1
+			},
+			"rooms_count": 23,
+			"route_branches": 5,
+			"route_depth": 6,
+			"route_loops": 5,
+			"scale_multiplier": 0.93,
+			"shifted_links": 0,
+			"unique_faction_hub": ""
+		},
+		"sync_usec": 438399
+	},
+	{
+		"connected": 54,
+		"fill_usec": 401952,
+		"first_draw_usec": -1,
+		"generator": {
+			"candidate_instances": 29,
+			"filter_instances": 3,
+			"instantiate_usec": 1745,
+			"mixed_plan_assembly_usec": 6736
+		},
+		"lap": 2,
+		"meshes": 18230,
+		"nav_polys": 6659,
+		"nodes": 37503,
+		"ready_usec": 648526,
+		"signature": "ba28161bbcf57b2ea7e40ffe7ca903d224e6e3b24a821d9b197d618304eed2cf",
+		"sockets": 95,
+		"stats": {
+			"active_factions": [
+				"player",
+				"mutants",
+				"santekh",
+				"liquidators"
+			],
+			"altered_section": "",
+			"biome": "RESIDENTIAL",
+			"cells_count": 26,
+			"coplanar_faces_removed": 1748,
+			"exit_routes": 22,
+			"floor_fauna": [
+				"workers",
+				"woodlouse"
+			],
+			"has_recruit": false,
+			"indoor_patrols": 4,
+			"landmark": "",
+			"lore_monsters": 1,
+			"patrols": 5,
+			"room_styles": {
+				"apartments": 8,
+				"atrium": 1,
+				"gallery": 9,
+				"service": 3,
+				"workshop": 1
+			},
+			"rooms_count": 23,
+			"route_branches": 5,
+			"route_depth": 6,
+			"route_loops": 5,
+			"scale_multiplier": 0.93,
+			"shifted_links": 0,
+			"unique_faction_hub": ""
+		},
+		"sync_usec": 443448
+	}
+]

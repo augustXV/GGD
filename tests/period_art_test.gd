@@ -60,7 +60,7 @@ func _run() -> void:
 			SURFACE.update_wall_fade(Vector3(10000,0,10000),camera.global_basis.z)
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("res://.godot/period_base_glass.png")
+			get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/period_base_glass.png"))
 	var stall_root := Node3D.new()
 	stall_root.position = Vector3(300,0,300)
 	add_child(stall_root)

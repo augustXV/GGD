@@ -55,7 +55,7 @@ func _run() -> void:
 		observer.global_position = service.work_position() + Vector3.UP * 0.3
 		await _wait(60)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/home_wing_visual.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/home_wing_visual.png"))
 		get_tree().quit(failures)
 		return
 	for person in get_tree().get_nodes_in_group("residents"):

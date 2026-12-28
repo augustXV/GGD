@@ -59,6 +59,6 @@ func _ready() -> void:
 	for frame in 12:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/armory_visual_gallery.png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/armory_visual_gallery.png"))
 	print("ARMORY GALLERY: screenshot saved")
 	get_tree().quit(0)

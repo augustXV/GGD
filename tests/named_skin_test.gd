@@ -58,6 +58,6 @@ func _run() -> void:
 		for i in range(12):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/named_skin_contact_sheet.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/named_skin_contact_sheet.png"))
 	print("NAMED SKINS RESULT: ", keys.size(), " unique, ", failures, " failures")
 	get_tree().quit(failures)

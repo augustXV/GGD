@@ -69,7 +69,7 @@ func _run() -> void:
 				check(fixture.glow>0.0 and grid.pool.any(func(light: OmniLight3D) -> bool: return light.visible and light.global_position.distance_to(fixture.global_position-Vector3.UP*0.12)<0.02),"Actual pooled light stays on at zoom %s" % zoom)
 				if DisplayServer.get_name()!="headless":
 					await RenderingServer.frame_post_draw
-					get_viewport().get_texture().get_image().save_png("res://.godot/lamp_close_fix_%s.png" % int(zoom))
+					get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/lamp_close_fix_%s.png" % int(zoom)))
 			var original_source := grid.assigned.get(fixture) as OmniLight3D
 			check(original_source != null,"Fixture retains its light slot")
 			actor.global_position += rig.camera.global_basis.x*0.5
@@ -80,7 +80,7 @@ func _run() -> void:
 			rig._target_zoom_size = initial_target
 			if DisplayServer.get_name()!="headless":
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("res://.godot/lights_flat.png")
+				get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/lights_flat.png"))
 			var bag := BaseEventManager.carried_items
 			fixture.interact(actor)
 			check(bag.get("light_bulb",0)==1 and fixture.glow==0,"Unscrew")

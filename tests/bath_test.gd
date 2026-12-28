@@ -84,12 +84,12 @@ func _run() -> void:
 		camera.make_current()
 		await frames(5)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/beton_bath.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/beton_bath.png"))
 		camera.position = Vector3(-0.2,2.3,11.8)
 		camera.look_at(hall.to_global(Vector3(-4,1,7.3)))
 		await frames(3)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/markovye.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/markovye.png"))
 		camera.queue_free()
 	await use("pay")
 	check(hall.memory.get("bath_paid",false) and not hall.hostile,"Paid passage")

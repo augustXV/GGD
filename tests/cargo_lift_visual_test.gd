@@ -49,7 +49,7 @@ func capture(lift: Node3D, front: Vector3, label: String) -> void:
 	await frames(5)
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	check(image.save_png("res://.godot/" + label + ".png") == OK, "Capture " + label)
+	check(image.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/" + label + ".png")) == OK, "Capture " + label)
 	camera.queue_free()
 
 func _run() -> void:

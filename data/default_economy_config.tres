@@ -11,3 +11,8 @@ start_meds = 6
 start_ammo = 10
 base_storage_cap = 30
 start_quota_target = 16
+
+quota_cycle_day = 3
+quota_success_reward = {"food": 3, "fuel": 2}
+quota_failure_sanity_per_cycle = 3
+quota_failure_sanity_cap = 9

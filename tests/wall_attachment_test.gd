@@ -82,12 +82,12 @@ func _run() -> void:
 			SURFACE.update_wall_fade(point + Vector3(60,0,60), fixed.global_basis.z)
 			await frames(3)
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("res://.godot/passage_plaque_preview.png")
+			get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/passage_plaque_preview.png"))
 			SURFACE.update_wall_fade(Vector3(point.x, plaque.support.global_position.y - plaque.support.size.y * 0.5 + 0.4, point.z), fixed.global_basis.z)
 			await frames(3)
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			check(not plaque.visible, "Plaque actually hidden in renderer")
-			get_viewport().get_texture().get_image().save_png("res://.godot/passage_plaque_hidden.png")
+			get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/passage_plaque_hidden.png"))
 	print("WALL ATTACHMENT RESULT: ", failures)
 	get_tree().quit(failures)

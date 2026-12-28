@@ -133,7 +133,7 @@ func _capture(floor_: BuildingFloor, target: Vector3, label: String) -> void:
 		SURFACE.update_wall_fade(target + Vector3(1000, 0, 1000), direction)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/coplanar_%s_%d.png" % [label, i])
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/coplanar_%s_%d.png" % [label, i]))
 	camera.queue_free()
 	floor_.set_process(true)
 

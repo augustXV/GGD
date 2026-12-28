@@ -160,7 +160,7 @@ func _capture_mix(actor: PlayerController) -> void:
 		peak=maxf(peak,absf(sample));squares+=sample*sample
 	var rms:=sqrt(squares/maxf(1.0,float(bytes.size())/2.0))
 	var target:=ProjectSettings.globalize_path("res://.godot/audio_mix_preview.wav")
-	var err:=clip.save_to_wav(target)
+	var err:=clip.save_to_wav(preload("res://tests/test_artifacts.gd").path(target))
 	check(err==OK and clip.get_length()>10.0 and rms>0.005 and peak<0.997,"Real master capture: %.1fs, peak %.1f dBFS, RMS %.1f dBFS" % [clip.get_length(),linear_to_db(peak),linear_to_db(rms)])
 func _capture_foley(actor: PlayerController) -> void:
 	var recorder:=AudioEffectRecord.new()
@@ -186,5 +186,5 @@ func _capture_foley(actor: PlayerController) -> void:
 	var bytes:=clip.data
 	for i in range(0,bytes.size(),2):
 		peak=maxf(peak,absf(float(bytes.decode_s16(i)))/32768.0)
-	var result:=clip.save_to_wav(ProjectSettings.globalize_path("res://.godot/step_shot_preview.wav"))
+	var result:=clip.save_to_wav(preload("res://tests/test_artifacts.gd").path(ProjectSettings.globalize_path("res://.godot/step_shot_preview.wav")))
 	check(result==OK and clip.get_length()>7.0 and peak<0.997,"Foley capture: %.1fs peak %.1f dBFS" % [clip.get_length(),linear_to_db(peak)])
