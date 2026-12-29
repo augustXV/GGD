@@ -13,6 +13,53 @@ static var _fade_camera := Vector3.INF
 static var _fade_range_sq := INF
 static var _shadow_material: StandardMaterial3D
 static var _shadow_meshes: Dictionary = {}
+static var _pilot_shader_prepared := false
+
+# Approved V2 is the default. Keep the explicit original and historic V1
+# comparisons, with A taking precedence over V2, then V1 if flags conflict.
+static func residential_art_version(args: PackedStringArray) -> int:
+	if "--residential-art-original" in args:
+		return 0
+	if "--residential-art-pilot-v2" in args:
+		return 2
+	if "--residential-art-pilot-v1" in args or "--residential-art-pilot" in args:
+		return 1
+	return 2
+
+# Compile the selected branch once, retaining the same shared Shader identity
+# for fade and coplanar checks. Per-instance palettes are still residential-only.
+static func _prepare_pilot_shader() -> void:
+	if _pilot_shader_prepared:
+		return
+	_pilot_shader_prepared = true
+	var version := residential_art_version(OS.get_cmdline_user_args())
+	if version > 0:
+		var floor_shader: Shader = SURFACE_SHADER
+		var wall_shader: Shader = WALL_SHADER
+		var defines := "#define RESIDENTIAL_PILOT\n"
+		if version == 2:
+			defines += "#define RESIDENTIAL_PILOT_V2\n"
+		floor_shader.code = defines + floor_shader.code
+		wall_shader.code = defines + wall_shader.code
+
+
+# An authored StandardMaterial3D source may disappear after conversion to a
+# fade ShaderMaterial. Keep all live fade materials in _walls, because
+# update_wall_fade() broadcasts its uniforms through this dictionary.
+# A dead source and exactly two references (cache + this local variable)
+# prove the generated material cannot be reused or attached to a wall.
+static func prune_unused_wall_materials() -> int:
+	var removed := 0
+	for key in _walls.keys():
+		var source_id := int(str(key).get_slice(":",0))
+		if source_id==0 or is_instance_id_valid(source_id):
+			continue
+		var material: ShaderMaterial = _walls[key]
+		if material==null or material.get_reference_count()==2:
+			_walls.erase(key)
+			removed += 1
+	return removed
+
 
 static func wall_material(kind: String, height: float) -> ShaderMaterial:
 	if kind == "wall_glass_block":
@@ -20,6 +67,7 @@ static func wall_material(kind: String, height: float) -> ShaderMaterial:
 	return wall_material_from(WallMaterialLibrary.get_material(kind, false), height)
 
 static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false) -> ShaderMaterial:
+	_prepare_pilot_shader()
 	var key: String = "%s:%.2f:%.2f:%s" % [source.get_instance_id() if source != null else 0, height, bottom, glass_blocks]
 	if _walls.has(key):
 		return _walls[key]
@@ -133,6 +181,7 @@ static func _wall_box(size: Vector3) -> BoxMesh:
 	return _shadow_meshes[size]
 
 static func floor_material(kind: String) -> ShaderMaterial:
+	_prepare_pilot_shader()
 	if _cache.has(kind):
 		return _cache[kind]
 	var mat := ShaderMaterial.new()

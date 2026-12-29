@@ -26,6 +26,8 @@ var generator: ExpeditionGenerator = null
 var nav_region: NavigationRegion3D = null
 var generation_stats: Dictionary = {}
 var fill_usec: int = 0
+var fill_stage_usec: Dictionary = {}
+var decor_batch_stats: Dictionary = {}
 var floor_memory: Dictionary = {}
 var lighting: Node3D
 var _floor_rng := RandomNumberGenerator.new()
@@ -84,6 +86,13 @@ var service: SERVICE
 var _tick_acc: float = 0.0
 
 func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT", floor_seed: int = 0) -> void:
+	# The new sector is built synchronously. Do not send transient visibility/CSG
+	# updates to the renderer while lighting and wall cleanup are still replacing
+	# geometry. Restore the root before returning or starting any visible test.
+	# Never alter an existing sector or a caller's intentionally hidden root.
+	var stage_visibility := visible and get_child_count() == 0 and not "--visible-sector-build" in OS.get_cmdline_user_args()
+	if stage_visibility:
+		hide()
 	sector_kind = kind
 	expedition_config = cfg
 	biome_id = target_biome
@@ -114,12 +123,18 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	_configure_generator_pools()
 	nav_region.add_child(generator)
 
+	var t_generation := Time.get_ticks_usec()
 	generation_stats = generator.generate_floor(biome_id, floor_seed)
+	fill_stage_usec["generation"] = Time.get_ticks_usec()-t_generation
 	var fill_start := Time.get_ticks_usec()
 	generation_stats["biome"] = biome_id
 	_mark_community_rooms()
+	var t_rooms := Time.get_ticks_usec()
 	_configure_rooms(floor_seed)
+	fill_stage_usec["rooms"] = Time.get_ticks_usec()-t_rooms
+	var t_shift := Time.get_ticks_usec()
 	generation_stats["shifted_links"] = ROOM_LAYOUT.INNER.shift_links(_get_non_entry_rooms(),floor_seed,self)
+	fill_stage_usec["shift"] = Time.get_ticks_usec()-t_shift
 	var modules := _get_all_modular_rooms()
 	passages = preload("res://scripts/expedition/block_passages.gd").build(self,modules,floor_seed)
 	generation_stats["passages"] = passages.size()
@@ -151,8 +166,12 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 				var end: Vector3 = bay.to_global(Vector3(18.2,0,7.8))
 				zones.append(Rect2(Vector2(start.x,start.z),Vector2(end.x-start.x,end.z-start.z)).abs())
 		sight_rooms[module] = zones
+	var t_fade := Time.get_ticks_usec()
 	_enable_wall_fade()
+	fill_stage_usec["fade"] = Time.get_ticks_usec()-t_fade
+	var t_coplanar := Time.get_ticks_usec()
 	generation_stats["coplanar_faces_removed"] = preload("res://scripts/building/coplanar_face_cleanup.gd").expedition(_get_all_modular_rooms())
+	fill_stage_usec["coplanar"] = Time.get_ticks_usec()-t_coplanar
 	_setup_entry_and_rooms()
 	service = SERVICE.new()
 	_entry_room.add_child(service)
@@ -173,7 +192,17 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	_place_patrols(floor_seed)
 	lighting = preload("res://scripts/expedition/raid_lighting.gd").new()
 	add_child(lighting)
+	var t_lighting := Time.get_ticks_usec()
 	lighting.install(self,floor_seed)
+	fill_stage_usec["lighting"] = Time.get_ticks_usec()-t_lighting
+	preload("res://scripts/expedition/residential_art_pilot.gd").apply(_get_all_modular_rooms())
+	var reveal_start := Time.get_ticks_usec()
+	if stage_visibility:
+		show()
+	fill_stage_usec["reveal"] = Time.get_ticks_usec()-reveal_start
+	# The optional batching experiment inspects is_visible_in_tree().
+	if "--room-batching" in OS.get_cmdline_user_args() and not "--no-room-batching" in OS.get_cmdline_user_args():
+		decor_batch_stats = preload("res://scripts/expedition/static_decor_batch.gd").apply(_get_all_modular_rooms())
 	fill_usec = Time.get_ticks_usec() - fill_start
 
 func _place_patrols(floor_seed: int) -> void:

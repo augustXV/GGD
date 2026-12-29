@@ -15,6 +15,13 @@ uniform float normal_strength = 0.3;
 uniform float rough_floor = 0.75;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool glass_blocks = false;
+// Opt-in local finish, never changes alpha, emission, or shadow proxies.
+#ifdef RESIDENTIAL_PILOT
+instance uniform vec4 residential_palette = vec4(1.0, 1.0, 1.0, 0.0);
+#endif
+#ifdef RESIDENTIAL_PILOT_V2
+instance uniform vec4 residential_finish = vec4(0.0);
+#endif
 uniform float wall_height = 2.5;
 uniform float wall_bottom = 0.0;
 uniform vec4 room_clip = vec4(0.0);
@@ -75,8 +82,42 @@ void fragment() {
 			float diamond = 1.0 - smoothstep(0.012, 0.035 + aa, abs(q.x + q.y - 0.33));
 			float centre = 1.0 - smoothstep(0.032, 0.064 + aa, length(q));
 			float ink = (diamond + centre * 0.75) * (1.0 - smoothstep(0.08, 0.23, aa));
+#ifdef RESIDENTIAL_PILOT_V2
+			// The more worn sage wallpaper uses a quiet stripe instead of
+			// repeating the same diamond print in every apartment.
+			if (residential_finish.x == 1.0 && residential_finish.z > 0.5) {
+				float line = 1.0 - smoothstep(0.035,0.105 + aa,abs(fract(grid.x*0.72)-0.5));
+				ink = line * 0.72 * (1.0 - smoothstep(0.08,0.23,aa));
+			}
+#endif
+			#ifdef RESIDENTIAL_PILOT
+			ALBEDO *= 1.0 - 0.28 * clamp(ink, 0.0, 1.0) * smoothstep(0.12, 0.33, grain) * (1.0 - 0.38 * residential_palette.w);
+#else
 			ALBEDO *= 1.0 - 0.28 * clamp(ink, 0.0, 1.0) * smoothstep(0.12, 0.33, grain);
+#endif
 		}
+#ifdef RESIDENTIAL_PILOT
+		if (residential_palette.w > 0.0 && axis.y < 0.5) {
+            // Patchy capillary damp at the foot of the wall, using the existing
+            // photographed grain instead of another texture/noise sample.
+            float lower = 1.0 - smoothstep(0.08, 0.48 + 0.48 * grain, local_pos.y + wall_height * 0.5);
+            float stain = lower * smoothstep(0.24, 0.78, 1.0 - grain) * residential_palette.w;
+            ALBEDO *= residential_palette.rgb * mix(vec3(1.0), vec3(0.58, 0.70, 0.61), stain);
+            ROUGHNESS = mix(ROUGHNESS, 0.69, stain * 0.4);
+#ifdef RESIDENTIAL_PILOT_V2
+			// Baseboard/washed lower paint is a colour finish only. Avoid
+			// lintels and glass; the actual fade and geometry remain identical.
+			if (wall_bottom < 0.10 && residential_finish.x > 0.0 && residential_finish.x < 2.5) {
+				float h = local_pos.y + wall_height * 0.5;
+				float trim = 1.0 - smoothstep(0.115, 0.165, h);
+				vec3 board = residential_finish.x < 1.5 ? vec3(0.20,0.135,0.085) : vec3(0.11,0.19,0.19);
+				ALBEDO = mix(ALBEDO, board * mix(0.82,1.18,grain), trim * 0.84);
+				float rub = smoothstep(0.15,0.25,h) * (1.0-smoothstep(0.35,0.80,h));
+				ALBEDO *= 1.0 + rub * smoothstep(0.35,0.72,grain) * residential_finish.y * 0.13;
+			}
+#endif
+        }
+#endif
 		if (organic_wear) {
 			float damp = smoothstep(0.2, 0.75, 1.0 - grain) * (0.4 + 0.6 * sin(detail_uv.x * 2.3 + sin(detail_uv.y * 4.0)) * sin(detail_uv.x * 2.3 + sin(detail_uv.y * 4.0)));
 			ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.55, 0.84, 0.55), damp * 0.72);

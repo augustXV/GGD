@@ -115,6 +115,7 @@ func _run() -> void:
 		if i == 0 or i == 11:
 			sector.floor_memory = {"has_service": true, "used": {}, "rescued": {}}
 		sector.build("shallow", cfg, biome, seed)
+		check(sector.visible and sector.is_visible_in_tree(), "Complete sector is visible before the first frame")
 		await wait_frames(10)
 		var start := Time.get_ticks_msec()
 		while sector.nav_region.is_baking() and Time.get_ticks_msec() - start < 16000:

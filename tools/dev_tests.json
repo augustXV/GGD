@@ -798,6 +798,35 @@
       ]
     },
     {
+      "id": "raid_lighting_refresh_test",
+      "file": "res://tests/raid_lighting_refresh_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "raid_material_cache_test",
+      "file": "res://tests/raid_material_cache_test.tscn",
+      "groups": [
+        "generation",
+        "graphics"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
       "id": "raid_lighting_test",
       "file": "res://tests/raid_lighting_test.tscn",
       "groups": [
@@ -902,6 +931,32 @@
       "timeout": 150
     },
     {
+      "id": "residential_art_pilot_test",
+      "file": "res://tests/residential_art_pilot_test.tscn",
+      "groups": ["graphics"],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": ["1280x720"]
+    },
+    {
+      "id": "static_decor_batch_test",
+      "file": "res://tests/static_decor_batch_test.tscn",
+      "groups": [
+        "graphics"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [
+        "--no-room-batching"
+      ],
+      "timeout": 150,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
       "id": "wall_attachment_test",
       "file": "res://tests/wall_attachment_test.tscn",
       "groups": [
@@ -933,6 +988,11 @@
     "dev_sandbox_timing": "timing probe, no regression criteria beyond start; dev_sandbox_test covers behavior",
     "pocket_nav_probe": "orphan diagnostic scene references missing pocket_nav_probe.gd",
     "raid_fps": "benchmark, no FPS acceptance threshold",
+    "raid_lighting_perf": "controlled lighting benchmark, no FPS acceptance threshold",
+    "raid_memory_probe": "ten-trip memory benchmark, no acceptance threshold",
+    "residential_art_probe": "controlled residential art A/B visual and render timing; no FPS threshold",
+    "raid_build_perf": "controlled floor build timing and cross-run signature comparison",
+    "raid_shadow_perf": "controlled GPU shadow diagnostic, no FPS acceptance threshold",
     "tjoin_probe": "diagnostic path print, no assertion"
   },
   "helpers": [

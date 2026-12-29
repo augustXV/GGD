@@ -127,6 +127,7 @@ func rebuild() -> bool:
 		chosen = "atrium"
 	if room.category != ModularRoom.RoomCategory.ENTRY_LIFT:
 		LAYOUT.furnish(room,chosen,rng)
+		preload("res://scripts/expedition/residential_art_pilot.gd").apply([room])
 	else:
 		chosen = "entry (authored geometry)"
 	status.text = "%s · %s\n%d × %d cells · %d sockets" % [room.room_id,chosen,room.grid_size.x,room.grid_size.y,room.get_sockets().size()]

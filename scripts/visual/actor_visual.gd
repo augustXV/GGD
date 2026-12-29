@@ -3,6 +3,19 @@ extends Node3D
 
 const ASSET_ROOT := "res://assets/characters/"
 static var _skin_cache: Dictionary = {}
+
+# These cache keys contain the original imported material's instance ID.
+# Once that source has been freed, the key can never be reused. A material
+# still attached to a live actor retains its own reference independently.
+static func prune_stale_skin_materials() -> int:
+	var removed := 0
+	for key in _skin_cache.keys():
+		var source_id := int(str(key).get_slice(":",0))
+		if not is_instance_id_valid(source_id):
+			_skin_cache.erase(key)
+			removed += 1
+	return removed
+
 # Each named resident retains identity on the base and during a raid.
 const PERSONS := {
 	"semyonich_intro": ["worker", Color("#666b59"), 1.76],

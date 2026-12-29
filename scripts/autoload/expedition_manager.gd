@@ -26,6 +26,7 @@ var threat_level: int = 0
 var field_pressure: int = 0
 var cargo_capacity: int = 18
 var floor_memories: Dictionary = {}
+var material_cache_cleanup_stats: Dictionary = {}
 var community_world := COMMUNITY_WORLD.new()
 var community_labor := COMMUNITY_LABOR.new()
 var communities: Dictionary:
@@ -707,7 +708,9 @@ func _cleanup() -> void:
 	if active_sector != null and is_instance_valid(active_sector):
 		if _building_manager != null:
 			_building_manager.unregister_expedition_sector(active_sector)
+		var retired_sector_id := active_sector.get_instance_id()
 		active_sector.queue_free()
+		_prune_material_cache_after_sector_free(retired_sector_id)
 	active_sector = null
 	is_expedition_active = false
 	current_profile = ""
@@ -716,6 +719,22 @@ func _cleanup() -> void:
 	threat_level = 0
 	_return_parent = null
 	squad_dismissed.emit()
+
+# queue_free releases the actual tree at end of frame. Wait for its ID to
+# disappear before removing only cache entries proven unreachable.
+func _prune_material_cache_after_sector_free(sector_id: int) -> void:
+	if "--retain-raid-material-cache" in OS.get_cmdline_user_args():
+		return
+	for i in 4:
+		await get_tree().process_frame
+		if not is_instance_id_valid(sector_id):
+			var started := Time.get_ticks_usec()
+			material_cache_cleanup_stats = {
+				"skin": ActorVisual.prune_stale_skin_materials(),
+				"walls": preload("res://scripts/building/base_surface.gd").prune_unused_wall_materials(),
+				"usec": Time.get_ticks_usec()-started
+			}
+			return
 
 func _setup_expedition_squad(sector: Node, warden_body: PlayerController, roster: Array[ResidentData], include_warden: bool, entry_pos: Vector3, exit_pos: Vector3) -> void:
 	if not include_warden:

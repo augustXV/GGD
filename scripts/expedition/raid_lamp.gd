@@ -5,15 +5,27 @@ const TITLES := {"chandelier":"Люстра","floor":"Торшер","desk":"На
 const CONDITION := {"normal":"исправна","dim":"тусклая","blink":"мерцает","burnt":"перегорела","broken":"разбита","empty":"патрон пуст"}
 const METAL := Color("494c43")
 var kind: String
-var state: String
+var state: String:
+	set(value):
+		if state == value: return
+		state = value
+		if is_instance_valid(grid): grid.invalidate_lamp_schedule()
 var key: String
 var grid: Node
 var room: ModularRoom
 var phase: float
 var tint: Color
 var reach: float
-var fed := true
-var start_at := 0.0
+var fed := true:
+	set(value):
+		if fed == value: return
+		fed = value
+		if is_instance_valid(grid): grid.invalidate_lamp_schedule()
+var start_at := 0.0:
+	set(value):
+		if start_at == value: return
+		start_at = value
+		if is_instance_valid(grid): grid.invalidate_lamp_schedule()
 var glow := 0.0
 var visual: Node3D
 var glass: MeshInstance3D
@@ -106,6 +118,14 @@ func shatter() -> void:
 	change("broken")
 	AudioManager.play_at("metal_prop",global_position,-5,15)
 	PhysicsManager.spawn_debris(room,global_position,4,0.12,1.4)
+
+# A false result means refresh() would be idempotent until state/power/phase
+# changes. Future starts and their final startup tick stay scheduled.
+func needs_clock_refresh(now: float, alarm: bool) -> bool:
+	if not working(): return false
+	if kind=="alarm": return alarm
+	if not fed: return false
+	return now<start_at or state=="blink" or alarm or (kind=="tube" and start_at>0 and now-start_at<0.65)
 
 func refresh(now: float, alarm: bool) -> void:
 	var old := glow

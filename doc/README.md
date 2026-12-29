@@ -1,5 +1,29 @@
 # БЛОК-УПРАВЛЕНИЕ — полный README для разработчиков и нейросетей
 
+## 29.12.2026 — оптимизация вылазок и графики
+
+Проверено на реальном GGD (RESIDENTIAL, seed 54320, RTX 5070 Ti Forward+, 1080p/1440p). Игровые правила, коллизии, навигация, RNG и настройки качества сохранены.
+
+| Изменение | Результат |
+|---|---|
+| Обновление света по событиям, только нестабильные лампы на каждом тике 75 мс | 628 → 48 вызовов в steady, ~1,00 → 0,163 мс за проход (−84%); пул 14 теневых OmniLight, свет AI и аварийные режимы прежние. |
+| Жизненный цикл ресурсов после 10 вылазок/возвратов | 230 устаревших записей skin/wall cache → 0, живые shared-ресурсы сохранены; engine static RAM −1,86 MiB, VRAM практически без изменений. Утечка Windows RAM не доказана. |
+| Синхронная подготовка этажа до первого кадра | Избежали промежуточного рендера CSG/временных ламп, весь сектор видим до выхода из build(). F5 GPU warm readiness **1,86 → 0,81 с**, cold 2,11 → 0,97 с; неизменны геометрия, лампы и 6659 nav-полигонов. |
+| RESIDENTIAL V2 — утверждённая графика по умолчанию | Приглушённая мебель (исходные текстуры, анизотропная фильтрация), разные обои, визуальный плинтус, локальный износ пола. На эталоне 1323 поверхности, 134 фильтрованных материала, 244 поля пола. Все материалы/свет/геометрия других биомов и базы сохранены. |
+| Эксперименты MultiMesh и shadow-only batching | Не включены: 1946 деталей → 331 batch не повысили FPS; объединение shadow-only стен дало <1% GPU выгоды, увеличило triangles/стоимость построения. CSG, свет, качество теней не менялись; SSR/ReflectionProbe отсутствуют. |
+
+V2 при 1440p: GPU 0,955 → 0,997 мс (обычный свет), 1,294 → 1,338 мс (SAMOSBOR), 1,342 → 1,377 мс (фонарь), +1 draw call и +3,5 MiB VRAM относительно A, одинаковые triangles. Default и явная V2 в F6 совпали побитово; полный F5 signature и navmesh совпали. INDUSTRIAL, GREENHOUSE и SANTEKH default против A — точные совпадения подписей материалов, геометрии и навигации. Сравнительные изображения A/B/C сохранены в Library.
+
+**Команды и переключатели** (после `--` в аргументах Godot):
+- Графика: A — `--residential-art-original`; B / V1 — `--residential-art-pilot-v1` (старый `--residential-art-pilot`); C / V2 — без флага или `--residential-art-pilot-v2`. При конфликте A > V2 > V1.
+- Исходные режимы для A/B: `--full-lamp-refresh`, `--retain-raid-material-cache`, `--visible-sector-build`. Только диагностический эксперимент: `--room-batching`; `--try-shadow-batch` в shadow probe.
+- Профайлеры: `tests/raid_lighting_perf.tscn`, `tests/raid_fps.tscn`, `tests/raid_shadow_perf.tscn`, `tests/raid_build_perf.tscn` (`--sandbox`, `--verify`, `--geometry-only`), `tests/residential_art_probe.tscn` (`--preview`, `--capture`).
+- RAM/VRAM lifecycle: `D:/python/python.exe tools/run_memory_probe.py --godot D:/godot/Godot_v4.8-stable_win64_console.exe --tag reference --resolution 1920x1080 -- --retain-raid-material-cache`. Для тестовых запусков использовать изолированный APPDATA / GGD_TEST_USER_ROOT и GGD_TEST_ARTIFACTS для кадров.
+- F5 — `scenes/main_test.tscn`; F6 — `scenes/dev_sandbox.tscn` или `scenes/room_preview.tscn`.
+
+**Проверки:** Quick generation 6/6, graphics 5/5, целевые layout/preview/sandbox, lighting/shadows/wall fade/flashlight, lifecycle и scope V2 PASS. F5/F6 сохранены. Full не запускался (редкая полная проверка согласно AGENTS.md). Существующие nav parsing / cleanup warnings и нестабильные ранние Vulkan-запуски не исправлялись. Graphify обновлён. Временные тестовые файлы очищены; повторяемые тесты, профайлеры, исходные baseline fixtures и граф сохранены.
+
+
 ## Инструменты разработчика и архитектура генерации (29.12.2026)
 
 | Этап | Что сделано | Результат |

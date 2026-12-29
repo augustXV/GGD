@@ -23,6 +23,67 @@ var hum := AudioStreamPlayer3D.new()
 var starter := AudioStreamPlayer3D.new()
 var last_focus := Vector3.INF
 var rng := RandomNumberGenerator.new()
+# Opt-in benchmark counters; normal play does not time the refresh loop.
+# Stable lamps change only on explicit state/power events or phase transitions.
+# The full-refresh switch is the original reference / conservative fallback.
+var full_refresh := "--full-lamp-refresh" in OS.get_cmdline_user_args()
+var _timed_lamps: Array[LAMP] = []
+var _schedule_dirty := true
+var _scheduled_surge := false
+var _last_schedule_clock := -INF
+var profile_lamps := false
+var lamp_profile := {"ticks":0,"calls":0,"usec":0,"max_usec":0}
+
+func lamp_profile_reset() -> void:
+	lamp_profile = {"ticks":0,"calls":0,"usec":0,"max_usec":0}
+
+func invalidate_lamp_schedule() -> void:
+	_schedule_dirty = true
+
+func _refresh_fixtures() -> void:
+	var started := Time.get_ticks_usec() if profile_lamps else 0
+	var calls := 0
+	if full_refresh or surge:
+		# All working powered lamps may flicker during SAMOSBOR. The full
+		# sweep costs less than scheduling them individually; retain old order.
+		for room in fixtures:
+			for lamp: LAMP in fixtures[room]:
+				lamp.refresh(clock,surge)
+				calls += 1
+		_schedule_dirty = true
+	elif _schedule_dirty or surge != _scheduled_surge or clock < _last_schedule_clock:
+		# Rebuild in original order after any explicit event or phase change.
+		_timed_lamps.clear()
+		for room in fixtures:
+			for lamp: LAMP in fixtures[room]:
+				lamp.refresh(clock,surge)
+				calls += 1
+				if lamp.needs_clock_refresh(clock,surge):
+					_timed_lamps.append(lamp)
+		_schedule_dirty = false
+	else:
+		# Evaluate each timed lamp once on the same 75 ms tick as before;
+		# retain its final transition tick before removing it from the list.
+		var keep := 0
+		for i in _timed_lamps.size():
+			var lamp := _timed_lamps[i]
+			if not is_instance_valid(lamp):
+				continue
+			lamp.refresh(clock,surge)
+			calls += 1
+			if lamp.needs_clock_refresh(clock,surge):
+				_timed_lamps[keep] = lamp
+				keep += 1
+		_timed_lamps.resize(keep)
+	_scheduled_surge = surge
+	_last_schedule_clock = clock
+	if profile_lamps:
+		var elapsed := Time.get_ticks_usec()-started
+		lamp_profile.ticks += 1
+		lamp_profile.calls += calls
+		lamp_profile.usec += elapsed
+		lamp_profile.max_usec = maxi(lamp_profile.max_usec,elapsed)
+
 
 func install(site: ExpeditionSector, floor_seed: int) -> void:
 	changes = site.floor_memory.get_or_add("lamps",{})
@@ -91,9 +152,29 @@ func _add(room: ModularRoom, pos: Vector3, kind: String) -> LAMP:
 	lamp.setup(room,pos,kind,id,self,rng)
 	# Fixtures are physical geometry, not part of the distance-limited light pool.
 	lamp.build_visual()
-	buckets.get_or_add(_cell(pos),[]).append(lamp)
+	var cell := _cell(pos)
+	buckets.get_or_add(cell,[]).append(lamp)
 	fixtures.get_or_add(room,[]).append(lamp)
+	lamp.tree_exiting.connect(_forget_fixture.bind(lamp,room,cell),CONNECT_ONE_SHOT)
+	invalidate_lamp_schedule()
 	return lamp
+
+func _forget_fixture(lamp: LAMP, room: ModularRoom, cell: Vector2i) -> void:
+	# Lamps normally live as long as their floor. Removal must also be safe
+	# while the rest of the circuit and its pooled rendering slots survive.
+	if fixtures.has(room):
+		fixtures[room].erase(lamp)
+	if buckets.has(cell):
+		buckets[cell].erase(lamp)
+	nearby.erase(lamp)
+	_timed_lamps.erase(lamp)
+	if assigned.has(lamp):
+		var light := assigned[lamp] as OmniLight3D
+		if is_instance_valid(light):
+			light.hide()
+		assigned.erase(lamp)
+	invalidate_lamp_schedule()
+	refresh_left = 0.0
 
 func _furnish(room: ModularRoom) -> void:
 	var style: String = room.get_meta("room_style","gallery")
@@ -198,9 +279,7 @@ func _process(delta: float) -> void:
 		var fresh := lamps_near(listener,28)
 		nearby = fresh
 		nearby.sort_custom(func(a,b): return a.global_position.distance_squared_to(listener)<b.global_position.distance_squared_to(listener))
-	for room in fixtures:
-		for lamp: LAMP in fixtures[room]:
-			lamp.refresh(clock,surge)
+	_refresh_fixtures()
 	var active: Array[LAMP] = []
 	var buzzing := false
 	for lamp in nearby:
