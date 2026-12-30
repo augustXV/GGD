@@ -298,8 +298,16 @@ func get_secret_profile() -> Dictionary:
 	}
 
 func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = [], include_warden: bool = true, destination_number: String = "", destination_title: String = "", auto_fill_roster: bool = true) -> bool:
+	if GameManager.liquidator:
+		include_warden = true
+		auto_fill_roster = false
+		if squad_roster.size()>2: return false
+		for member in squad_roster:
+			if squad_roster.count(member)!=1 or not GameManager.service_post.crew().any(func(r): return r.data==member and r.can_join_expedition()):
+				EconomyManager.status_message.emit("Состав изменился. Выберите бойцов заново.")
+				return false
 	if GameManager.current_phase != GameManager.Phase.DAY:
-		EconomyManager.status_message.emit("Вылазки возможны только в дневной фазе.")
+		EconomyManager.status_message.emit("Дождитесь отбоя тревоги.")
 		return false
 	if is_expedition_active:
 		EconomyManager.status_message.emit("Вы уже в вылазке. Эвакуация — через точку входа.")
@@ -426,6 +434,8 @@ func evacuate() -> void:
 				if is_instance_valid(member) and member.current_hp > 0:
 					member.cleanse_contamination(wash)
 	_restore_sector_recruits_to_base()
+	if GameManager.liquidator and not GameManager.is_game_over:
+		GameManager.service_post.orders.finish(GameManager.service_post)
 	if player != null and _return_parent != null:
 		if player.get_parent() != _return_parent:
 			player.reparent(_return_parent)
@@ -638,6 +648,9 @@ func _cleanup() -> void:
 		var mate := instance_from_id(mate_id) as PlayerController if is_instance_id_valid(mate_id) else null
 		if not is_instance_valid(mate) or mate.is_queued_for_deletion():
 			lost.append(origin.data.resident_name)
+			if GameManager.liquidator and current_destination!="":
+				var record := get_floor_state(current_destination)
+				record.lost_team = str(record.get("lost_team",""))+" "+origin.data.resident_name
 			var slot := origin.get_parent() as ApartmentSlot
 			if slot != null:
 				var memory := Label3D.new()
@@ -796,6 +809,7 @@ func _restore_sector_recruits_to_base() -> void:
 		var resident: ResidentController = node as ResidentController
 		if resident == null or resident.data == null:
 			continue
+		if resident.has_meta("service_follower"): continue
 		if not bool(resident.get_meta("recruitable", false)) or not bool(resident.get_meta("recruit_accepted", false)):
 			continue
 		if resident.global_position.distance_to(active_sector.get_exit_position()) > 7.0:
@@ -813,6 +827,12 @@ func _restore_sector_recruits_to_base() -> void:
 			c.rescued = not c.people.any(func(person: Dictionary) -> bool: return person.alive and not person.away)
 			resident.remove_meta("community_id")
 			resident.remove_meta("community_person_id")
+		if GameManager.liquidator:
+			var task=GameManager.service_post.orders.field
+			if task!=null and task.order.kind=="seal" and task.order.block==community_id: task.evacuated+=1
+			GameManager.service_post.guests.append(resident.data)
+			resident.queue_free()
+			continue
 		resident.remove_meta("recruitable")
 		resident.remove_meta("recruit_accepted")
 		resident.nav_agent.path_desired_distance = 0.18

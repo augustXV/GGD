@@ -16,6 +16,10 @@ static func build(parent: Node3D, at: Vector3, kind: int, address: String, memor
 	stall.rotation.y = PI if at.z > 21 else 0.0
 	parent.add_child(stall)
 	stall.add_to_group("hall_stalls")
+	var room := parent.get_parent()
+	var zones: Array = room.get_meta("sight_rooms",[])
+	zones.append([stall,Rect2(-6,-5,12,10)])
+	room.set_meta("sight_rooms",zones)
 	stall.set_meta("site",TITLES[kind])
 	var finish := "wall_base_medbay_mint" if kind == 0 else "wall_shared_concrete_panel"
 	# U-shaped bay with an open front and a second way out behind the counter.

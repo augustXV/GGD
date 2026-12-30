@@ -5,10 +5,7 @@ const ITEMS := preload("res://scripts/expedition/household_item.gd")
 const DRAWER := preload("res://scripts/expedition/flat_drawer.gd")
 const FIND := preload("res://scripts/expedition/field_supplies.gd")
 const DRESSING := preload("res://scripts/building/room_dressing.gd")
-const HALL := "wall_base_hallway_teal"
 const PAPER := "wall_base_apartment_wallpaper"
-const BATH := "wall_base_mushroom_tile"
-const TILE := "wall_base_mushroom_tile"
 const STORIES := ["Обжито", "Спешный отъезд", "Разграблено", "Последняя оборона", "Прорыв трубы", "Ночлег утильщиков", "Нападение мутантов"]
 const EDGE := 18.2
 const LANDING := 4.1
@@ -23,6 +20,7 @@ var checks: Array[Vector3] = []
 
 func build(module: ModularRoom, parent: Node3D, random: RandomNumberGenerator, saves: Dictionary) -> void:
 	room = module
+	room.set_meta("sight_rooms",[])
 	rng = random
 	memory = saves
 	serial = str(room.get_meta("route_label"))
@@ -102,9 +100,9 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 		var length := span.y - span.x
 		var center := (span.x + span.y) * 0.5
 		_slab(bay, Vector3(center, 0, LANDING * 0.5), Vector3(length, 0.4, LANDING), "hall")
-		P.wall(bay, Vector3(center, 1.25 + minf(rise,0), LANDING), Vector3(length, 2.5 + absf(rise), 0.18), HALL)
+		P.wall(bay, Vector3(center, 1.25 + minf(rise,0), LANDING), Vector3(length, 2.5 + absf(rise), 0.18), PAPER)
 	if not is_zero_approx(rise):
-		P.wall(bay, Vector3(0, 1.25 + minf(rise,0), (LANDING + FRONT) / 2), Vector3(0.18, 2.5 + absf(rise), FRONT - LANDING), HALL)
+		P.wall(bay, Vector3(0, 1.25 + minf(rise,0), (LANDING + FRONT) / 2), Vector3(0.18, 2.5 + absf(rise), FRONT - LANDING), PAPER)
 	if rise < 0:
 		for axis in [0, 1]:
 			var edge := Vector3(18.04, -0.8, 9.1) if axis == 0 else Vector3(9.1, -0.8, 18.04)
@@ -187,6 +185,7 @@ func _v(parent: Node3D, x: float, near: float, far: float, door: float, finish: 
 		P.wall(parent, Vector3(x,1.25,(near + far)/2),Vector3(0.15,2.5,far-near),finish)
 
 func _surface(flat: Node3D, title: String, rect: Rect2, kind: String) -> void:
+	room.get_meta("sight_rooms").append([flat,rect])
 	var c := rect.get_center()
 	var tile := P.part(flat, Vector3(c.x, 0.012, c.y), Vector3(rect.size.x - 0.04, 0.018, rect.size.y - 0.04), P.WOOD)
 	tile.name = title
@@ -221,7 +220,7 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	flat.set_meta("address",address)
 	flat.set_meta("route",route)
 	var breach := route in ["sealed","linked"]
-	var wall := PAPER if wear < 3 else "wall_base_apartment_wallpaper_1"
+	var wall := PAPER
 	# The vestibule connects to services on either side, then to the shared inner hall.
 	var edge := width
 	var hall := rng.randf_range(4.05, 4.49) if width < 10 else rng.randf_range(5.2, 6.4)
@@ -232,14 +231,14 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	var divider := width * rng.randf_range(0.46,0.54)
 	_v(flat, 0, 0, 10, cross + 1.27 if breach else -1, wall)
 	if route == "sealed":
-		_h(flat, 0, 0, width, -1, HALL)
+		_h(flat, 0, 0, width, -1, PAPER)
 		P.plaque(flat,Vector3(hall,1.55,-0.1),Vector3.FORWARD,"Ход через соседей →",2.6)
 	else:
-		_h(flat, 0, 0, width, hall, HALL)
-	_v(flat, wet, 0, cross, cross/2, BATH)
-	_v(flat, kitchen, 0, cross, cross/2, TILE)
-	_h(flat,cross,0,wet,-1,BATH)
-	_h(flat,cross,kitchen,width,-1,TILE)
+		_h(flat, 0, 0, width, hall, PAPER)
+	_v(flat, wet, 0, cross, cross/2, PAPER)
+	_v(flat, kitchen, 0, cross, cross/2, PAPER)
+	_h(flat,cross,0,wet,-1,PAPER)
+	_h(flat,cross,kitchen,width,-1,PAPER)
 	_surface(flat,"Прихожая",Rect2(wet,0,2.64,cross),"hall")
 	_surface(flat,"Санузел",Rect2(0,0,wet,cross),"bath")
 	_surface(flat,"Кухня",Rect2(kitchen,0,width-kitchen,cross),"kitchen")

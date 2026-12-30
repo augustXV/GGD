@@ -87,6 +87,7 @@ func _init_patrol() -> void:
 		_go_to_next_patrol_point()
 
 func _physics_process(delta: float) -> void:
+	if has_meta("conscript"): return
 	if _is_transformed:
 		return
 	if not is_on_floor():
@@ -99,6 +100,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 
+	if has_meta("supply_route"):
+		_move_to_point(get_meta("supply_route"),delta,1.2)
+		move_and_slide()
+		return
 	if bool(get_meta("recruitable", false)):
 		var leader := ExpeditionManager.squad_manager.get_active_leader() if ExpeditionManager.squad_manager != null else null
 		if bool(get_meta("recruit_accepted", false)) and is_instance_valid(leader):
@@ -398,6 +403,7 @@ func open_conversation() -> void:
 		))
 
 func _on_daily_needs(_day: int) -> void:
+	if has_meta("conscript"): return
 	if on_expedition or _is_transformed or data == null:
 		return
 	fatigue = maxi(0, fatigue - (35 if rest_requested or fatigue >= 75 else 14))

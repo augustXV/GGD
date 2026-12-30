@@ -14,6 +14,8 @@ const RESIDENT_INTERACTIONS := preload("res://scripts/npc/resident_interactions.
 var district = preload("res://scripts/expedition/district_network.gd").new()
 var district_social = preload("res://scripts/expedition/district_social.gd").new()
 var config: CycleConfig
+var liquidator := false
+var service_post: Node
 var current_day: int = 1
 var last_day_report: String = ""
 var day_journal: Array[String] = []
@@ -65,6 +67,9 @@ func _setup_warden_data() -> void:
 		player.resident_data.is_warden = true
 
 func _process(delta: float) -> void:
+	if liquidator and is_instance_valid(service_post) and not get_tree().paused and not is_game_over and current_phase == Phase.DAY and not DialogueManager.is_dialogue_active:
+		service_post.cycle_left -= delta
+		if service_post.cycle_left <= 0: service_post.cycle()
 	if get_tree().paused or is_game_over or current_phase == Phase.DAY:
 		return
 	seconds_left -= delta
@@ -85,7 +90,7 @@ func _advance_phase() -> void:
 	match current_phase:
 		Phase.DAY:
 			current_phase = Phase.SIREN
-			seconds_left = config.siren_duration
+			seconds_left = maxf(90,config.siren_duration) if liquidator and ExpeditionManager.is_expedition_active else config.siren_duration
 		Phase.SIREN:
 			current_phase = Phase.SAMOSBOR
 			seconds_left = config.samosbor_duration
@@ -106,6 +111,10 @@ func _start_new_day() -> void:
 	ExpeditionManager.tick_communities(current_day)
 	district_social.tick(current_day, ExpeditionManager.communities, district)
 	seconds_left = 0.0
+	if liquidator:
+		day_started.emit(current_day)
+		phase_changed.emit(current_phase,current_day)
+		return
 	EconomyManager.check_quota_day(current_day)
 	for node: Node in get_tree().get_nodes_in_group("production_stations"):
 		var station := node as ProductionStation
@@ -332,7 +341,9 @@ func restart_game() -> void:
 	flags.clear()
 	generate_new_floor_id()
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	liquidator = false
+	service_post = null
+	get_tree().change_scene_to_file("res://scenes/role_menu.tscn")
 
 func is_samosbor_active() -> bool:
 	return current_phase == Phase.SAMOSBOR
@@ -343,4 +354,4 @@ func get_phase_name() -> String:
 			return "СИРЕНА"
 		Phase.SAMOSBOR:
 			return "САМОСБОР"
-	return "ДЕНЬ"
+	return "ДЕЖУРСТВО" if liquidator else "ДЕНЬ"

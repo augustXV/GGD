@@ -48,6 +48,8 @@ var _initial_y: float = 0.0
 static func person(data: ResidentData, default_warden: bool = false) -> Array:
 	if data != null and PERSONS.has(data.default_dialogue_id):
 		return PERSONS[data.default_dialogue_id]
+	if GameManager.liquidator and data and (data.is_warden or data.default_dialogue_id=="post_conscript"):
+		return ["hazmat",Color("817d56" if data.is_warden else "656e53"),1.79]
 	if default_warden or (data != null and data.is_warden):
 		return ["swat", Color("#727b5a"), 1.79]
 	return ["male_b", Color("#767b6b"), 1.73]

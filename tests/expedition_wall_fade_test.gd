@@ -54,6 +54,34 @@ func _run() -> void:
 	_check(_hit(player, lintel.global_position - entry.global_basis.z, lintel.global_position + entry.global_basis.z), "Lintel still collides overhead")
 	if is_instance_valid(plug):
 		_check(_hit(player, plug.global_position - plug.global_basis.z, plug.global_position + plug.global_basis.z), "Sealed socket still collides")
+	var probe := preload("res://scripts/building/base_wall_visual.gd")
+	var bounds := Rect2(wall.global_position.x-2,wall.global_position.z-4,4,4)
+	SURFACE.update_wall_fade(focus, Vector3.ONE.normalized(),bounds)
+	_check(probe.wall_opacity(wall,wall.global_position,Vector2.ZERO)<0.1,"Occupied front wall is cut")
+	_check(probe.wall_opacity(wall,wall.global_position+Vector3.RIGHT*2.6,Vector2.ZERO)>0.99,"Next room stays opaque on same wall")
+	var sample_zone := Rect2()
+	for module in sector.sight_rooms:
+		if module.has_meta("flat_count"):
+			sample_zone = sector.sight_rooms[module][0]
+			break
+	_check(sample_zone.has_area(),"Found a residential sight zone")
+	if sample_zone.has_area():
+		var c := sample_zone.get_center()
+		var center := Vector3(c.x,player.global_position.y,c.y)
+		_check(sector._sight_bounds(center).is_equal_approx(sample_zone),"Cutaway follows the flat room")
+		SURFACE.update_wall_fade(center,Vector3.ONE.normalized(),sample_zone)
+		var clip: Vector4 = wall.material.get_shader_parameter("room_clip")
+		_check(clip==Vector4(sample_zone.position.x,sample_zone.position.y,sample_zone.end.x,sample_zone.end.y),"Only current room reaches shader")
+		SURFACE.update_wall_fade(focus,direction,sector._sight_bounds(focus))
+	var faults := get_tree().get_nodes_in_group("room_faults")
+	_check(not faults.is_empty(),"Seed has active faults")
+	if not faults.is_empty():
+		var fault = faults[0]
+		var previous := player.global_position
+		player.global_position = fault.global_position
+		fault.interact(player)
+		_check(fault.fixes.has(fault.key) and fault.is_queued_for_deletion(),"Bypass persists on the floor")
+		player.global_position = previous
 	var nav_map := sector.nav_region.get_navigation_map()
 	var timeout := Time.get_ticks_msec() + 12000
 	while (sector.nav_region.is_baking() or NavigationServer3D.map_get_closest_point(nav_map, sector.get_entry_position()).distance_to(sector.get_entry_position()) > 10.0) and Time.get_ticks_msec() < timeout:
@@ -73,7 +101,7 @@ func _run() -> void:
 		fixed.global_position = focus + direction * 25.0
 		fixed.look_at(focus)
 		fixed.make_current()
-		SURFACE.update_wall_fade(focus, direction)
+		SURFACE.update_wall_fade(focus, direction, sector._sight_bounds(focus))
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var near := get_viewport().get_texture().get_image()
@@ -84,6 +112,18 @@ func _run() -> void:
 		var far := get_viewport().get_texture().get_image()
 		far.save_png("res://.godot/exp_wall_opaque.png")
 		_check(near.get_data() != far.get_data(), "Actual renderer changes wall appearance")
+		if not sector.passages.is_empty():
+			var point: Vector2 = sector.passages[0].get_center()
+			var aim := Vector3(point.x,entry.global_position.y,point.y)
+			player.global_position = aim + Vector3.UP*0.2
+			await _wait(25)
+			fixed.size = 29
+			fixed.global_position = aim + direction*56
+			fixed.look_at(aim)
+			SURFACE.update_wall_fade(aim,direction,sector._sight_bounds(aim))
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://.godot/blk_passage.png")
 	print("EXPEDITION WALL FADE: ", "OK" if failures == 0 else "FAIL", " | failures=", failures)
 	get_tree().quit(failures)
 

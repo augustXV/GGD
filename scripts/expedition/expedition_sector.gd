@@ -61,6 +61,44 @@ var placements: Array[Dictionary] = []
 var clusters: Array[Node3D] = []
 var entry_cluster: Node3D = null
 
+var passages: Array[Rect2] = []
+var passage_titles: Array[String] = []
+var room_bounds := {}
+var sight_rooms := {}
+
+func _sight_bounds(at: Vector3) -> Rect2:
+	var p := Vector2(at.x,at.z)
+	var module := _room_at(at)
+	if not module:
+		for bridge in passages:
+			if bridge.grow(0.2).has_point(p): return bridge
+		for title in ["BetonBath","Archive"]:
+			var hall := nav_region.get_node_or_null(title) as Node3D
+			if hall:
+				var rect := Rect2(Vector2(hall.global_position.x,hall.global_position.z)-Vector2(42,42),Vector2(84,84))
+				if rect.has_point(p): return rect
+		return Rect2()
+	var area: Rect2 = room_bounds[module]
+	# In a corridor, stop at the nearest side room in each direction.
+	var low := area.position
+	var high := area.end
+	for rect: Rect2 in sight_rooms.get(module,[]):
+		if rect.has_point(p): return rect
+		if p.x>=rect.position.x and p.x<rect.end.x:
+			if rect.end.y<=p.y: low.y = maxf(low.y,rect.end.y)
+			if rect.position.y>p.y: high.y = minf(high.y,rect.position.y)
+		if p.y>=rect.position.y and p.y<rect.end.y:
+			if rect.end.x<=p.x: low.x = maxf(low.x,rect.end.x)
+			if rect.position.x>p.x: high.x = minf(high.x,rect.position.x)
+	return Rect2(low,high-low)
+
+
+func _room_at(at: Vector3) -> ModularRoom:
+	var point := Vector2(at.x,at.z)
+	for room in room_bounds:
+		if room_bounds[room].has_point(point): return room
+	return null
+
 var _entry_room: ModularRoom = null
 const COMMUNITY_BLOCK := preload("res://scripts/expedition/community_block.gd")
 const SERVICE := preload("res://scripts/expedition/service_station.gd")
@@ -103,6 +141,37 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	_mark_community_rooms()
 	_configure_rooms(floor_seed)
 	generation_stats["shifted_links"] = ROOM_LAYOUT.INNER.shift_links(_get_non_entry_rooms(),floor_seed,self)
+	var modules := _get_all_modular_rooms()
+	passages = preload("res://scripts/expedition/block_passages.gd").build(self,modules,floor_seed)
+	generation_stats["passages"] = passages.size()
+	for module in modules:
+		var a := module.to_global(Vector3(-21,0,-21))
+		var b := module.to_global(Vector3(module.grid_size.x*42-21,0,module.grid_size.y*42-21))
+		room_bounds[module] = Rect2(Vector2(a.x,a.z),Vector2(b.x-a.x,b.z-a.z)).abs()
+		var zones: Array[Rect2] = []
+		var extra: Array = []
+		if module.category==ModularRoom.RoomCategory.ENTRY_LIFT:
+			var refuge := SERVICE.REFUGE
+			extra.append([module,Rect2(refuge.x-4,refuge.z-4,8,8)])
+		if module.has_meta("community_id"):
+			extra.append([module,Rect2(-19,-19,14,14)])
+		if module.has_meta("gallery_axis"):
+			var along_x: bool = module.get_meta("gallery_axis")==Vector3.RIGHT
+			for side in [-20.8,3.2]:
+				extra.append([module,Rect2(-21,side,42,17.6) if along_x else Rect2(side,-21,17.6,42)])
+		for zone in module.get_meta("sight_rooms",[])+extra:
+			var space: Node3D = zone[0]
+			var rect: Rect2 = zone[1]
+			var start := space.to_global(Vector3(rect.position.x,0,rect.position.y))
+			var end := space.to_global(Vector3(rect.end.x,0,rect.end.y))
+			zones.append(Rect2(Vector2(start.x,start.z),Vector2(end.x-start.x,end.z-start.z)).abs())
+		if module.has_meta("flat_count"):
+			for bay in module.get_node("FunctionalInterior").get_children():
+				if not str(bay.name).begins_with("Landing"): continue
+				var start: Vector3 = bay.to_global(Vector3(0,0,4.1))
+				var end: Vector3 = bay.to_global(Vector3(18.2,0,7.8))
+				zones.append(Rect2(Vector2(start.x,start.z),Vector2(end.x-start.x,end.z-start.z)).abs())
+		sight_rooms[module] = zones
 	_enable_wall_fade()
 	generation_stats["coplanar_faces_removed"] = preload("res://scripts/building/coplanar_face_cleanup.gd").expedition(_get_all_modular_rooms())
 	_setup_entry_and_rooms()
@@ -116,7 +185,7 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 		GameManager.get("district").install_posts(self)
 	_populate_factions_and_recruits()
 	if biome_id=="BETONVOROT_BIOME":
-		_instantiate_recruit_npc(load(RESIDENT_SCENE_PATH),"res://data/residents/demid.tres",_entry_room.to_global(Vector3(-13,0.1,-9)))
+		_instantiate_recruit_npc(load(RESIDENT_SCENE_PATH),"res://data/residents/demid.tres",_entry_room.to_global(Vector3(-9,0.1,-8)))
 		preload("res://scripts/expedition/beton_bath.gd").new().install(self,_entry_room)
 	if not ExpeditionManager.get_floor_communities(str(floor_memory.get("floor_number", ""))).is_empty():
 		_ensure_initial_enemy()
@@ -312,16 +381,8 @@ func light_room_and_neighbors(room: ModularRoom) -> void:
 
 func is_position_in_lit_room(world_pos: Vector3) -> bool:
 	if lighting: return lighting.lit(world_pos)
-	var local_x: float = world_pos.x - global_position.x
-	var local_z: float = world_pos.z - global_position.z
-	var cell := Vector2i(
-		roundi(local_x / ExpeditionGenerator.CELL_SIZE),
-		roundi(local_z / ExpeditionGenerator.CELL_SIZE)
-	)
-	for room: ModularRoom in _get_all_modular_rooms():
-		if room.is_lit and room.occupied_cells.has(cell):
-			return true
-	return false
+	var room := _room_at(world_pos)
+	return room!=null and room.is_lit
 
 func spawn_threat_wave(count: int, noise_pos: Vector3 = Vector3.INF) -> int:
 	var cap: int = expedition_config.max_enemies + expedition_config.siren_extra_enemies + expedition_config.samosbor_extra_enemies
@@ -353,25 +414,33 @@ func _process(delta: float) -> void:
 	if GameManager.is_game_over or expedition_config == null:
 		return
 	var focus := get_tree().get_first_node_in_group("player") as Node3D
+	if is_instance_valid(ExpeditionManager.squad_manager) and ExpeditionManager.active_sector==self:
+		focus = ExpeditionManager.squad_manager.get_active_leader()
 	var cam := get_viewport().get_camera_3d()
 	if is_instance_valid(focus) and is_instance_valid(cam):
-		SURFACE.update_wall_fade(focus.global_position, cam.global_basis.z)
+		SURFACE.update_wall_fade(focus.global_position, cam.global_basis.z, _sight_bounds(focus.global_position))
 	_tick_acc += delta
 	if _tick_acc < BACKGROUND_TICK:
 		return
 	_tick_acc -= BACKGROUND_TICK
-	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
+	var player := focus as PlayerController
 	if player == null or player.get_floor_index() != floor_index:
 		return
-	var local := to_local(player.global_position)
-	var cell := Vector2i(roundi(local.x / ExpeditionGenerator.CELL_SIZE), roundi(local.z / ExpeditionGenerator.CELL_SIZE))
-	for room: ModularRoom in _get_all_modular_rooms():
-		if room.occupied_cells.has(cell):
-			var title := str(FLOOR_PROFILE.STYLE_TITLES.get(str(room.get_meta("room_style", "")), "Лифт"))
-			if title != current_room_title:
-				current_room_title = title
-				ExpeditionManager.cargo_changed.emit()
-			break
+	var room := _room_at(player.global_position)
+	var title := ""
+	if not room:
+		var local := Vector2(player.global_position.x,player.global_position.z)
+		for i in passages.size():
+			if passages[i].has_point(local):
+				title = passage_titles[i]
+				break
+		if title.is_empty(): return
+	if room:
+		title = str(FLOOR_PROFILE.STYLE_TITLES.get(str(room.get_meta("room_style", "")), "Лифт"))
+		title += " · "+str(room.get_meta("route_label",""))
+	if title != current_room_title:
+		current_room_title = title
+		ExpeditionManager.cargo_changed.emit()
 
 func resolve_samosbor() -> void:
 	var mgr := ExpeditionManager.squad_manager
@@ -574,6 +643,7 @@ func _setup_entry_and_rooms() -> void:
 			_configure_entry_exit(room)
 		_populate_room_loot(room)
 		_populate_room_features(room)
+		preload("res://scripts/expedition/room_fault.gd").install(room,floor_memory,_floor_rng.seed)
 	_signpost_exit_routes()
 	_sync_legacy_cluster_aliases()
 
@@ -609,6 +679,8 @@ func _signpost_exit_routes() -> void:
 				title = str(FLOOR_PROFILE.TITLES.get(biome_id, title))
 			var address := str(neighbor.get_meta("route_label", ""))
 			var text := title if address.is_empty() else "%s · %s" % [address, title]
+			if socket.has_meta("passage"):
+				text += "\n"+str(socket.get_meta("passage"))
 			if routes.get(room) == socket:
 				text += "\nК лифту · %d" % int(distances[room])
 			var half_gap := 1.8

@@ -29,16 +29,24 @@ func install(site: ExpeditionSector, entry: ModularRoom) -> void:
 	sector = site
 	memory = site.floor_memory
 	name = "BetonBath"
-	var east := 0
-	for room in site._get_all_modular_rooms():
-		for cell in room.occupied_cells:
-			east = maxi(east,cell.x)
-	position = Vector3(east*42+75,0,0)
+	var east := 0.0
+	for room in site.room_bounds:
+		east = maxf(east,site.room_bounds[room].end.x-site.nav_region.global_position.x)
+	position = Vector3(east+54,0,0)
 	site.nav_region.add_child(self)
 	Art.build(self)
-	post(entry,"enter",Vector3(-18.7,0,-11),"КУПАЛЬНЯ · проход","custom_console")
-	return_point = entry.to_global(Vector3(-16,0.1,-11))
-	P.label(entry,Vector3(-10,2.3,-5),"↖ Купальня Бетонворота",16)
+	post(entry,"enter",Vector3(-12,0,-5.5),"Вход · [SPACE]","custom_console")
+	return_point = entry.to_global(Vector3(-9,0.1,-5.5))
+	var sign := P.label(entry,Vector3(-12,2.9,-5.5),"МАРОЧНЫЕ · КУПАЛЬНЯ",27)
+	sign.modulate = Color("ffd470")
+	sign.pixel_size = 0.014
+	var start := Vector3(-4.9,0.035,-0.62)
+	var end := Vector3(-11.3,0.035,-5.0)
+	var along := (end-start).normalized()
+	for i in 6:
+		var p := start.lerp(end,i/6.0)
+		var stripe := P.part(entry,p,Vector3(0.32,0.018,0.92),Color("d99838"))
+		stripe.rotation.y = atan2(along.x,along.z)
 	post(self,"exit",Vector3(0,0,40),"К лифту","custom_console")
 	post(self,"pay",Vector3(-2,0,24),"Проход · 2 пайка","bunker_crate")
 	post(self,"fight",Vector3(2,0,24),"Отказать Марочным","bunker_pipe")

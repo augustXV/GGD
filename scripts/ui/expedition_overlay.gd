@@ -52,7 +52,12 @@ func _fill(destinations: Array[Dictionary], title: String) -> void:
 			if not str(event.get("target_floor", "")).is_empty() and str(event.target_floor) == str(destination.id):
 				request_mark = " • запрос блока"
 				break
+		if GameManager.liquidator and destination.id==GameManager.service_post.target:
+			request_mark+=" [НАРЯД]"
 		btn.text = str(destination.title) + request_mark + ("  [%s]" % cost_str if not cost.is_empty() else "")
+		if destination.get("biome_id","")=="BETONVOROT_BIOME":
+			btn.text = "Марочные · "+btn.text
+			btn.add_theme_color_override("font_color",Color("ffd470"))
 		btn.disabled = (not cost.is_empty() and not EconomyManager.has_resources(cost)) or ExpeditionManager.is_expedition_active or GameManager.current_phase != GameManager.Phase.DAY
 		btn.custom_minimum_size.y = 56
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

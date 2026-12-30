@@ -53,6 +53,8 @@ func install(site: ExpeditionSector, floor_seed: int) -> void:
 	for room: ModularRoom in rooms:
 		rng.seed = hash([floor_seed,room.get_center_cell(),"lighting"])
 		_furnish(room)
+		for anchor in room.get_meta("passage_lamps",[]):
+			_add(room,anchor,"tube")
 	for panel: TechPanel in circuits:
 		panel.network = self
 		panel.room_count = circuits[panel].size()
@@ -125,9 +127,13 @@ func _furnish(room: ModularRoom) -> void:
 func switch(panel: TechPanel, powered: bool, stagger := true) -> void:
 	var index := 0
 	for room: ModularRoom in circuits[panel]:
-		room.is_lit = powered
+		var live := powered
+		if GameManager.liquidator and room.has_meta("community_id"):
+			var block: Dictionary=ExpeditionManager.communities.get(room.get_meta("community_id"),{})
+			live=powered and not block.get("blackout",false) and block.get("utilities",{}).get("power",true)
+		room.is_lit = live
 		for lamp: LAMP in fixtures[room]:
-			lamp.fed = powered
+			lamp.fed = live
 			lamp.start_at = clock+0.12+fmod(lamp.phase,0.7)+index*0.08 if powered and stagger else 0.0
 			lamp.refresh(clock,surge)
 			if stagger: lamp._notify_prompt_updated()

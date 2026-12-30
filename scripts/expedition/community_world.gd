@@ -93,7 +93,7 @@ func _cycle(c: Dictionary, cycle: int, claim: Callable) -> void:
 			var product: String = {"farm":"food", "workshop":"parts", "medbay":"meds", "technical":"parts", "guard":"ammo"}.get(contract.profession, "parts")
 			stock[product] = mini(30, int(stock.get(product, 0)) + 1)
 	var demand := ceili(float(present) / 2.0)
-	if bool(c.utilities.get("power", true)) and bool(c.utilities.get("water", true)):
+	if not c.get("blackout",false) and bool(c.utilities.get("power", true)) and bool(c.utilities.get("water", true)):
 		var output: String = {"farm":"food", "workshop":"parts", "medbay":"meds", "guard":"ammo"}.get(c.profile, "parts")
 		stock[output] = mini(30, int(stock.get(output, 0)) + maxi(0, healthy - 1))
 	var shortage := maxi(0, demand - int(stock.food))

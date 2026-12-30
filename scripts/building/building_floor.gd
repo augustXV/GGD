@@ -124,7 +124,7 @@ func _paint_base_walls() -> void:
 			_paint_wall(child, "wall_base_apartment_wallpaper")
 
 func _process(_delta: float) -> void:
-	if not procedural_base:
+	if not procedural_base or is_instance_valid(ExpeditionManager.active_sector):
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if is_instance_valid(player):

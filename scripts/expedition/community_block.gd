@@ -33,6 +33,11 @@ static func install(sector: ExpeditionSector, room: ModularRoom, c: Dictionary) 
 	shelter.add_child(post)
 	post.position = Vector3(2.5, 0, 8.0)
 	var sign_text := str(c.title) + (" | КАРАНТИН" if c.status == "quarantine" else (" | РЕКВИЗИЦИЯ" if c.attitude == "hostile" else (" | АВАРИЯ" if c.status == "ruined" else "")))
+	if GameManager.liquidator:
+		if not c.route_open: sign_text+=" | НЕТ ПОСТАВОК"
+		if c.get("blackout",false): sign_text+=" | БЕЗ ТОКА"
+		if c.get("passage",false) and c.route_open:
+			for i in 3: PROP.mount(shelter,"bunker_crate",Vector3(-5+i,0.45,5),Vector3(0.9,0.9,0.9))
 	if c.status == "abandoned":
 		sign_text += " | ОПУСТЕЛ"
 		var trace := Label3D.new()
@@ -61,12 +66,30 @@ static func install(sector: ExpeditionSector, room: ModularRoom, c: Dictionary) 
 			guard.global_position = shelter.to_global(Vector3(-4.8, 0.2, 9.0))
 		elif guard != null:
 			guard.queue_free()
+	var courier_sent := false
 	var idx := 0
 	for person: Dictionary in c.people:
 		if not bool(person.alive) or bool(person.away):
 			continue
+		if GameManager.liquidator:
+			var assignment: Dictionary=GameManager.service_post.orders.active
+			if assignment.get("kind","")=="draft" and assignment.site==person.id: continue
+			if not courier_sent and c.get("passage",false) and c.route_open and c.status=="active" and c.systems>=20 and not person.sick and person.name!=c.leader:
+				var courier:=preload("res://scenes/resident.tscn").instantiate() as ResidentController
+				courier.data=ResidentData.new()
+				courier.data.resident_name=person.name
+				courier.set_meta("supply_route",shelter.to_global(Vector3(0,0.15,9)))
+				sector.add_child(courier)
+				courier.global_position=sector.get_entry_position()+Vector3(1.6,0,0)
+				courier.interactable.collision_layer=0
+				P.label(courier,Vector3.UP*2.1,person.name+" · снабжение",10)
+				courier_sent=true
+				continue
 		var pos := shelter.to_global(Vector3(-3.0 + float(idx % 2) * 6, 0.2, -3.0 + float(idx / 2) * 4))
-		if c.status == "ruined":
+		if idx>=4:
+			pos=shelter.to_global(Vector3(-5+float((idx-4)%5)*2.4,0.2,1.5))
+			PROP.mount(shelter,"bunker_cot",shelter.to_local(pos)+Vector3(0,0.1,-1.1),Vector3(2.1,0.55,0.9))
+		if c.status == "ruined" or (GameManager.liquidator and c.systems<20):
 			if not bool(c.rescued):
 				_spawn_survivor(sector, person, c, pos)
 		else:
@@ -169,7 +192,8 @@ static func _furnish(room: ModularRoom, shelter: Node3D, c: Dictionary) -> void:
 	var kitchen := _unit(shelter,Vector3(0,0,-6.14),"custom_counter",Vector3(4.8,0.91,0.95))
 	PROP.mount(kitchen,"dining_samovar",Vector3(-1.46,1.23,0),Vector3(0.49,0.64,0.42))
 	PROP.mount(kitchen,"dining_pot",Vector3(1,1.07,0),Vector3(0.54,0.32,0.5))
-	if not vacant:
+	var powered: bool=not GameManager.liquidator or (not c.get("blackout",false) and c.utilities.get("power",true))
+	if not vacant and powered:
 		_light(shelter,Vector3(0,2.2,-2),Color("c5dbce") if sick else Color("ffdb9b"))
 	# The three remaining corners are a waiting area, a repair bay and stores.
 	for i in 3:
@@ -189,6 +213,7 @@ static func _furnish(room: ModularRoom, shelter: Node3D, c: Dictionary) -> void:
 		var pallet := _unit(room,Vector3(x,0,11.0),"bunker_pallet",Vector3(2.35,0.19,1.44))
 		for j in 2:
 			_unit(pallet,Vector3(-0.55+j*1.1,0.19,0),"bunker_ammo_crate" if c.attitude=="hostile" else "bunker_crate",Vector3(1,0.76,1.04))
+	if not powered: return
 	_light(room,Vector3(10,2.4,-12),Color("ffda91"))
 	_light(room,Vector3(-17,2.4,10),Color("a4c3bf"))
 	_light(room,Vector3(10,2.4,12),Color("c5c29a"))

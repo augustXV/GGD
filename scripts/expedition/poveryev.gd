@@ -53,11 +53,10 @@ func install(site: ExpeditionSector, entry: ModularRoom) -> void:
 	sector = site
 	memory = site.floor_memory
 	name = "Archive"
-	var west := 0
-	for room in site._get_all_modular_rooms():
-		for cell: Vector2i in room.occupied_cells:
-			west = mini(west,cell.x)
-	position = Vector3(west*42-72,0,0)
+	var west := 0.0
+	for room in site.room_bounds:
+		west = minf(west,site.room_bounds[room].position.x-site.nav_region.global_position.x)
+	position = Vector3(west-51,0,0)
 	site.nav_region.add_child(self)
 	var gate := _post(entry,"enter",Vector3(-18.8,0,11),"АРХИВ ЖЭК-0 · Поверьев В.В.","custom_console")
 	P.label(entry,Vector3(-14,2.3,4.5),"ЖЭК-0 · Архив ↙",11)

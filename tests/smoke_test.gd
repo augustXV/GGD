@@ -103,6 +103,8 @@ func _process(_delta: float) -> void:
 				GameManager.restart_game()
 				_stage = 9
 		9:
+			if get_tree().current_scene and get_tree().current_scene.scene_file_path == "res://scenes/role_menu.tscn":
+				get_tree().current_scene.start(false)
 			if _frame >= 510:
 				_stage9_checks()
 				_stage = 10

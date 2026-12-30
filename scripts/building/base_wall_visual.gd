@@ -31,6 +31,14 @@ static func wall_opacity(wall: GeometryInstance3D, world_point: Vector3, _screen
 	var local_height := wall.to_local(world_point).y + height * 0.5 + bottom
 	var same_floor := 1.0 - smoothstep(0.9, 1.5, absf(world_point.y - local_height - center.y))
 	var reveal := (1.0 - smoothstep(float(mat.get_shader_parameter("fade_inner")), float(mat.get_shader_parameter("fade_radius")), distance_to_projection)) * same_floor
+	var clip: Vector4 = mat.get_shader_parameter("room_clip")
+	if clip.z>clip.x:
+		var lo := Vector2(world_point.x-clip.x,world_point.z-clip.y)
+		var hi := Vector2(clip.z-world_point.x,clip.w-world_point.z)
+		var edge := Vector2(hi.x if dir.x>=0 else lo.x,hi.y if dir.y>=0 else lo.y)
+		var inside := minf(minf(lo.x,lo.y),minf(hi.x,hi.y))>=-0.34
+		var front := (absf(edge.x)<0.36 and absf(dir.x)>0.01) or (absf(edge.y)<0.36 and absf(dir.y)>0.01)
+		reveal = 1.0 if inside and front else 0.0
 	var cut_height := lerpf(height + bottom + 0.18, 0.27, reveal)
 	var above := smoothstep(cut_height - 0.09, cut_height + 0.14, local_height)
 	return 1.0 - (1.0 - float(mat.get_shader_parameter("min_opacity"))) * above * smoothstep(0.0, 0.30, reveal)

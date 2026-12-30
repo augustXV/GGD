@@ -1,7 +1,8 @@
 extends Node
 
 const C := preload("res://scripts/combat/armory_catalog.gd")
-const WARDEN := "Управдом"
+var WARDEN: String:
+	get: return "Командир" if GameManager.liquidator else "Управдом"
 var catalog := C.catalog()
 var guns := {}
 var spares := {}

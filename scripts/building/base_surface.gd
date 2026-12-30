@@ -7,6 +7,7 @@ static var _cache: Dictionary = {}
 static var _walls: Dictionary = {}
 const FADE_RADIUS := 6.0
 static var _max_top := 0.0
+static var _room_clip := Vector4.ZERO
 static var _fade_center := Vector3.INF
 static var _fade_camera := Vector3.INF
 static var _fade_range_sq := INF
@@ -48,6 +49,7 @@ static func wall_material_from(source: StandardMaterial3D, height: float, bottom
 	mat.set_shader_parameter("fade_inner", 3.8)
 	mat.set_shader_parameter("fade_radius", FADE_RADIUS)
 	mat.set_shader_parameter("min_opacity", 0.0)
+	mat.set_shader_parameter("room_clip",_room_clip)
 	_max_top = maxf(_max_top, height + bottom)
 	if _fade_center.is_finite():
 		mat.set_shader_parameter("fade_center", _fade_center)
@@ -56,16 +58,20 @@ static func wall_material_from(source: StandardMaterial3D, height: float, bottom
 	_walls[key] = mat
 	return mat
 
-static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector3(0.57735, 0.57735, 0.57735)) -> void:
+static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector3(0.57735, 0.57735, 0.57735), bounds := Rect2()) -> void:
+	var clip := Vector4(bounds.position.x,bounds.position.y,bounds.end.x,bounds.end.y)
+	var changed := clip != _room_clip
+	_room_clip = clip
 	var moved := center != _fade_center
 	var turned := camera_direction != _fade_camera
-	if not moved and not turned:
+	if not moved and not turned and not changed:
 		return
 	_fade_center = center
 	_fade_camera = camera_direction
-	if turned:
+	if turned or changed or clip!=Vector4.ZERO:
 		_update_fade_range()
 	for mat: ShaderMaterial in _walls.values():
+		if changed: mat.set_shader_parameter("room_clip",clip)
 		if moved:
 			mat.set_shader_parameter("fade_center", center)
 		if turned:
@@ -73,6 +79,9 @@ static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector
 	load("res://scripts/building/wall_attachment.gd").refresh_near()
 
 static func _update_fade_range() -> void:
+	if _room_clip.z>_room_clip.x:
+		_fade_range_sq = Vector2(_room_clip.z-_room_clip.x+1,_room_clip.w-_room_clip.y+1).length_squared()
+		return
 	# Bound the shader's entire projected segment, including its rounded far end.
 	var reach := _max_top * Vector2(_fade_camera.x, _fade_camera.z).length() / maxf(_fade_camera.y, 0.2)
 	_fade_range_sq = (reach + FADE_RADIUS) * (reach + FADE_RADIUS)

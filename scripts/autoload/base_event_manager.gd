@@ -222,6 +222,7 @@ func _roll_event() -> String:
 	return options[_rng.rand_weighted(weights)]
 
 func _on_raid_started(_name: String) -> void:
+	if GameManager.liquidator: return
 	_ensure_seed()
 	carried_items.clear()
 	var sector := ExpeditionManager.active_sector
@@ -306,6 +307,7 @@ func _on_raid_ended() -> void:
 		request_stock[item] = int(request_stock.get(item, 0)) + int(carried_items[item])
 		arrived.append("%s ×%d" % [CATALOG.ITEMS[item], carried_items[item]])
 	carried_items.clear()
+	if GameManager.liquidator: return
 	var kind: String = _roll_event()
 	open_event(kind)
 	return_report = "Возвращение №%d: %s" % [return_count, CATALOG.EVENTS[kind].title]
@@ -321,6 +323,7 @@ func _announce_return() -> void:
 	EconomyManager.status_message.emit(return_report)
 
 func _on_day_started(_day: int) -> void:
+	if GameManager.liquidator: return
 	_ensure_seed()
 	var expired: Array[int] = []
 	for event: Dictionary in active_events:

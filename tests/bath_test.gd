@@ -61,6 +61,9 @@ func _run() -> void:
 		if dest.biome_id=="BETONVOROT_BIOME":
 			number = dest.floor_number
 	await launch()
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://.godot/bath_arrival.png")
 	var demid: ResidentController
 	for node in hall.sector.get_children():
 		if node is ResidentController and node.data.default_dialogue_id=="demid_intro":
@@ -72,6 +75,11 @@ func _run() -> void:
 		var goal: Vector3 = hall.posts[code].global_position
 		var path := NavigationServer3D.map_get_path(nav,start,goal,true)
 		check(path.size()>1 and path[-1].distance_to(goal)<3,"Walk to "+code)
+		if code=="enter":
+			var origin := Vector3(start.x,goal.y+0.7,start.z)
+			var ray := PhysicsRayQueryParameters3D.create(origin,goal+Vector3.UP*0.7,1,[leader.get_rid()])
+			var hit := leader.get_world_3d().direct_space_state.intersect_ray(ray)
+			check(hit.is_empty() or hit.collider==hall.posts.enter,"Direct clear route from arrival to bath console")
 	await use("enter")
 	check(hall.inside and not hall.hostile,"Neutral greeting")
 	if DisplayServer.get_name()!="headless":

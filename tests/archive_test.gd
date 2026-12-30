@@ -177,6 +177,9 @@ func _run() -> void:
 	hall._unhandled_input(toss)
 	check(hall.forms==0 and is_instance_valid(hall.bait),"Throw certificate")
 	await frames(170)
+	if is_instance_valid(hall.bait):
+		for worker in hall.workers:
+			print("Bait route: ",worker.position," via ",hall.to_local(worker.next_point)," carrying ",worker.carrying()," goal ",hall.bait.position)
 	check(not is_instance_valid(hall.bait) and hall.pacified>6,"Paper eaten, squad ignored")
 	await check_hoarding()
 	await check_workers()

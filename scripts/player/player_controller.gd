@@ -193,7 +193,7 @@ func _die() -> void:
 	if resident_data != null and resident_data.is_warden:
 		_is_dead = true
 		velocity = Vector3.ZERO
-		GameManager.trigger_game_over("Управдом погиб. Блок остался без хозяина.")
+		GameManager.trigger_game_over("Командир погиб. Служба окончена." if GameManager.liquidator else "Управдом погиб. Блок остался без хозяина.")
 		return
 	var ai: SquadMateAI = get_node_or_null("SquadMateAI") as SquadMateAI
 	if ai != null:
@@ -202,7 +202,7 @@ func _die() -> void:
 		return
 	_is_dead = true
 	velocity = Vector3.ZERO
-	GameManager.trigger_game_over("Управдом погиб. Блок остался без хозяина.")
+	GameManager.trigger_game_over("Командир погиб. Служба окончена." if GameManager.liquidator else "Управдом погиб. Блок остался без хозяина.")
 
 func heal(amount: int) -> void:
 	if _is_dead:

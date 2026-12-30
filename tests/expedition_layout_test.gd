@@ -15,8 +15,19 @@ func wait_frames(n: int) -> void:
 	for i in range(n):
 		await get_tree().physics_frame
 
+# Use the same search budget as the live squad on long routes.
+func route(nav: RID, start: Vector3, end: Vector3) -> PackedVector3Array:
+	var query := NavigationPathQueryParameters3D.new()
+	query.map = nav
+	query.start_position = start
+	query.target_position = end
+	query.path_search_max_polygons = ExpeditionSector.ROUTE_SEARCH_LIMIT
+	var result := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(query,result)
+	return result.path
+
 func reaches(nav: RID, from: Vector3, goal: Vector3, tolerance := 2.5) -> bool:
-	var path := NavigationServer3D.map_get_path(nav, from, goal, true)
+	var path := route(nav,from,goal)
 	return path.size() >= 2 and path[-1].distance_to(goal) <= tolerance
 
 func reaches_interaction(nav: RID, from: Vector3, goal: Vector3) -> bool:
@@ -24,7 +35,7 @@ func reaches_interaction(nav: RID, from: Vector3, goal: Vector3) -> bool:
 	# plus 0.8m half-width of the crate), not nav on top of the crate.
 	for direction: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
 		var sample := goal + direction * 1.85
-		var path := NavigationServer3D.map_get_path(nav, from, sample, true)
+		var path := route(nav,from,sample)
 		if path.size() >= 2 and path[-1].distance_to(sample) < 1.0 and Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() <= 2.35:
 			return true
 	return false
@@ -151,7 +162,14 @@ func _run() -> void:
 				if not reaches(nav_map,module.global_position,module.to_global(site.position),0.95):
 					blocked.append("enemy "+str(module.get_center_cell())+" "+str(site.position))
 			for gate in module.get_sockets():
-				if gate.has_meta("offset") and (gate.global_position.distance_to(gate.connected_to.global_position)>0.05 or not reaches(nav_map,module.global_position,gate.global_position,1.25)):
+				if gate.has_meta("passage"):
+					var peer := gate.connected_to
+					var span := peer.global_position-gate.global_position
+					var mid := gate.global_position+span*0.5
+					mid.y = module.global_position.y
+					if span.length()<8 or absf(span.dot(gate.global_basis.x))>0.05 or not reaches(nav_map,module.global_position,mid,1.1) or not reaches(nav_map,mid,module.global_position,1.1):
+						blocked.append("passage "+str(module.get_center_cell()))
+				elif gate.has_meta("offset") and (gate.global_position.distance_to(gate.connected_to.global_position)>0.05 or not reaches(nav_map,module.global_position,gate.global_position,1.25)):
 					blocked.append("offset "+str(module.get_center_cell()))
 			for zone: Dictionary in module.get_meta("inner_zones",[]):
 				suites += 1

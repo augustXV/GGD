@@ -37,6 +37,9 @@ func refresh_quest_marker() -> void:
 	_quest_marker.visible = is_instance_valid(resident) and is_instance_valid(resident.visual_mesh) and resident.visual_mesh.is_visible_in_tree() and not DialogueManager.quest_topics(resident).is_empty()
 
 func get_prompt_text() -> String:
+	if resident and resident.has_meta("service_follower"):
+		return "[Space] "+resident.data.resident_name+(" · ждать" if resident.get_meta("recruit_accepted",false) else " · за мной")
+	if resident and resident.has_meta("conscript"): return "[SPACE] Состав звена · "+resident.data.resident_name
 	if resident != null and resident.data != null:
 		if bool(resident.get_meta("recruitable", false)):
 			if resident.data.default_dialogue_id=="demid_intro":
@@ -52,6 +55,13 @@ func get_prompt_text() -> String:
 	return "[SPACE] Поговорить с жильцом"
 
 func interact(_actor: Node3D) -> void:
+	if resident and resident.has_meta("service_follower"):
+		resident.set_meta("recruit_accepted",not resident.get_meta("recruit_accepted",false))
+		_notify_prompt_updated()
+		return
+	if resident and resident.has_meta("conscript"):
+		GameManager.service_post.use("lift")
+		return
 	if resident != null:
 		if bool(resident.get_meta("recruitable", false)):
 			if ExpeditionManager.accept_recruit(resident) and resident.data.default_dialogue_id=="demid_intro":

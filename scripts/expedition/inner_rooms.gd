@@ -35,6 +35,7 @@ func _opening(a: Vector2, b: Vector2, center: Vector2) -> void:
 func _floor(a: Vector2, b: Vector2, material: String) -> void:
 	var mid := (a+b)*0.5
 	var size := (a-b).abs()
+	parent.get_parent().get_meta("sight_rooms").append([parent,Rect2(a,b-a).abs()])
 	var tile := P.part(parent,Vector3(mid.x,-0.007,mid.y),Vector3(size.x,0.02,size.y),P.STEEL)
 	tile.material_override = SURFACE.floor_material(material)
 	tile.visibility_range_end = 0
@@ -48,7 +49,8 @@ func _safe(outline: PackedVector2Array) -> bool:
 
 func build(room: ModularRoom, interior: Node3D, rng: RandomNumberGenerator, style: String, wall_kind: String, activities: Array) -> void:
 	parent = interior
-	finish = wall_kind if style!="gallery" else "wall_base_hallway_teal_1"
+	room.set_meta("sight_rooms",[])
+	finish = wall_kind
 	var first := rng.randi_range(0,3)
 	var count := rng.randi_range(3,4) if style in ["gallery","ruins"] else 4
 	if style=="gallery" and count==3:

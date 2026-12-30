@@ -26,7 +26,9 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 	var decor := DRESSING.rng_for(rng.seed,address)
 	var wall_kind := "wall_shared_concrete_panel"
 	var floor_kind := "hall"
-	if style == "apartments":
+	if style == "gallery":
+		wall_kind = "wall_base_hallway_teal_1"
+	elif style == "apartments":
 		wall_kind = "wall_base_apartment_wallpaper"
 		floor_kind = "living"
 	elif style in ["service", "workshop"]:
@@ -260,7 +262,7 @@ static func _through_gallery(room: ModularRoom, interior: Node3D) -> void:
 		for end: int in [-1,1]:
 			var center := axis * end * 11.25 + side * sign_side * 3.2
 			var size := axis * 15.5 + side * 0.18 + Vector3.UP * 2.6
-			_box(interior,center + Vector3.UP * 1.3,size,"wall_glass_block" if sign_side == 1 else "wall_base_hallway_teal_1",true)
+			_box(interior,center + Vector3.UP * 1.3,size,"wall_base_hallway_teal_1",true)
 			PARTS.part(interior,center - side * sign_side * 0.18 + Vector3.UP * 0.16,
 				axis * 15.5 + side * 0.12 + Vector3.UP * 0.12,PARTS.STEEL)
 

@@ -17,6 +17,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform bool glass_blocks = false;
 uniform float wall_height = 2.5;
 uniform float wall_bottom = 0.0;
+uniform vec4 room_clip = vec4(0.0);
 uniform vec3 fade_center = vec3(100000.0);
 uniform float fade_inner = 3.8;
 uniform float fade_radius = 6.0;
@@ -124,6 +125,16 @@ void fragment() {
 	float floor_y = world_pos.y - local_pos.y - wall_height * 0.5 - wall_bottom;
 	float same_floor = 1.0 - smoothstep(0.9, 1.5, abs(floor_y - fade_center.y));
 	float reveal = (1.0 - smoothstep(fade_inner, fade_radius, projected_distance)) * same_floor;
+	if (room_clip.z > room_clip.x) {
+		// Only cut the camera-facing perimeter of the occupied space.
+		vec2 lo = world_pos.xz - room_clip.xy;
+		vec2 hi = room_clip.zw - world_pos.xz;
+		vec2 edge = mix(lo, hi, step(vec2(0.0), direction));
+		bool in_room = min(min(lo.x,lo.y), min(hi.x,hi.y)) >= -0.34;
+		bool front = (abs(edge.x)<0.36 && abs(direction.x)>0.01)
+			|| (abs(edge.y)<0.36 && abs(direction.y)>0.01);
+		reveal = (in_room && front) ? 1.0 : 0.0;
+	}
 	float cut_height = mix(full_height + 0.18, 0.27, reveal);
 	float above = smoothstep(cut_height - 0.09, cut_height + 0.14, local_pos.y + wall_height * 0.5 + wall_bottom);
 	ALPHA = glass_alpha * (1.0 - (1.0 - min_opacity) * above * smoothstep(0.0, 0.30, reveal));
