@@ -3,6 +3,7 @@ extends Node3D
 const LAMP := preload("res://scripts/expedition/raid_lamp.gd")
 const SHADOW := preload("res://scripts/visual/lamp_shadow.gd")
 const LIMIT := 14
+const GREENHOUSE_ORIGINAL_FLAG := "--greenhouse-atmosphere-original"
 var changes: Dictionary
 var circuits := {}
 var sectors := {}
@@ -30,6 +31,8 @@ var _fill: Environment
 var _ambient: float
 var _contrast: float
 var _strength := 0.0
+var greenhouse_atmosphere_pilot := false
+var greenhouse_wet_version := -1 # uninitialized until a GREENHOUSE floor is installed
 # Opt-in benchmark counters; normal play does not time the refresh loop.
 # Stable lamps change only on explicit state/power events or phase transitions.
 # The full-refresh switch is the original reference / conservative fallback.
@@ -92,6 +95,9 @@ func _refresh_fixtures() -> void:
 		lamp_profile.max_usec = maxi(lamp_profile.max_usec,elapsed)
 
 
+static func greenhouse_default_enabled() -> bool:
+	return GREENHOUSE_ORIGINAL_FLAG not in OS.get_cmdline_user_args()
+
 func install(site: ExpeditionSector, floor_seed: int) -> void:
 	if site.biome_id=="GREENHOUSE":
 		_greenhouse = site
@@ -142,6 +148,9 @@ func install(site: ExpeditionSector, floor_seed: int) -> void:
 		pool.append(source)
 	_sound(hum,true)
 	_sound(starter,false)
+	# Approved V2, only for this biome. Use the same live setter as F6 review.
+	if _greenhouse:
+		set_greenhouse_atmosphere_pilot(greenhouse_default_enabled(),2)
 
 static func make_source(_index: int) -> OmniLight3D:
 	var source := OmniLight3D.new()
@@ -283,6 +292,32 @@ func _restore_view() -> void:
 		_view.environment = _original
 
 # Simulate reflected light only in the expedition camera. Never edit the base environment.
+func set_greenhouse_atmosphere_pilot(enabled: bool, wet_version := 2) -> void:
+	wet_version = clampi(wet_version,0,2)
+	if not is_instance_valid(_greenhouse) or (enabled == greenhouse_atmosphere_pilot and wet_version == greenhouse_wet_version):
+		return
+	greenhouse_atmosphere_pilot = enabled
+	greenhouse_wet_version = wet_version
+	for room: ModularRoom in _greenhouse._get_all_modular_rooms():
+		var floor_node := room.get_node_or_null("Floor") as CSGBox3D
+		if not floor_node or not floor_node.material is ShaderMaterial:
+			continue
+		var material := floor_node.material as ShaderMaterial
+		if material.shader.resource_path in ["res://scripts/expedition/greenhouse_floor.gdshader", "res://scripts/expedition/greenhouse_wing.gdshader"]:
+			# The hall copy and the wing materials belong only to this floor.
+			material.set_shader_parameter("atmosphere_pilot",enabled)
+			material.set_shader_parameter("atmosphere_wet_version",wet_version)
+	_apply_greenhouse_fill()
+
+func _apply_greenhouse_fill() -> void:
+	if not _fill:
+		return
+	# Keep the original shadow pool, lamp energies, alarms and hand lights.
+	var fill_gain := 0.62 if greenhouse_atmosphere_pilot else 1.55
+	var flatten := 0.30 if greenhouse_atmosphere_pilot else 1.0
+	_fill.ambient_light_energy = _ambient+fill_gain*_strength
+	_fill.adjustment_contrast = lerpf(_contrast,1.0,_strength*flatten)
+
 func _update_fill(active: Array[LAMP]) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera!=_view:
@@ -312,8 +347,7 @@ func _update_fill(active: Array[LAMP]) -> void:
 	var next := move_toward(_strength,target,0.22)
 	if not is_equal_approx(next,_strength):
 		_strength = next
-		_fill.ambient_light_energy = _ambient+1.55*_strength
-		_fill.adjustment_contrast = lerpf(_contrast,1.0,_strength)
+		_apply_greenhouse_fill()
 
 func _process(delta: float) -> void:
 	clock += delta

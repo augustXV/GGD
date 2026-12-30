@@ -232,7 +232,7 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 		if work is GREENHOUSE:
 			work.landmark(center,room.grid_size==Vector2i(2,2))
 			if floor_node and room.grid_size==Vector2i(2,2):
-				floor_node.material = GREENHOUSE.hall_tile()
+				floor_node.material = GREENHOUSE.hall_tile().duplicate()
 		else:
 			_landmark(center,biome)
 	if room.get_meta("floor_biome", "") == "SANTEKH_BIOME" and room.grid_size == Vector2i.ONE and not room.has_meta("flat_count"):

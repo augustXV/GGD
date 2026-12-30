@@ -11,6 +11,9 @@ func _check(condition: bool, label: String) -> void:
 		_failures += 1
 
 func _run() -> void:
+	if "--greenhouse-default-probe" in OS.get_cmdline_user_args():
+		await _greenhouse_default_probe()
+		return
 	GameManager.current_floor_id = "54321"
 	await _check_menu_layouts()
 	var main: Node = load("res://scenes/main_test.tscn").instantiate()
@@ -196,3 +199,197 @@ func _finish_raid() -> void:
 		await get_tree().process_frame
 	ExpeditionManager.evacuate()
 	await get_tree().process_frame
+# Actual F5 entry scene, input-triggered lift and numbered floor choice.
+# Test fixture chooses a real base address with both target biomes.
+func _greenhouse_default_probe() -> void:
+	var default_b := preload("res://scripts/expedition/raid_lighting.gd").greenhouse_default_enabled()
+	var infection := preload("res://scripts/expedition/greenhouse_infection_pilot.gd")
+	var default_infection := infection.default_enabled()
+	var air := preload("res://scripts/expedition/greenhouse_ambience_pilot.gd")
+	var default_air := air.default_enabled()
+	var world_pool := AudioManager._world_pool.duplicate()
+	var good_base := ""
+	for base in range(54320,54440):
+		GameManager.current_floor_id = str(base)
+		var biomes := ExpeditionManager.get_floor_destinations().map(func(d): return d.biome_id)
+		if "GREENHOUSE" in biomes and "RESIDENTIAL" in biomes:
+			good_base = str(base)
+			break
+	_check(not good_base.is_empty(),"F5 base has real GREENHOUSE and RESIDENTIAL destinations")
+	if good_base.is_empty():
+		get_tree().quit(1)
+		return
+	GameManager.current_floor_id = good_base
+	var main := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
+	_check(main.resource_path == "res://scenes/main_test.tscn","Production F5 entry scene")
+	var world := main.instantiate()
+	get_tree().root.add_child(world)
+	get_tree().current_scene = world
+	await _probe_frames(25)
+	var player := get_tree().get_first_node_in_group("player") as PlayerController
+	var elevator := world.find_child("ElevatorEntry",true,false) as ElevatorEntry
+	var overlay := get_tree().get_first_node_in_group("expedition_overlay") as ExpeditionOverlay
+	var camera := get_viewport().get_camera_3d()
+	var base_camera_env := camera.environment
+	var base_env := base_camera_env if base_camera_env else camera.get_world_3d().environment
+	var base_ambient := base_env.ambient_light_energy
+	var base_contrast := base_env.adjustment_contrast
+	EconomyManager.add_resource("fuel",50)
+	for target in ["GREENHOUSE","RESIDENTIAL","GREENHOUSE"]:
+		# Normal Space interaction, then the actual visible menu button.
+		player.global_position = elevator.global_position+Vector3(0,0.12,0.8)
+		player._set_current_interactable(elevator)
+		_probe_interact(player)
+		await _probe_frames(2)
+		_check(overlay.panel.visible,"F5 Space opens production elevator menu")
+		var index := -1
+		var destinations := ExpeditionManager.get_floor_destinations()
+		for i in destinations.size():
+			if destinations[i].biome_id == target:
+				index = i
+				break
+		if index<0 or not overlay.panel.visible:
+			_check(false,"F5 destination present: "+target)
+			get_tree().quit(1)
+			return
+		var fuel := EconomyManager.get_amount("fuel")
+		(overlay.profiles_box.get_child(index) as Button).pressed.emit()
+		_check(ExpeditionManager.is_expedition_active and ExpeditionManager.current_biome == target and not overlay.panel.visible,"F5 floor button enters "+target)
+		_check(fuel-EconomyManager.get_amount("fuel") == int(destinations[index].cost.fuel),"F5 actual fuel cost charged once")
+		if not ExpeditionManager.is_expedition_active:
+			get_tree().quit(1)
+			return
+		var sector := ExpeditionManager.active_sector
+		var deadline := Time.get_ticks_msec()+25000
+		while sector.nav_region.is_baking() or sector.nav_region.navigation_mesh.get_polygon_count()==0:
+			if Time.get_ticks_msec()>deadline:
+				_check(false,"F5 nav ready")
+				get_tree().quit(1)
+				return
+			await get_tree().process_frame
+		await _probe_frames(10)
+		var grid = sector.lighting
+		if target == "GREENHOUSE":
+			var pilot = sector.get_node_or_null(air.NODE_NAME)
+			_check(is_instance_valid(pilot)==default_air and sector.get_meta("greenhouse_ambience_pilot_enabled",false)==default_air,"F5 approved air B or original fallback")
+			_check(get_tree().get_nodes_in_group("greenhouse_ambience_pilot").size()==int(default_air),"F5 one local pool or none")
+			if default_air and is_instance_valid(pilot):
+				await _probe_air(sector,player,pilot)
+			var art := sector.find_children("InfectionPilot*","MeshInstance3D",true,false)
+			_check(sector.get_meta("infection_art_enabled",false)==default_infection and (art.size()>0)==default_infection,"F5 approved infection B or original fallback")
+			for room: ModularRoom in sector._get_all_modular_rooms():
+				if infection.stage(room)==0:
+					_check(room.find_children("InfectionPilot*","MeshInstance3D",true,false).is_empty(),"F5 stage zero unchanged")
+			for visual: MeshInstance3D in art:
+				_check(visual.is_in_group(infection.GROUP) and visual.visible and visual.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"F5 visual-only infection instance")
+			var mesh := sector.nav_region.navigation_mesh
+			var polygons := []
+			for i in mesh.get_polygon_count():
+				polygons.append(mesh.get_polygon(i))
+			print("INFECTION_DEFAULT_METRICS ",JSON.stringify({"mode":"B" if default_infection else "A","art":art.size(),"art_usec":sector.fill_stage_usec.get("infection_art",0),"fill_usec":sector.fill_usec,"layout_hash":hash(_layout_signature()),"nav_hash":hash([mesh.get_vertices(),polygons]),"nav_count":mesh.get_polygon_count(),"slots":grid.pool.size()}))
+			_check(grid.greenhouse_atmosphere_pilot == default_b and grid.greenhouse_wet_version==2,"F5 default approved V2 or original fallback")
+			var floor_count := 0
+			for room: ModularRoom in sector._get_all_modular_rooms():
+				var floor := room.get_node_or_null("Floor") as CSGBox3D
+				if floor and floor.material is ShaderMaterial and floor.material.shader.resource_path in ["res://scripts/expedition/greenhouse_floor.gdshader","res://scripts/expedition/greenhouse_wing.gdshader"]:
+					_check(bool(floor.material.get_shader_parameter("atmosphere_pilot")) == default_b and int(floor.material.get_shader_parameter("atmosphere_wet_version"))==2,"F5 floor uniform "+str(room.get_center_cell()))
+					floor_count+=1
+			_check(floor_count>0,"F5 real greenhouse floor materials checked")
+			var panel: TechPanel = grid.sectors[sector._landmark]
+			player.global_position = sector._landmark.to_global(Vector3(21,0.12,19))
+			player.velocity = Vector3.ZERO
+			grid.switch(panel,true,false)
+			await get_tree().create_timer(0.75).timeout
+			var env := get_viewport().get_camera_3d().environment
+			var gain := 0.62 if default_b else 1.55
+			var flatten := 0.30 if default_b else 1.0
+			_check(env!=null and env!=base_env and grid._strength>0 and is_equal_approx(env.ambient_light_energy,base_ambient+gain*grid._strength) and is_equal_approx(env.adjustment_contrast,lerpf(base_contrast,1.0,grid._strength*flatten)),"F5 correct live local camera fill")
+			_check(is_equal_approx(base_env.ambient_light_energy,base_ambient) and is_equal_approx(base_env.adjustment_contrast,base_contrast),"F5 original environment untouched")
+		else:
+			_check(get_tree().get_nodes_in_group("greenhouse_ambience_pilot").is_empty() and not sector.has_meta("greenhouse_ambience_pilot_enabled"),"RESIDENTIAL has no air pool")
+			_check(not grid.greenhouse_atmosphere_pilot and get_viewport().get_camera_3d().environment==base_camera_env,"Non-GREENHOUSE raid retains original environment")
+			_check(not sector.has_meta("infection_art_built") and sector.find_children("InfectionPilot*","MeshInstance3D",true,false).is_empty() and not sector.fill_stage_usec.has("infection_art"),"Non-GREENHOUSE has no infection art or build cost")
+		var lift := sector._entry_room.get_node_or_null("ElevatorExit") as ExpeditionExit
+		_check(lift != null,"F5 real raid elevator exit")
+		if not lift:
+			get_tree().quit(1)
+			return
+		var remaining := 1200-(Time.get_ticks_msec()-lift._spawn_time_msec)
+		if remaining>0:
+			await get_tree().create_timer(float(remaining)/1000.0+0.07).timeout
+		player.global_position = sector.get_exit_position()
+		player.velocity = Vector3.ZERO
+		player._set_current_interactable(lift)
+		_probe_interact(player)
+		if ExpeditionManager.is_expedition_active:
+			_probe_interact(player)
+		await _probe_frames(10)
+		_check(not ExpeditionManager.is_expedition_active and not is_instance_valid(sector),"F5 real Space return from "+target)
+		_check(get_viewport().get_camera_3d().environment==base_camera_env and is_equal_approx(base_env.ambient_light_energy,base_ambient) and is_equal_approx(base_env.adjustment_contrast,base_contrast),"F5 base ambient/contrast restored after "+target)
+		_check(get_tree().get_nodes_in_group(infection.GROUP).is_empty(),"F5 base has no remaining infection batches after "+target)
+		_check(get_tree().get_nodes_in_group("greenhouse_ambience_pilot").is_empty() and AudioManager._world_pool==world_pool and AudioManager._ambient_key=="ambient","F5 base restores original ambience; no local pool or changed world voices")
+		if ExpeditionManager.is_expedition_active:
+			get_tree().quit(1)
+			return
+	print("GREENHOUSE_DEFAULT_RESULT failures=",_failures)
+	get_tree().quit(1 if _failures else 0)
+
+func _probe_frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+func _probe_interact(actor: PlayerController) -> void:
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	actor._unhandled_input(event)
+
+func _probe_air(sector: ExpeditionSector, player: PlayerController, pilot) -> void:
+	var room: ModularRoom
+	var point := Vector3.ZERO
+	for candidate: ModularRoom in sector._get_all_modular_rooms():
+		if candidate.get_meta("floor_biome","")!="GREENHOUSE" or preload("res://scripts/expedition/greenhouse_infection_pilot.gd").stage(candidate)<1:
+			continue
+		var data: Dictionary = pilot._room_sources(candidate)
+		for source: Vector3 in data.equipment:
+			var stand := source+Vector3(1.0,0,1.0)
+			stand.y=candidate.global_position.y+0.12
+			if pilot._room_at(stand)==candidate:
+				room=candidate
+				point=stand
+				break
+		if room:
+			break
+	_check(is_instance_valid(room),"F5 real local water device")
+	if not room:
+		return
+	player.global_position=point
+	player.velocity=Vector3.ZERO
+	sector.lighting.switch(sector.lighting.sectors[room],true,false)
+	await _probe_frames(10)
+	pilot._refresh(player)
+	var noise := [0]
+	var count_noise := func(_at: Vector3,_radius: float): noise[0]+=1
+	GameManager.noise_made.connect(count_noise)
+	var rng := AudioManager._rng.state
+	_check(pilot._play_detail("drip") and pilot.stats().voices==1,"F5 local detail actually plays")
+	_check(noise[0]==0 and AudioManager._rng.state==rng and pilot.stats().pool_emitters==3 and AudioManager._world_pool.size()==22,"F5 local cue leaves gameplay noise, RNG and world pool untouched")
+	GameManager.noise_made.disconnect(count_noise)
+	var timer := AudioManager._detail_timer
+	AudioManager._process(0.1)
+	_check(AudioManager._detail_timer==timer,"F5 original generic detail suspended only during B")
+	get_tree().paused=true
+	_check(pilot.stats().voices==0 and pilot.stats().emitters==0,"F5 pause suspends local pool")
+	get_tree().paused=false
+	pilot._refresh(player)
+	var phase := GameManager.current_phase
+	GameManager.current_phase=GameManager.Phase.SIREN
+	pilot._phase_changed(GameManager.Phase.SIREN,GameManager.current_day)
+	_check(pilot.stats().voices==0 and pilot.stats().emitters==0 and not pilot._play_detail("drip"),"F5 SIREN suppresses local pool")
+	GameManager.current_phase=phase
+	pilot._phase_changed(phase,GameManager.current_day)
+	player.global_position=sector.get_exit_position()
+	player.velocity=Vector3.ZERO
+	pilot._refresh(player)
+	_check(pilot.stats().voices==0 and pilot.stats().emitters==0,"F5 return to clean entry releases local effects")

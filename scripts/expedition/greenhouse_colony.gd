@@ -14,6 +14,7 @@ static var _caps: ArrayMesh
 static var _web: ArrayMesh
 static var _sprout: ArrayMesh
 static var _runners: ArrayMesh
+static var _pilot_caps := {}
 var surface := SurfaceTool.new()
 var cursor := 0
 
@@ -92,6 +93,23 @@ static func runners(parent: Node3D, at: Vector3, yaw: float) -> void:
 	fibres.visibility_range_end = 36
 	fibres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(fibres)
+
+# Two low-profile growth forms using the existing fan geometry. Cached, only
+# requested by the optional visual pilot; the authored colonies stay untouched.
+static func pilot_caps(variant: int) -> ArrayMesh:
+	if not _pilot_caps.has(variant):
+		var colony := new()
+		colony.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if variant == 0:
+			colony._fan(Vector3(0,0,0),0.50,0.22,1.3)
+			colony._fan(Vector3(0.13,0,0.09),0.33,0.15,3.8)
+			colony._fan(Vector3(-0.15,0,-0.05),0.23,0.12,2.1)
+		else:
+			colony._fan(Vector3(0,0,0),0.20,0.37,2.8)
+			colony._fan(Vector3(0.10,0.11,0.03),0.21,0.24,0.6)
+			colony._fan(Vector3(-0.13,0,-0.08),0.13,0.19,4.2)
+		_pilot_caps[variant] = colony._finish_caps()
+	return _pilot_caps[variant]
 
 func _fruit() -> ArrayMesh:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)

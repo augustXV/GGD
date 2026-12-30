@@ -199,6 +199,16 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	lighting.install(self,floor_seed)
 	fill_stage_usec["lighting"] = Time.get_ticks_usec()-t_lighting
 	preload("res://scripts/expedition/residential_art_pilot.gd").apply(_get_all_modular_rooms())
+	# Approved infection art is visual-only and outside the static-collider nav
+	# source. Build before reveal so the expedition never visibly fills in later.
+	if biome_id == "GREENHOUSE":
+		var t_infection := Time.get_ticks_usec()
+		var infection_art := preload("res://scripts/expedition/greenhouse_infection_pilot.gd")
+		if infection_art.default_enabled():
+			infection_art.apply(self,true)
+		fill_stage_usec["infection_art"] = Time.get_ticks_usec()-t_infection
+		var air_art = load("res://scripts/expedition/greenhouse_ambience_pilot.gd")
+		air_art.set_for_sector(self,air_art.default_enabled())
 	var reveal_start := Time.get_ticks_usec()
 	if stage_visibility:
 		show()

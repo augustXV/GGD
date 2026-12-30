@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
+uniform bool atmosphere_pilot = false;
+uniform int atmosphere_wet_version = 2;
 uniform sampler2D floor_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -57,4 +59,36 @@ void fragment() {
 	float amber = exp(-0.98*length(hall-vec2(-7.69,6.5)));
 	EMISSION = colour * (vec3(0.13,0.13,0.16) + vec3(1.08,0.21,0.91)*violet + vec3(2.6,0.94,0.17)*amber);
 	EMISSION += vec3(0.042,0.02,0.033)*exp(-0.46*cocoon)*damp;
+	if (atmosphere_pilot && atmosphere_wet_version == 1) {
+		// Dampness follows irrigated banks and drainage; dry traffic lanes stay matte.
+		float wet_source = max(exp(-0.85*distance_to_beds),exp(-3.2*abs(lane-0.93)));
+		float wet = smoothstep(0.37,0.78,damp*0.55+wet_source*0.48);
+		wet *= 1.0-grate;
+		ALBEDO = colour * mix(1.08,0.81,wet);
+		ROUGHNESS = mix(0.64+0.20*rough,0.20+0.08*rough,wet);
+		NORMAL_MAP_DEPTH = mix(0.45,0.15,wet);
+		// Small, broken reflections rather than a broad violet wash.
+		EMISSION = ALBEDO*(vec3(0.13,0.13,0.16)+vec3(0.92,0.19,0.78)*violet*(0.30+0.90*wet)+vec3(2.4,0.88,0.16)*amber*(0.60+0.65*wet));
+		EMISSION += vec3(0.042,0.02,0.033)*exp(-0.46*cocoon)*wet;
+	} else if (atmosphere_pilot) {
+		// No floor-wide cloud/sine stains: preserve the actual tile, paint and local contact shade.
+		vec3 dry = tile*vec3(0.24,0.36,0.48)*0.84;
+		dry = mix(dry,vec3(0.61,0.32,0.085),paint*0.84);
+		dry = mix(dry,vec3(0.16,0.115,0.095)*slots,grate);
+		dry *= mix(0.28,1.0,smoothstep(0.0,0.93,contact));
+		// At the bed/pump edge or around the actual central 2.4m grate.
+		float drain_edge = bank(hall,vec2(1.2));
+		float pump = bank(hall*sign(hall.x)-vec2(12.0,6.45),vec2(0.6,0.7));
+		float water_at = min(min(distance_to_beds,pump),drain_edge);
+		float wet = (1.0-smoothstep(0.05,0.60,water_at))*(1.0-grate);
+		wet *= mix(0.72,1.0,rough);
+		if (atmosphere_wet_version == 0) { wet = 0.0; }
+		ALBEDO = dry*mix(1.0,0.89,wet);
+		ROUGHNESS = mix(0.64+0.16*rough,0.40+0.10*rough,wet);
+		SPECULAR = mix(0.25,0.33,wet);
+		NORMAL_MAP_DEPTH = mix(0.45,0.35,wet);
+		// Same coloured sources and camera fill as B; moisture is not a new coloured light.
+		float local_violet = exp(-0.61*distance_to_beds) * (0.22+0.35*wet);
+		EMISSION = ALBEDO*(vec3(0.13,0.13,0.16)+vec3(0.92,0.19,0.78)*local_violet*(0.30+0.35*wet)+vec3(2.4,0.88,0.16)*amber*0.60);
+	}
 }

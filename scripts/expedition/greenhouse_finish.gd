@@ -6,8 +6,11 @@ const STALLS := preload("res://scripts/expedition/hall_stalls.gd")
 const COLONY := preload("res://scripts/expedition/greenhouse_colony.gd")
 const SCALE := 6 # pixels per metre of the 42 m module
 static var _stamps := {}
+static var _water_stamps := {}
+const WATER_PROPS := ["greenhouse/01_seed_planter","greenhouse/37_fungal_planter","greenhouse/18_pump","greenhouse/40_filter_valve","greenhouse/41_pump_valve","greenhouse/17_filter","greenhouse/03_sink","greenhouse/24_shower"]
 static var _pipes := {}
 var marks: Image
+var water_marks: Image
 var sconces := ShaderMaterial.new()
 
 func _init() -> void:
@@ -31,6 +34,22 @@ func _stamp(at: Vector2, half: Vector2i, fungus: bool, lit: bool) -> void:
 	var center := Vector2i((at+Vector2.ONE*21)*SCALE)
 	marks.blend_rect(stamp,Rect2i(Vector2i.ZERO,stamp.get_size()),center-stamp.get_size()/2)
 
+# Dedicated narrow, neutral wetness mask, only on the actual water-handling props.
+# Same room coordinates as the existing contact RGB, no geometry or RNG.
+func _water_stamp(at: Vector2, half: Vector2i) -> void:
+	if not _water_stamps.has(half):
+		var mid := half+Vector2i.ONE*5
+		var img := Image.create(mid.x*2,mid.y*2,false,Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				var p := (Vector2(x,y)+Vector2(0.5,0.5)-Vector2(mid)).abs()-Vector2(half)
+				var d := p.max(Vector2.ZERO).length()
+				img.set_pixel(x,y,Color(1,1,1,1.0-smoothstep(0,5,d)))
+		_water_stamps[half] = img
+	var stamp: Image = _water_stamps[half]
+	var center := Vector2i((at+Vector2.ONE*21)*SCALE)
+	water_marks.blend_rect(stamp,Rect2i(Vector2i.ZERO,stamp.get_size()),center-stamp.get_size()/2)
+
 func _contacts(parent: Node3D, transform: Transform3D, lit := false) -> void:
 	for body in parent.get_children():
 		if not body is StaticBody3D:
@@ -43,7 +62,12 @@ func _contacts(parent: Node3D, transform: Transform3D, lit := false) -> void:
 		if box.position.y>0.1 or maxf(box.size.x,box.size.z)>3.6:
 			continue
 		var at := box.get_center()
-		_stamp(Vector2(at.x,at.z),Vector2i((Vector2(box.size.x,box.size.z)*SCALE/2).round()),body.has_node("OysterCluster"),lit)
+		var half := Vector2i((Vector2(box.size.x,box.size.z)*SCALE/2).round())
+		_stamp(Vector2(at.x,at.z),half,body.has_node("OysterCluster"),lit)
+		for child in body.get_children():
+			if child.get_meta("prop_key","") in WATER_PROPS:
+				_water_stamp(Vector2(at.x,at.z),half)
+				break
 
 static func _band(parent: Node3D, ruined := false) -> void:
 	var concrete := WallMaterialLibrary.get_material("wall_exp_ruined_soot" if ruined else "wall_shared_concrete_panel",false)
@@ -60,6 +84,8 @@ static func _band(parent: Node3D, ruined := false) -> void:
 func dress(room: ModularRoom, interior: Node3D, material: ShaderMaterial) -> void:
 	marks = Image.create(42*SCALE,42*SCALE,false,Image.FORMAT_RGBA8)
 	marks.fill(Color.BLACK)
+	water_marks = Image.create(42*SCALE,42*SCALE,false,Image.FORMAT_RGBA8)
+	water_marks.fill(Color.BLACK)
 	var ruined: bool = room.get_meta("room_style")=="ruins"
 	_band(room.get_node("Walls"),ruined)
 	_band(interior,ruined)
@@ -111,6 +137,8 @@ func dress(room: ModularRoom, interior: Node3D, material: ShaderMaterial) -> voi
 			var at: Vector3 = axis*end*10.4-side*3.1
 			_pipe_run(interior,at,room,false,false,atan2(side.x,side.z))
 	material.set_shader_parameter("footprint",ImageTexture.create_from_image(marks))
+	water_marks.convert(Image.FORMAT_R8)
+	material.set_shader_parameter("water_footprint",ImageTexture.create_from_image(water_marks))
 
 static func _shelf(parent: Node3D, at: Vector3, room: Node3D, key: String) -> void:
 	var shelf := D.WALL.mount(parent,at,Vector3.BACK,0.67,true,room)

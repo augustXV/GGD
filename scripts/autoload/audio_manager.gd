@@ -250,6 +250,10 @@ func _process(delta: float) -> void:
 	_set_ambience(wanted)
 	if not is_instance_valid(actor) or GameManager.current_phase!=GameManager.Phase.DAY:
 		return
+	# In the approved GREENHOUSE ambience, the one local equipment voice replaces
+	# generic random detail events; do not consume its RNG or gameplay voices.
+	if raid and ExpeditionManager.active_sector.biome_id=="GREENHOUSE" and ExpeditionManager.active_sector.get_meta("greenhouse_ambience_pilot_enabled",false):
+		return
 	_detail_timer-=delta
 	if _detail_timer<=0.0:
 		_detail_timer=_rng.randf_range(12.0,25.0)

@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
+uniform bool atmosphere_pilot = false;
+uniform int atmosphere_wet_version = 2;
+uniform sampler2D water_footprint : filter_linear, repeat_disable;
 uniform sampler2D floor_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -71,6 +74,37 @@ void fragment() {
 	EMISSION = colour*(vec3(0.065,0.07,0.09)+vec3(1.36,0.26,1.48)*mark.r*(0.14+0.86*damp));
 	if (powered) {
 		EMISSION += colour*vec3(1.02,0.43,0.09)*mark.g*(0.25+0.75*damp);
+	}
+	if (atmosphere_pilot && atmosphere_wet_version == 1) {
+		// Localize to drain, equipment/colonies and the original irregular damp mask.
+		float wet_source = max(exp(-2.6*drain),max(mark.r,mark.g));
+		float wet = smoothstep(0.42,0.82,0.67*damp+0.42*wet_source)*(1.0-grate);
+		ALBEDO = colour*mix(1.08,0.81,wet);
+		ROUGHNESS = mix(0.63+0.20*rough,0.20+0.09*rough,wet);
+		SPECULAR = mix(0.25,0.40,wet);
+		NORMAL_MAP_DEPTH = mix(0.48,0.16,wet);
+		EMISSION = ALBEDO*(vec3(0.065,0.07,0.09)+vec3(1.05,0.23,1.19)*mark.r*(0.16+1.04*wet));
+		if (powered) {
+			EMISSION += ALBEDO*vec3(1.25,0.53,0.12)*mark.g*(0.24+0.95*wet);
+		}
+	} else if (atmosphere_pilot) {
+		vec3 dry = tile*vec3(0.29,0.34,0.46)*0.86;
+		dry = mix(dry,vec3(0.66,0.375,0.105),paint*0.83);
+		dry = mix(dry,vec3(0.175,0.115,0.084)*slots,grate);
+		dry *= 1.0-0.8*mark.b;
+		float source = texture(water_footprint,room/42.0+0.5).r;
+		// Wet only beside a water-handling prop, plus a small trace where it meets a drain.
+		float wet = smoothstep(0.12,0.85,source)*(1.0-grate)*mix(0.72,1.0,rough);
+		if (atmosphere_wet_version == 0) { wet = 0.0; }
+		colour = dry*mix(1.0,0.89,wet);
+		ALBEDO = colour;
+		ROUGHNESS = mix(0.63+0.17*rough,0.40+0.10*rough,wet);
+		SPECULAR = mix(0.25,0.33,wet);
+		NORMAL_MAP_DEPTH = mix(0.48,0.38,wet);
+		EMISSION = ALBEDO*(vec3(0.065,0.07,0.09)+vec3(1.05,0.23,1.19)*mark.r*0.24);
+		if (powered) {
+			EMISSION += ALBEDO*vec3(1.25,0.53,0.12)*mark.g*0.32;
+		}
 	}
 	// Either the original mould or the later outbreak can span several slabs.
 	vec2 p = room - spore_center;

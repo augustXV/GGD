@@ -138,11 +138,14 @@ static func _threads(parent: Node3D, at: Vector3, yaw: float, count: int, length
 var infection: int
 var wing: ShaderMaterial
 
-func _init(room: ModularRoom) -> void:
+static func infection_stage(room: ModularRoom) -> int:
 	var distance := int(room.get_meta("irrigation_distance",2))
-	infection = clampi(4-distance,0,4)
 	if room.get_meta("route_role","") == "arrival" and distance>0:
-		infection = 0
+		return 0
+	return clampi(4-distance,0,4)
+
+func _init(room: ModularRoom) -> void:
+	infection = infection_stage(room)
 
 func wing_tile() -> ShaderMaterial:
 	wing = ShaderMaterial.new()
