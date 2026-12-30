@@ -19,6 +19,7 @@ var pitch := 0.25
 var zoom := 0.85
 var assembled_zoom := 0.85
 var focus := Vector3.ZERO
+var model_center := Vector3.ZERO
 var down_at := Vector2.ZERO
 var dragged := false
 
@@ -106,6 +107,9 @@ func set_gun(gun: Dictionary) -> void:
 		model.call("set_weapon",gun,false)
 		model.call("set_selected",selected_slot)
 		model.call("set_exploded",explode_amount)
+		# Keep long profiles centred without losing the user's pan offset.
+		model_center.z = (model.get_node("DisplayFront").position.z + 0.32) * 0.5
+		_update_camera()
 
 func select_slot(slot: String) -> void:
 	selected_slot = slot
@@ -148,8 +152,9 @@ func reset_view() -> void:
 func _update_camera() -> void:
 	if not is_instance_valid(camera):
 		return
-	camera.position = focus + Vector3(cos(pitch)*sin(yaw),sin(pitch),cos(pitch)*cos(yaw))*3.0
-	camera.look_at(focus)
+	var target := focus + model_center
+	camera.position = target + Vector3(cos(pitch)*sin(yaw),sin(pitch),cos(pitch)*cos(yaw))*3.0
+	camera.look_at(target)
 	camera.size = zoom
 
 func pick_slot(at: Vector2) -> String:

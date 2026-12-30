@@ -27,6 +27,23 @@ func fingerprint(anchor: Node3D) -> int:
 		records.append([mesh.mesh.get_aabb(),mesh.transform,material.albedo_color if material else Color.WHITE])
 	return hash(records)
 
+func check_profiles(display: Node3D, catalog: Dictionary) -> void:
+	# Compare the envelope in coarse bands, ignoring all material differences.
+	var profiles := {}
+	for family: String in C.FAMILIES:
+		var gun := gun_for(family,catalog)
+		display.set_weapon(gun,true)
+		var bounds := AABB()
+		for slot in ["barrel","cooler"]:
+			var anchor: Node3D = display.slot_nodes[slot]
+			for mesh: MeshInstance3D in anchor.find_children("*","MeshInstance3D",true,false):
+				bounds = bounds.merge(anchor.transform * mesh.transform * mesh.get_aabb())
+		var profile := Vector3i((bounds.size * 20.0).round())
+		check(not profiles.has(profile),"Distinct compact profile " + family)
+		profiles[profile] = family
+		check(absf(display.get_node("DisplayFront").position.z - bounds.position.z) < 0.04,"Front follows profile " + family)
+		check(display.find_children("*","MeshInstance3D",true,false).size() <= 15,"Compact mesh budget " + family)
+
 func _run() -> void:
 	var catalog := C.catalog()
 	var display := MODEL.new()
@@ -50,6 +67,9 @@ func _run() -> void:
 		var marker: Node3D = display.slot_nodes[part.slot]
 		check(marker.get_meta("visual_id")==key,"Correct visual ID " + key)
 		check(marker.get_child_count()>0 and marker.has_node("DecorAnchor"),"Visible prop and nested decoration marker " + key)
+		var shell := marker.get_child(0) as MeshInstance3D
+		var material := shell.material_override as StandardMaterial3D
+		check(material.albedo_texture == MODEL.SURFACES.get(part.slot, MODEL.ENAMEL), "Slot texture " + key)
 		check(marker.find_children("*","CollisionObject3D",true,false).is_empty(),"Purely visual " + key)
 		var sig := fingerprint(marker)
 		if not observed.has(part.slot):
@@ -58,6 +78,7 @@ func _run() -> void:
 		observed[part.slot][sig] = key
 		await get_tree().process_frame
 	check(catalog.size()==164,"All 154 ordinary and 10 special resources")
+	check_profiles(display,catalog)
 	var gun := gun_for("powder",catalog)
 	display.set_weapon(gun)
 	var original: Node3D = display.slot_nodes.frame
@@ -90,7 +111,16 @@ func _run() -> void:
 	gun.maker = "Another owner"
 	display.set_weapon(gun)
 	check(display.slot_nodes.frame==marked,"Original artisan mark survives owner metadata change")
-	check(MODEL._meshes.size()==2,"Two shared primitive meshes for all variants")
+	check(MODEL._meshes.size()==3,"Three shared meshes across all variants")
+	var shell_mesh: Mesh = MODEL._meshes.box
+	check(shell_mesh.get_aabb().size.is_equal_approx(Vector3.ONE),"Rounding preserves shell dimensions")
+	var arrays := shell_mesh.surface_get_arrays(0)
+	var rounded := true
+	for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		if vertex.length() > 0.81:
+			rounded = false
+	check(rounded,"Shell corners are inset")
+	check(MODEL._meshes.band.radial_segments >= 12 and MODEL._meshes.facet.radial_segments >= 12,"Smooth curved profiles")
 	display.set_weapon(gun,true)
 	check(display.slot_nodes.frame.get_child_count()==1,"Compact representation")
 	display.set_weapon({})
