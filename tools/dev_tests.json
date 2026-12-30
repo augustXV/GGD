@@ -10,6 +10,15 @@
   ],
   "tests": [
     {
+      "id": "order_patrol_test",
+      "file": "res://tests/order_patrol_test.tscn",
+      "groups": ["base","npc","economy"],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 900
+    },
+    {
       "id": "liquidator_test",
       "file": "res://tests/liquidator_test.tscn",
       "groups": [

@@ -78,6 +78,7 @@ static func install(sector: ExpeditionSector, room: ModularRoom, c: Dictionary) 
 				var courier:=preload("res://scenes/resident.tscn").instantiate() as ResidentController
 				courier.data=ResidentData.new()
 				courier.data.resident_name=person.name
+				courier.set_meta("community_person_id",person.id)
 				courier.set_meta("supply_route",shelter.to_global(Vector3(0,0.15,9)))
 				sector.add_child(courier)
 				courier.global_position=sector.get_entry_position()+Vector3(1.6,0,0)

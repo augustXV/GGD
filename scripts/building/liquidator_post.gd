@@ -239,6 +239,9 @@ func _returned() -> void:
 	dispatch_floor = ""
 	dispatch.clear()
 	cycle()
+	if not orders.return_message.is_empty():
+		notice=orders.return_message+(" · "+notice if notice!=orders.return_message else "")
+		orders.return_message=""
 
 func cycle() -> void:
 	if GameManager.current_phase!=GameManager.Phase.DAY or GameManager.is_game_over: return

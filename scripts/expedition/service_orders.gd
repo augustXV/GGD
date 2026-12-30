@@ -30,6 +30,7 @@ var evidence := {}
 var field
 var grade := 0
 var outcome := ""
+var return_message := ""
 var epoch := 0
 
 func log_event(text: String) -> void:
@@ -187,6 +188,7 @@ func finish(post) -> void:
 		post.inspected=true
 	else:
 		post.notice="Наряд остаётся открытым. "+outcome
+	return_message=post.notice
 
 func report(post) -> void:
 	if grade==0: return

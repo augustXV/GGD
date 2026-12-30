@@ -106,7 +106,17 @@ func _physics_process(delta: float) -> void:
 		return
 	if bool(get_meta("recruitable", false)):
 		var leader := ExpeditionManager.squad_manager.get_active_leader() if ExpeditionManager.squad_manager != null else null
-		if bool(get_meta("recruit_accepted", false)) and is_instance_valid(leader):
+		if has_meta("exit_gate"):
+			var gate: Node3D=get_meta("exit_gate")
+			var local:=gate.to_local(global_position)
+			# Align with the gate before crossing its navigation link.
+			var depth:= -1.7 if local.z < -1.5 and absf(local.x)>0.75 else 2.0
+			var point:=gate.to_global(Vector3(0,-1.4,depth))
+			_move_to_point(point,delta,0.35)
+			if local.z>1.1:
+				remove_meta("exit_gate")
+				_panic_repath_timer=0
+		elif bool(get_meta("recruit_accepted", false)) and is_instance_valid(leader):
 			_move_to_point(leader.global_position, delta, 2.5)
 		else:
 			velocity.x = 0.0

@@ -13,6 +13,7 @@ var escort: ResidentController
 var threats: Array[Node] = []
 var controls: Array[Node3D] = []
 var evacuated := 0
+var evacuees: Array[ResidentController]=[]
 var gate: StaticBody3D
 
 class OrderPanel extends InteractableBase:
@@ -153,6 +154,7 @@ func use(code: String,actor: Node3D) -> void:
 				say("Подведите мастера к щиту")
 				return
 		"evac":
+			if not evacuees.is_empty(): return
 			if gate:
 				gate.collision_layer=0
 				gate.hide()
@@ -160,9 +162,15 @@ func use(code: String,actor: Node3D) -> void:
 			for npc in sector.get_children():
 				if npc is ResidentController and npc.get_meta("community_id","")==block.id:
 					npc.set_meta("recruit_accepted",true)
+					evacuees.append(npc)
+					if gate:
+						npc.set_meta("exit_gate",gate)
 			say("Выжившие идут за звеном. Верните их к лифту.")
 			return
 	if code=="seal" and gate:
+		if waiting_inside()>0:
+			say("Не закрывайте гермодверь. Ещё выходят: %d"%waiting_inside())
+			return
 		gate.collision_layer=PhysicsManager.WORLD_LAYER
 		gate.show()
 		gate.get_node("GateRoute").enabled=false
@@ -172,7 +180,23 @@ func use(code: String,actor: Node3D) -> void:
 		node.collision_layer=0
 	say("Действие выполнено. Возвращайтесь к лифту.")
 
+func waiting_inside() -> int:
+	var count:=0
+	for npc in evacuees:
+		if is_instance_valid(npc) and npc.has_meta("exit_gate"): count+=1
+	return count
+
 func update(leader: PlayerController) -> void:
+	if not evacuees.is_empty():
+		var waiting:=waiting_inside()
+		if waiting>0: hint="Выходят из блока: %d"%waiting
+		elif action=="": hint="Опечатайте блок у проходной"
+		else:
+			var near:=0
+			for npc in evacuees:
+				if is_instance_valid(npc) and npc.global_position.distance_to(sector.get_exit_position())<7: near+=1
+			hint="У лифта %d из %d"%[near,evacuees.size()]
+		return
 	if action=="":
 		if is_instance_valid(escort) and escort.get_meta("recruit_accepted",false): found=true
 		if order.kind=="clear" and cleared(): found=true
