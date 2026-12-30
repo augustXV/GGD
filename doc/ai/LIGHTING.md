@@ -6,7 +6,7 @@
 
 1. [ExpeditionSector.build](../../scripts/expedition/expedition_sector.gd) вызывает [RaidLighting.install](../../scripts/expedition/raid_lighting.gd) после сборки комнат. `sectors[room]` указывает на щиток, `circuits[panel]` содержит до пяти связанных комнат, `fixtures[room]` хранит лампы.
 2. `_furnish` преобразует подходящие локальные OmniLight3D в управляемые светильники и скрывает исходные источники. Добавляет свет вдоль оси, над зонами и рабочими местами. Участки seed в GREENHOUSE получают фитолампы.
-3. [TechPanel.set_power](../../scripts/expedition/tech_panel.gd) вызывает `switch`. Меняются `room.is_lit`, параметр `powered` материалов `greenhouse_circuit`, `fed` и задержки включения ламп. Состояние щитка и изменения ламп связаны с памятью этажа.
+3. [TechPanel.set_power](../../scripts/expedition/tech_panel.gd) вызывает `switch`. В [режиме ликвидаторов](LIQUIDATOR.md) для комнаты с `community_id` проверь также `blackout` и `utilities.power` общины. Даже при включённом щитке они могут отключить питание. Одно значение `live` получают `room.is_lit`, параметр `powered` материалов `greenhouse_circuit` и `lamp.fed`. Состояние щитка и изменения ламп связаны с памятью этажа.
 4. [RaidLamp.refresh](../../scripts/expedition/raid_lamp.gd) вычисляет `glow` с учётом исправности, питания, запуска и Самосбора. `build_visual` создаёт корпус и стекло. Для фитолампы яркость эмиссии меняется отдельно.
 5. `RaidLighting._process` обновляет ближайшие светильники с шагом 0,075 с. Из радиуса 28 м активным лампам назначается до 14 реальных OmniLight3D. Базовая энергия равна `glow * 1.85`. При изменении правил обновления проверь `_refresh_fixtures`, `needs_clock_refresh` и сброс расписания.
 
@@ -29,3 +29,5 @@
 ```
 
 [Тест обновления](../../tests/raid_lighting_refresh_test.gd) полезен при изменении расписания. [Тест освещения](../../tests/raid_lighting_test.gd) дополняет Quick.
+
+Для тени светильника запусти `lamp_shadow_test`, для фонаря у стены — `flashlight_wall_test`. При проверке питания общины повтори переключение щитка с обесточенной и работающей сетью.

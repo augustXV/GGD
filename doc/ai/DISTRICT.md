@@ -13,6 +13,10 @@
 - Если сломанный узел продолжает снабжать дом, сравни `site_live`, `source_fault`, `raw_supply` и `supply`. Последний учитывает резервы воды и питания. Для базы проверь `home_system_available` и [локальную аварию](BASE.md).
 - Различай ремонт узла через `repair_site`, обращение за помощью через `ask_repair` и договор `sign_maintenance`. Для смены состава дома проследи `resettle` и `_move`.
 
+## Наряды и переселение
+
+[service_orders.gd](../../scripts/expedition/service_orders.gd) строит предложения по состоянию общин и районной сети. Если исчез наряд на ремонт, проверь `fault`, `isolated` и результат `discover`. Спасённый гость может переехать через `settle` на [посту](../../scripts/building/liquidator_post.gd) только в активную невраждебную общину. Проверяй состав после повторного входа на этаж и [сдачи рапорта](LIQUIDATOR.md).
+
 ## Проверки
 
 Quick `economy` и `base`, для гостей также `npc`, для панели `ui`. Отдельно запусти `community_world_test`, `district_network_test` или `district_social_test` по теме. Сравни снабжение до аварии, во время резерва и после его окончания.

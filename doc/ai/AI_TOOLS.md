@@ -8,7 +8,7 @@
 
 ```powershell
 .\tools\ai_context.ps1 -Topic weapons
-.\tools\ai_context.ps1 -Topic "производство на базе" -SkipGraph
+.\tools\ai_context.ps1 -Topic "ликвидатор" -SkipGraph
 .\tools\ai_context.ps1 -Topic scripts/ui/hud_controller.gd -SkipGraph
 .\tools\ai_context.ps1 -Changed
 .\tools\ai_context.ps1 -List

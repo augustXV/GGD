@@ -27,10 +27,24 @@
 
 [greenhouse_test.gd](../../tests/greenhouse_test.gd) проверяет маршруты, пересечения GLB, границы очагов, материалы и питание. Визуальные референсы локально лежат в `.nikita/greenhouse/rooms` и `.nikita/greenhouse/CATALOG.md`.
 
-## 30.12.2026 — пилот атмосферы A/B
+## Атмосфера, заражение и звук
 
-[DEV GREENHOUSE](../../scenes/dev_greenhouse.tscn): F6 → Create / reset → F7 или Atmosphere. Утверждённый B v2 по умолчанию в обычном GREENHOUSE (в том числе F5 через лифт) и F6. F7 переключает A↔B v2 в DEV; B v1 и B dry доступны из Atmosphere. Для запуска исходного A добавьте пользовательский аргумент --greenhouse-atmosphere-original после -- (F5 и F6). B использует одинаковый локальный camera fill; V2 убирает декоративные разводы и ограничивает влажность фактическими грядками/насосами/дренажом (дополнительная R8 water_footprint). Не меняет комнаты, RNG, nav, световые слоты, AI, базу и другие биомы. Для проверки — целевой dev_greenhouse_test и Quick greenhouse_test / raid_lighting_refresh_test; Проверка реального маршрута F5: expedition_floor_selection_test.tscn -- --greenhouse-default-probe (и с --greenhouse-atmosphere-original); проверяет вход/выход через лифт, 20 floor uniforms, camera fill, восстановление базового ambient/contrast и следующий RESIDENTIAL. GPU-проба описана в .nikita/greenhouse/atmosphere-pilot-v2-20261230/README.md.
+В [DEV GREENHOUSE](../../scenes/dev_greenhouse.tscn) нажми F6 → Create / reset. Утверждённые варианты включены и здесь, и в обычном рейде. Для сравнения переключай один слой за раз. Аргументы передавай после `--` при запуске Godot.
 
-**30.12.2026 — визуальные стадии заражения, пилот.** B утверждён по умолчанию в F5 GREENHOUSE и F6; F8 или Infection art сравнивает A↔B. B добавляет только видимые ростки/ветви на существующих объектах через greenhouse_infection_pilot.gd. Стадии из текущего irrigation_distance, без изменений collision/nav/RNG. V2/F7 независим. Для запуска исходного заражения A используйте пользовательский аргумент --greenhouse-infection-original после -- (не отключает V2). Целевой dev_greenhouse_test; GPU-проба -- --greenhouse-infection-probe. Кадры и метрики: .nikita/greenhouse/infection-pilot-20261230/README.md.
+| Слой | Управление в DEV | Исходный вариант | GPU-проверка в [dev_greenhouse_test.gd](../../tests/dev_greenhouse_test.gd) |
+|---|---|---|---|
+| Атмосфера B v2 | F7 или Atmosphere | `--greenhouse-atmosphere-original` | `--greenhouse-atmosphere-probe` или `--greenhouse-moisture-probe` |
+| Стадии заражения B | F8 или Infection art | `--greenhouse-infection-original` | `--greenhouse-infection-probe` |
+| Воздух и звук B | F9 | `--greenhouse-air-original` | `--greenhouse-ambience-probe` |
 
-**30.12.2026 — воздух и звук (утверждено).** B по умолчанию в F5 GREENHOUSE и F6: локальные споры, пар оборудования, редкие капли и скрип; тревога/пауза/чистая комната отключают слой. F9 A↔B, аргумент --greenhouse-air-original после -- запускает исходный A в F5/F6 без создания локального пула. F7/F8 независимы. GPU-проба `-- --greenhouse-ambience-probe`. Результаты: .nikita/greenhouse/air-sound-pilot-20261230/README.md.
+- B v2 ограничивает влажность грядками, насосами и дренажом через R8 `water_footprint`. Варианты B v1 и B dry доступны в Atmosphere.
+- [Ростки и ветви](../../scripts/expedition/greenhouse_infection_pilot.gd) зависят от `irrigation_distance`. Они не меняют коллизии, навигацию и последовательность RNG.
+- [Локальные споры, пар, капли и скрип](../../scripts/expedition/greenhouse_ambience_pilot.gd) отключаются при тревоге, паузе и в чистой комнате. Исходный вариант не создаёт локальный пул.
+
+## Проверка запуска через лифт
+
+Обычный [expedition_floor_selection_test](../../tests/expedition_floor_selection_test.gd) в Quick создаёт основную сцену напрямую. Отдельная GPU-проба загружает [стартовую сцену](../../project.godot), нажимает кнопку Управдома в [меню ролей](../../scenes/role_menu.tscn) и через лифт проходит GREENHOUSE → RESIDENTIAL → GREENHOUSE с возвратом на базу после каждой поездки.
+
+В [примере с отдельным профилем](VISUAL_TESTING.md#проверки-и-артефакты) замени путь к сцене в команде Godot на `res://tests/expedition_floor_selection_test.tscn -- --greenhouse-default-probe`. Для исходной атмосферы добавь в конец `--greenhouse-atmosphere-original`. Строку `Get-Item` для PNG пропусти. В обоих случаях проверь в логе `GREENHOUSE_DEFAULT_RESULT failures=0` и код выхода 0.
+
+Старые кадры и метрики хранятся локально под `.nikita/greenhouse/` в каталогах `atmosphere-pilot-v2-20261230`, `infection-pilot-20261230` и `air-sound-pilot-20261230`.

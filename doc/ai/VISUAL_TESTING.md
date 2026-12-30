@@ -4,7 +4,8 @@
 
 | Задача | Как запустить | Что видно |
 |---|---|---|
-| Обычная игра | F5 → [main_test.tscn](../../scenes/main_test.tscn) | База и штатный путь в вылазку |
+| Управдом | F5 → [меню ролей](../../scenes/role_menu.tscn) → Управдом | Жилой блок, штатный лифт, модель `upravdom` |
+| Ликвидатор | F5 → [Ликвидатор](LIQUIDATOR.md) → закрыть доску по Esc | Участковый пост, Командир в костюме `hazmat` |
 | Игровая камера оранжереи | F6 → [dev_greenhouse.tscn](../../scenes/dev_greenhouse.tscn) | Сектор, персонаж, HUD, питание и лифт |
 | Другой профиль или биом | F6 → [dev_sandbox.tscn](../../scenes/dev_sandbox.tscn) | Настраиваемая вылазка |
 | Отдельная комната | F6 → [room_preview.tscn](../../scenes/room_preview.tscn) | Одиночный модуль, свой свет, поворот и масштаб |
@@ -13,7 +14,7 @@
 
 ## Управдом
 
-[PlayerController](../../scripts/player/player_controller.gd) создаёт визуал в `VisualPivot`. [ActorVisual.person](../../scripts/visual/actor_visual.gd) выбирает [upravdom.glb](../../assets/characters/upravdom.glb) для игрока без данных и Управдома без именного профиля. Именные профили имеют приоритет. Жора использует `warden.glb`, Громов — `swat.glb`.
+[PlayerController](../../scripts/player/player_controller.gd) создаёт визуал в `VisualPivot`. [ActorVisual.person](../../scripts/visual/actor_visual.gd) выбирает [upravdom.glb](../../assets/characters/upravdom.glb) для игрока без данных и Управдома без именного профиля. Именные профили имеют приоритет. Для Командира с `is_warden` см. [выбор модели](ART.md#персонаж-и-оружие). Жора использует `warden.glb`, Громов — `swat.glb`.
 
 - Рост 1,80 м, модель смотрит по +Z до разворота в `ActorVisual`. Сохраняй исходные материалы и [атлас](../../assets/characters/upravdom_Upravdom_Albedo.png).
 - [WardenPose](../../scripts/visual/warden_pose.gd) корректирует позу после клипа только у Управдома. Для каждого семейства из [каталога](../../scripts/combat/armory_catalog.gd) задай в `GRIPS` смещение от центра плеч, точку левой руки на модели и углы в градусах. Кисти следуют за `DisplayGrip` и `DisplaySupport` с учётом отдачи [HeldWeaponVisual](../../scripts/visual/held_weapon_visual.gd). При замене рига сохрани обе цепочки рук, `Palm`, `Fingers`, `Tips` и ноги с `Foot` для сторон .R и .L.
@@ -21,6 +22,8 @@
 - Клипы `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Crouch`, `CrouchWalk`. При наличии обоих клипов приседа контроллер переключает их по скорости и сохраняет масштаб тела.
 - После импорта запусти `.\tools\run_dev_tests.ps1 -Subsystem npc -Test actor_visual_test`. Для кадров базы и вылазки открой [actor_visual_test.tscn](../../tests/actor_visual_test.tscn) и нажми F6. При ручном запуске кадры сохраняются в `.godot/characters_base_preview.png` и `.godot/characters_raid_preview.png`.
 - Для проверки обеих ладоней и смены оружия запусти `.\tools\run_dev_tests.ps1 -Subsystem graphics -Test held_armory_visual_test`. Для кадров отряда используй F6 в [held_armory_visual_test.tscn](../../tests/held_armory_visual_test.tscn). Сравнивай контакты в сигнале `skeleton_updated`, пока видна итоговая поза.
+
+Сравни семь силуэтов при одном направлении персонажа и размере камеры 14. Для стыков и хвата сними крупный план. `HeldWeaponVisual` включает `compact` при размере камеры от 12 или расстоянии свыше 35 м.
 
 ## Воспроизводимый кадр
 

@@ -20,4 +20,4 @@
 
 ## Проверки
 
-Quick `generation` или `economy` по владельцу данных. Обе группы включают `content_keys`, `content_data_test` и `content_data_effects_test`. У `content_keys` нет суффикса `_test`. Отдельно проверь изменённую механику в её сцене.
+Quick `generation` или `economy` по владельцу данных. Обе группы включают `content_keys`, `content_data_test` и `content_data_effects_test`. Для диагностики профилей этажа, событий и комнат отдельно запусти `content_data_probe`. Отдельно проверь изменённую механику в её сцене.

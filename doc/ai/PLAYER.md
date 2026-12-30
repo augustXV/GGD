@@ -6,6 +6,8 @@
 
 [player_controller.gd](../../scripts/player/player_controller.gd) обрабатывает действия, движение и выбор объекта. См. [default_player_config.tres](../../data/default_player_config.tres), InputMap в [project.godot](../../project.godot) и добавление действий в `_ensure_sprint_action` и `_ensure_crouch_action`. Смена лидера идёт через [squad_manager.gd](../../scripts/expedition/squad_manager.gd).
 
+При гибели игрока начни с `take_damage`, `_die` и `mark_dead`. Проверь [состояния бойца](combat/damage.md#состояния-бойца) и сообщение о завершении для выбранной роли. При проблеме с хватом сверь [модель и позу](ART.md#персонаж-и-оружие).
+
 ## Диагностика
 
 - Нет управления — сравни `_can_act` и `can_player_input`. Помимо общих запретов проверь `is_input_locked`, лидерство и состояние раненого. При смене бойца проверь [перепривязку HUD](UI.md).

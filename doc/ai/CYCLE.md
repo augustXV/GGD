@@ -4,15 +4,18 @@
 
 ## Где менять
 
-[project.godot](../../project.godot) задаёт автозагрузки и F5 → [main_test.tscn](../../scenes/main_test.tscn). Фазы ведёт [game_manager.gd](../../scripts/autoload/game_manager.gd), длительности задаёт [default_cycle_config.tres](../../data/default_cycle_config.tres). С доски [warden_overlay.gd](../../scripts/ui/warden_overlay.gd) вызов `_finish_day` ведёт к `GameManager.finish_day`.
+[project.godot](../../project.godot) задаёт автозагрузки и стартовую сцену [role_menu.tscn](../../scenes/role_menu.tscn). В [role_menu.gd](../../scripts/ui/role_menu.gd) функция `start` выбирает режим, сбрасывает оружейную и создаёт [main_test.tscn](../../scenes/main_test.tscn). Фазы ведёт [game_manager.gd](../../scripts/autoload/game_manager.gd), длительности задаёт [default_cycle_config.tres](../../data/default_cycle_config.tres). С доски [warden_overlay.gd](../../scripts/ui/warden_overlay.gd) вызов `_finish_day` ведёт к `GameManager.finish_day`.
 
-## Порядок переходов
+## Управдом
 
 1. DAY длится до решения игрока. Завершение недоступно при проигрыше, в рейде или диалоге. До сирены `settle_planned_work` учитывает достижимую работу [жителей](RESIDENTS.md).
 2. `_advance_phase` переводит игру в SIREN, затем SAMOSBOR с обработкой голосов. Таймер этих фаз останавливается на паузе.
 3. `_start_new_day` закрывает отложенный инцидент, увеличивает день и обновляет [район и общины](DISTRICT.md). Затем идут проверка квоты, завершение смен, содержание базы, социальные последствия и сигнал `day_started`. См. [экономику](ECONOMY.md).
-4. При утечке состояния между партиями проверь `reset_run`. Он прерывает вылазку, очищает память этажей, оружейную, район, события и состояние цикла.
+## Ликвидатор и рестарт
+
+- На [посту](LIQUIDATOR.md) смена ограничена таймером. При сирене в вылазке у ликвидаторов есть минимум 90 секунд. В `_start_new_day` общины и сети обновляются до развилки режимов. Для ликвидаторов затем уходят сигналы `day_started` и `phase_changed`, а расчёт квоты и производства Управдома пропускается.
+- `restart_game` вызывает `reset_run` и возвращает в меню ролей. Сброс прерывает вылазку, очищает память этажей, оружейную, район и события, устанавливает `liquidator = false` и `service_post = null`.
 
 ## Проверки
 
-Quick `base` и `economy`. Дополнительно `smoke_test` для запуска. В F5 заверши день с назначенным работником и сверь отчёт с изменением ресурсов. После перезапуска проверь день 1 и отсутствие активной вылазки.
+Quick `base` и `economy`. Дополнительно `smoke_test` для запуска. Для перехода с поста в жилой блок запусти `liquidator_test`. В F5 выбери «Управдом», заверши день с назначенным работником и сверь отчёт с изменением ресурсов. После перезапуска проверь день 1 и отсутствие активной вылазки.

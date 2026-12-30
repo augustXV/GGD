@@ -8,6 +8,8 @@
 
 ## Путь события
 
+Памятка относится к Управдому. При `GameManager.liquidator` обработчики начала рейда, возврата и начала дня в `BaseEventManager` пропускают события жилого блока. Задания поста описаны в [нарядах](LIQUIDATOR.md).
+
 1. Для отсутствующего события проверь `available_kinds`, `_has_required_residents`, `open_event` и `_roll_event`. Для улик в секторе проверь `_spawn_clues` и `inspect_clue`.
 2. У предметов поручений отдельный учёт. `collect_item` и `mark_container_taken` связаны со сбором, `_on_raid_ended` переносит привезённые предметы из `carried_items` в `request_stock`. При прерывании проверь `discard_raid_cargo` и [общий груз](CARGO.md).
 3. Для выбора сравни `can_resolve`, `preview_reward` и `resolve_event`. Изменения применяет `_apply_effects`. Проверь удаление события и маркеров после решения.

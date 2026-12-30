@@ -10,10 +10,14 @@
 
 ## Что искать при дефекте
 
+- Не сработал наряд — проверь [целевой этаж и запуск полевого задания](LIQUIDATOR.md#от-наряда-до-награды). При старте любого рейда нужна фаза DAY.
+- Пропала локальная опасность — [room_fault.gd](../../scripts/expedition/room_fault.gd) вызывается из `_setup_entry_and_rooms`. Кабель, паровой кран или растяжка выбираются по сиду и комнате. Проверь `inner_zones`, исключения `community_id` и `empty_hall`, а также `room_fixes` в памяти этажа.
 - Пустые комнаты — `_populate_room_features`, `_populate_room_loot` и [груз](CARGO.md). Для фракций и скрытых жильцов см. `_populate_factions_and_recruits` и [faction_manager.gd](../../scripts/expedition/faction_manager.gd).
 - Нет врагов — проверь `_place_patrols`, `_spawn_special_monster`, [floor_fauna.gd](../../scripts/expedition/floor_fauna.gd) и ограничение числа противников в [default_expedition_config.tres](../../data/default_expedition_config.tres). Поведение после появления описано в [боевой памятке](combat/behavior.md).
 - Для архива, бани и обслуживания см. [особые объекты](FACILITIES.md). Расход топлива, повторный вход и последствия выхода описаны в [рейде](combat/raid.md).
 
 ## Проверки
 
-Quick `generation` и `ui` включают `expedition_floor_selection_test`. Дополнительно `expedition_world_test` для мира, `floor_fauna_test` и `monster_floor_test` для заселения, Quick `npc` для поведения. В F5 дважды выбери один номер и сравни память этажа и доступные находки.
+Quick `generation` и `ui` включают `expedition_floor_selection_test`. Дополнительно `expedition_world_test` для мира, `floor_fauna_test` и `monster_floor_test` для заселения, Quick `npc` для поведения. В F5 выбери «Управдом», дважды посети один этаж и сравни память этажа и доступные находки.
+
+Для проверки патрулей и оснащения на жилом этаже используй `raid_content_test`. Нагрузку от навигации и обновления объектов проверяет `perf_runtime_test`.

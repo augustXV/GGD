@@ -21,3 +21,5 @@
 ## Проверки
 
 Для сервиса Quick `economy` и `base` плюс `service_station_test`. Для архива и бани Quick `npc` и `graphics` плюс `archive_test` или `bath_test`. При смене условий появления проверь также `generation` и повторный вход на тот же этаж.
+
+Для моделей Марочного и бойца купальни отдельно запусти `mark_models_test` из группы `graphics`.

@@ -4,7 +4,7 @@
 
 ## Где менять
 
-- F5 создаёт Floor_Base из [floor_rogue.tscn](../../scenes/building/floor_rogue.tscn). [building_floor.gd](../../scripts/building/building_floor.gd) ведёт системы и навигацию. [rogue_base_builder.gd](../../scripts/building/rogue_base_builder.gd) строит помещения, [floor_layout_generator.gd](../../scripts/building/floor_layout_generator.gd) заполняет слоты через `_generate_rogue_contents` и `setup_new_wing`.
+- При выборе «Управдом» в основной сцене остаётся `Floor_Base` из [floor_rogue.tscn](../../scenes/building/floor_rogue.tscn). [building_floor.gd](../../scripts/building/building_floor.gd) ведёт системы и навигацию. [rogue_base_builder.gd](../../scripts/building/rogue_base_builder.gd) строит помещения, [floor_layout_generator.gd](../../scripts/building/floor_layout_generator.gd) заполняет слоты через `_generate_rogue_contents` и `setup_new_wing`.
 - Виды комнат и цены см. в [base_room_catalog.gd](../../scripts/building/base_room_catalog.gd) и [base_room_catalog_data.tres](../../data/base_room_catalog_data.tres). [apartment_overlay.gd](../../scripts/ui/apartment_overlay.gd) передаёт выбор в [apartment_slot.gd](../../scripts/interactables/apartment_slot.gd). Обстановка — [room_dressing.gd](../../scripts/building/room_dressing.gd) и [home_furnishing.gd](../../scripts/building/home_furnishing.gd).
 
 ## Строительство и доступ
@@ -15,4 +15,4 @@
 
 ## Проверки
 
-Quick `base`, для стоимости также `economy`. Дополнительно `base_geometry_test` для границ, `base_movement_test` для проходов, `home_wing_test` для крыла, `household_test` для жилья. В F5 проверь однократное применение улучшения на следующий день.
+Для гермодвери после возврата запусти `base_door_return_test` из Quick `base`. Для стоимости также запусти Quick `economy`. Дополнительно `base_geometry_test` для границ, `base_movement_test` для проходов, `home_wing_test` для крыла, `household_test` для жилья. В F5 проверь однократное применение улучшения на следующий день.

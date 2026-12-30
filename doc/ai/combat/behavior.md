@@ -19,4 +19,4 @@
 
 ## Проверки
 
-Quick `npc` включает `fight_core_behavior_test`. При изменении взаимодействий оружия с монстрами дополнительно запусти `.\tools\run_dev_tests.ps1 -Test shot_monster_test`. На полигоне F6 проверь поведение за стеной и выполнение приказа при появлении цели.
+Quick `npc` включает `fight_core_behavior_test`, `monster_behavior_test` и `squad_orders_test`. При изменении взаимодействий оружия с монстрами дополнительно запусти `.\tools\run_dev_tests.ps1 -Test shot_monster_test`. На полигоне F6 проверь поведение за стеной и выполнение приказа при появлении цели.

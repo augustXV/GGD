@@ -220,16 +220,35 @@ func _greenhouse_default_probe() -> void:
 		get_tree().quit(1)
 		return
 	GameManager.current_floor_id = good_base
-	var main := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
-	_check(main.resource_path == "res://scenes/main_test.tscn","Production F5 entry scene")
-	var world := main.instantiate()
-	get_tree().root.add_child(world)
-	get_tree().current_scene = world
+	var entry := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
+	_check(entry != null and entry.resource_path == "res://scenes/role_menu.tscn", "F5 opens role selection")
+	if _failures:
+		get_tree().quit(1)
+		return
+	var menu := entry.instantiate()
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	await get_tree().process_frame
+	var warden := menu.find_child("Warden", true, false) as Button
+	_check(warden != null and warden.is_visible_in_tree() and not warden.disabled, "F5 Warden button available")
+	if _failures:
+		get_tree().quit(1)
+		return
+	warden.pressed.emit()
 	await _probe_frames(25)
+	var world := get_tree().current_scene
+	_check(is_instance_valid(world) and world.scene_file_path == "res://scenes/main_test.tscn" and not GameManager.liquidator and world.has_node("WardenOverlay"), "F5 Warden enters residential base")
+	if _failures:
+		get_tree().quit(1)
+		return
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	var elevator := world.find_child("ElevatorEntry",true,false) as ElevatorEntry
 	var overlay := get_tree().get_first_node_in_group("expedition_overlay") as ExpeditionOverlay
 	var camera := get_viewport().get_camera_3d()
+	_check(player != null and elevator != null and overlay != null and camera != null, "F5 player, elevator, overlay and camera ready")
+	if _failures:
+		get_tree().quit(1)
+		return
 	var base_camera_env := camera.environment
 	var base_env := base_camera_env if base_camera_env else camera.get_world_3d().environment
 	var base_ambient := base_env.ambient_light_energy
