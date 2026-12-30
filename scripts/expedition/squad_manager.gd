@@ -13,6 +13,7 @@ var camera_rig: IsoCameraRig = null
 var evac_point: Vector3 = Vector3.ZERO
 
 var selected_mate: PlayerController
+var _reported_deaths: Dictionary = {}
 
 func _ready() -> void:
 	_ensure_squad_actions()
@@ -40,6 +41,7 @@ func _ensure_squad_actions() -> void:
 
 func setup_squad(squad_bodies: Array[PlayerController], rig: IsoCameraRig, entry_evac_pos: Vector3) -> void:
 	members.clear()
+	_reported_deaths.clear()
 	camera_rig = rig
 	evac_point = entry_evac_pos
 
@@ -67,8 +69,7 @@ func select_leader(index: int) -> void:
 	if index < 0 or index >= members.size():
 		return
 	var target: PlayerController = members[index]
-	var ai: SquadMateAI = target.get_node_or_null("SquadMateAI") as SquadMateAI
-	if ai != null and ai.is_downed:
+	if not is_instance_valid(target) or not target.is_combat_available():
 		EconomyManager.status_message.emit("Боец без сознания — нельзя передать управление!")
 		return
 
@@ -109,7 +110,7 @@ func _available(m: PlayerController) -> bool:
 	if m == get_active_leader() or (selected_mate != null and selected_mate != m):
 		return false
 	var ai := m.get_node("SquadMateAI") as SquadMateAI
-	return not ai.is_downed and not m.is_carrying_heavy and (selected_mate == m or ai.current_command == SquadMateAI.Command.FOLLOW)
+	return m.is_combat_available() and not m.is_carrying_heavy and (selected_mate == m or ai.current_command == SquadMateAI.Command.FOLLOW)
 
 func issue_command(cmd: SquadMateAI.Command) -> void:
 	var leader := get_active_leader()
@@ -122,7 +123,7 @@ func issue_command(cmd: SquadMateAI.Command) -> void:
 		if m == leader or (selected_mate != null and m != selected_mate):
 			continue
 		var ai := m.get_node("SquadMateAI") as SquadMateAI
-		if not ai.is_downed:
+		if m.is_combat_available():
 			if ai.current_command == SquadMateAI.Command.CARRY_DUO and m.is_carrying_heavy and cmd != SquadMateAI.Command.FOLLOW:
 				continue
 			if cmd == SquadMateAI.Command.FOLLOW:
@@ -288,9 +289,9 @@ func _find_nearest_interactable(origin: Vector3, containers_only := false) -> No
 	return best
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_queued_for_deletion() or members.is_empty() or DialogueManager.is_dialogue_active or GameManager.is_game_over:
+	if is_queued_for_deletion() or members.is_empty() or get_tree().paused or DialogueManager.is_dialogue_active or GameManager.is_game_over:
 		return
-	if get_active_leader().get_node("SquadMateAI").is_downed:
+	if not is_instance_valid(get_active_leader()) or not get_active_leader().is_combat_available():
 		return
 	if event is InputEventKey and event.echo:
 		return
@@ -304,7 +305,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			EconomyManager.status_message.emit("Вернитесь к месту сбора у стола Управдома.")
 	elif event.is_action_pressed("cmd_search"):
-		search_area()
+		# One context-sensitive intent. A reachable slime takes precedence even
+		# when chemistry is unavailable; otherwise preserve the search binding.
+		var leader := get_active_leader()
+		if not ExpeditionManager.is_expedition_active or not leader._use_chemical_on_slime(false):
+			search_area()
 	elif event.is_action_pressed("cmd_guard"):
 		issue_command(SquadMateAI.Command.GUARD)
 	elif event.is_action_pressed("squad_next"):
@@ -326,18 +331,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("cmd_retreat"):
 		issue_command(SquadMateAI.Command.RETREAT)
 		EconomyManager.status_message.emit("Приказ отряду: «Отход к лифту!»")
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func _cycle_next_alive_leader() -> void:
 	if members.size() <= 1:
 		return
 	for step: int in range(1, members.size() + 1):
 		var next_idx: int = (leader_index + step) % members.size()
-		var ai: SquadMateAI = members[next_idx].get_node_or_null("SquadMateAI") as SquadMateAI
-		if ai == null or not ai.is_downed:
+		if is_instance_valid(members[next_idx]) and members[next_idx].is_combat_available():
 			select_leader(next_idx)
 			return
 
 func _on_member_died(member: PlayerController) -> void:
+	if not is_instance_valid(member) or not members.has(member) or _reported_deaths.has(member.get_instance_id()): return
+	# Reserve the transition before mark_dead emits a synchronous HP notification.
+	var member_id := member.get_instance_id()
+	_reported_deaths[member_id] = true
+	# Existing Samosbor path calls this explicitly for a forced death.
+	if member.get_life_state()!=PlayerController.LifeState.DEAD and not member.mark_dead():
+		_reported_deaths.erase(member_id)
+		return
 	Armory.lose(member)
 	if member.resident_data != null and member.resident_data.is_warden:
 		GameManager.trigger_game_over("Командир погиб. Служба окончена." if GameManager.liquidator else "Управдом погиб в вылазке. Блок остался без хозяина.")
@@ -359,7 +374,7 @@ func _on_member_died(member: PlayerController) -> void:
 		leader_index = maxi(0, members.find(previous))
 		for i in range(members.size()):
 			var index := (leader_index + i) % members.size()
-			if not members[index].get_node("SquadMateAI").is_downed:
+			if is_instance_valid(members[index]) and members[index].is_combat_available():
 				select_leader(index)
 				break
 

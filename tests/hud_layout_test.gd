@@ -68,9 +68,9 @@ func _run() -> void:
 	await wait_frames(3)
 	check(hud.player == mgr.members[1], "Leader binding switches")
 	EconomyManager.add_resource("ammo", 2)
-	check(hud.ammo_lbl.text == "Патроны  %d" % EconomyManager.get_amount("ammo"), "Ammo label updates on pickup")
+	check(_live_ammo(hud), "Ammo label updates on pickup")
 	check(EconomyManager.try_spend({"ammo": 1}), "Spend ammo")
-	check(hud.ammo_lbl.text == "Патроны  %d" % EconomyManager.get_amount("ammo"), "Ammo label updates on spend")
+	check(_live_ammo(hud), "Ammo label updates on spend")
 	mgr.members[1].current_hp = 42
 	await wait_frames(3)
 	check(widget._card_nodes[1].hp.value == 42, "Health bar updates")
@@ -99,7 +99,17 @@ func _check_minimal_hud(hud: HudController, widget: SquadHudWidget) -> void:
 		check(root.get_node_or_null(removed) == null, "No permanent HUD: " + removed)
 	var ammo: Control = hud.ammo_lbl.get_parent()
 	var rect := ammo.get_global_rect()
-	check(ammo.is_visible_in_tree() and hud.ammo_lbl.text == "Патроны  %d" % EconomyManager.get_amount("ammo"), "Only live ammo count shown")
+	check(ammo.is_visible_in_tree() and _live_ammo(hud), "Only live equipped ammunition and state shown")
 	check(not rect.intersects(widget.get_global_rect()) and rect.end.y <= root.size.y and rect.end.x <= root.size.x, "Ammo fits clear of portraits")
 	var pack := root.get_node("BackpackOverlay")
 	check(not pack.modal.visible and pack.get_child_count() == 1, "Backpack has no persistent button")
+
+func _live_ammo(hud: HudController) -> bool:
+	var gun := Armory.weapon(hud.player)
+	var lines := hud.ammo_lbl.text.split("\n")
+	if gun.is_empty():
+		return lines.size() >= 2 and lines[0] == "Без оружия" and lines[1] == "Патроны  %d" % EconomyManager.get_amount("ammo")
+	var stats: Dictionary = gun.stats
+	var stock := EconomyManager.get_amount("ammo") if stats.ammo == "ammo" else int(Armory.ammo.get(stats.ammo, 0))
+	var loaded := mini(stock, stats.capacity - gun.used)
+	return lines.size() >= 2 and lines[0] == "%s  %d/%d" % [stats.calibre, loaded, stock]

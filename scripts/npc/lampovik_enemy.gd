@@ -86,3 +86,11 @@ func take_damage(amount: int) -> void:
 		queue_free()
 	else:
 		AudioManager.play_at("enemy_hit",global_position,-10.0,20.0)
+		var skin := get_node_or_null("ActorVisual") as ActorVisual
+		if skin != null: skin.react_to_hit()
+
+func combat_readability() -> int:
+	if DialogueManager.is_dialogue_active or GameManager.is_game_over: return 0
+	if _attack_left > 0.0: return 2
+	if _charge_left > 0.0 and is_instance_valid(_charge_target): return 1
+	return 0

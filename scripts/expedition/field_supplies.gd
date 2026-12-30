@@ -40,10 +40,12 @@ func interact(_actor: Node3D) -> void:
 		return
 	if is_looted or not ExpeditionManager.is_expedition_active:
 		return
+	# The grant emits signals before returning; mark first, roll back on rejection.
+	is_looted = true
 	if not ExpeditionManager.collect_supplies(loot_items):
+		is_looted = false
 		EconomyManager.status_message.emit("Нет места в рюкзаке")
 		return
-	is_looted = true
 	if has_meta("archive_stored"):
 		get_meta("archive_stored").call(self,_actor)
 	taken[key] = true

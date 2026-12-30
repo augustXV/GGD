@@ -34,6 +34,8 @@ func interact(actor: Node3D) -> void:
 		return
 	if _taken or not ExpeditionManager.is_expedition_active or not is_instance_valid(actor) or actor.global_position.distance_to(global_position) > 3.0:
 		return
+	# Cargo/resource signals are synchronous: reserve the pickup before granting.
+	_taken = true
 	var accepted := false
 	match item.kind:
 		"resource": accepted = ExpeditionManager.collect_supplies({item.id: int(item.get("count",1))})
@@ -41,9 +43,9 @@ func interact(actor: Node3D) -> void:
 		"weapon": accepted = Armory.recover(int(item.id))
 		"request": accepted = BaseEventManager.collect_item(item.id)
 	if not accepted:
+		_taken = false
 		EconomyManager.status_message.emit("В рюкзаке нет свободных ячеек.")
 		return
-	_taken = true
 	if not drop_key.is_empty():
 		pending.erase(drop_key)
 	if has_meta("archive_stored"):

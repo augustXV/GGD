@@ -53,10 +53,11 @@ func _spawn_conserved_cans() -> void:
 		get_parent().add_child(can)
 		can.global_position = global_position + Vector3.UP * 0.5
 		can.apply_central_impulse(Vector3(randf_range(-4.0, 4.0), randf_range(2.0, 5.0), randf_range(-4.0, 4.0)))
-		get_tree().create_timer(3.0).timeout.connect(func() -> void:
-			if is_instance_valid(can):
-				can.queue_free()
-		)
+		var expiry := Timer.new()
+		expiry.one_shot = true
+		can.add_child(expiry)
+		expiry.timeout.connect(can.queue_free)
+		expiry.start(3.0)
 
 func _spawn_falling_beam(_body: Node3D) -> void:
 	var beam := RigidBody3D.new()
@@ -79,12 +80,8 @@ func _apply_mole_trap(body: Node3D) -> void:
 	var player: PlayerController = body as PlayerController
 	if player == null:
 		return
-	player.is_input_locked = true
+	player.apply_temporary_lock("monster_stunned",3.0)
 	player.velocity = Vector3.ZERO
-	get_tree().create_timer(3.0).timeout.connect(func() -> void:
-		if is_instance_valid(player):
-			player.is_input_locked = false
-	)
 
 func _spawn_bandits(count: int) -> void:
 	if not ResourceLoader.exists("res://scenes/enemy_possessed.tscn"):

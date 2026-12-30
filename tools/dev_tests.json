@@ -10,6 +10,143 @@
   ],
   "tests": [
     {
+      "id": "fight_core_perf_test",
+      "file": "res://tests/fight_core_perf_test.tscn",
+      "groups": [
+        "npc",
+        "graphics"
+      ],
+      "quick": false,
+      "headless": false,
+      "args": [
+        "--warmup=10",
+        "--sample=30",
+        "--repeat=3"
+      ],
+      "timeout": 1200,
+      "gpu": [
+        "1920x1080",
+        "2560x1440"
+      ]
+    },
+    {
+      "id": "fight_core_acceptance_test",
+      "file": "res://tests/fight_core_acceptance_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 180,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_raid_test",
+      "file": "res://tests/fight_core_raid_test.tscn",
+      "groups": [
+        "npc",
+        "economy"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 120,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_feedback_test",
+      "file": "res://tests/fight_core_feedback_test.tscn",
+      "groups": [
+        "npc",
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_behavior_test",
+      "file": "res://tests/fight_core_behavior_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_state_test",
+      "file": "res://tests/fight_core_state_test.tscn",
+      "groups": [
+        "npc",
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_resolve_test",
+      "file": "res://tests/fight_core_resolve_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_action_test",
+      "file": "res://tests/fight_core_action_test.tscn",
+      "groups": [
+        "npc",
+        "ui"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 90,
+      "gpu": [
+        "1280x720"
+      ]
+    },
+    {
+      "id": "fight_core_baseline_test",
+      "file": "res://tests/fight_core_baseline_test.tscn",
+      "groups": [
+        "npc"
+      ],
+      "quick": true,
+      "headless": true,
+      "args": [],
+      "timeout": 150,
+      "gpu": [
+        "1920x1080",
+        "2560x1440"
+      ]
+    },
+    {
       "id": "order_patrol_test",
       "file": "res://tests/order_patrol_test.tscn",
       "groups": ["base","npc","economy"],
@@ -584,13 +721,7 @@
       "timeout": 150,
       "gpu": [
         "1280x720"
-      ],
-      "known_failure": "(?mi)^FAIL: Only live ammo count shown$",
-      "known_exit_codes": [
-        1,
-        2
-      ],
-      "known_failure_reason": "Reproduced unchanged HUD assertion directly outside runner (exit 1) and initial Quick (exit 2); game rules not edited."
+      ]
     },
     {
       "id": "lamp_shadow_test",

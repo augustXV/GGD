@@ -44,12 +44,14 @@ var is_stabilized: bool = false
 var being_carried_by: PlayerController = null
 var carrying_target: PlayerController = null
 
-var _fire_timer: float = 0.0
 var _travel_sample := Vector3.ZERO
 var _travel_heading := Vector3.ZERO
 var _travel_time := 0.0
 var _last_nav_target: Vector3 = Vector3(INF, INF, INF)
 var _stuck_timer: float = 0.0
+var _blocked_retries := 0
+var _retry_wait := 0.0
+var _blocked_dest := Vector3.INF
 var _last_check_pos: Vector3 = Vector3.ZERO
 var _cached_cover_pos: Vector3 = Vector3.ZERO
 var _has_cover: bool = false
@@ -79,6 +81,9 @@ func set_leader_mode(active: bool) -> void:
 	is_leader = active
 	_last_nav_target = Vector3(INF, INF, INF)
 	_stuck_timer = 0.0
+	_blocked_retries = 0
+	_retry_wait = 0.0
+	_blocked_dest = Vector3.INF
 	_has_anchored_pos = false
 	_clearing_beam = false
 	_dodge_cooldown = 0.0
@@ -103,6 +108,9 @@ func set_command(cmd: Command, target_pos: Vector3 = Vector3.ZERO, target_node: 
 	_has_cover = false
 	_last_nav_target = Vector3(INF, INF, INF)
 	_stuck_timer = 0.0
+	_blocked_retries = 0
+	_retry_wait = 0.0
+	_blocked_dest = Vector3.INF
 	if cmd in [Command.HOLD, Command.GUARD, Command.DRIVE]:
 		hold_position = target_pos if target_pos != Vector3.ZERO else body.global_position
 		if cmd == Command.GUARD:
@@ -113,10 +121,12 @@ func set_command(cmd: Command, target_pos: Vector3 = Vector3.ZERO, target_node: 
 		interact_target = target_node
 
 func enter_downed() -> void:
-	if is_downed:
+	if is_downed or body._is_dead or body.get_life_state()==PlayerController.LifeState.RESCUED or body.is_queued_for_deletion():
 		return
-	set_command(Command.FOLLOW)
 	is_downed = true
+	body.current_hp = 0
+	body.clear_combat_transients()
+	set_command(Command.FOLLOW)
 	AudioManager.play_sfx("downed",-6.0)
 	for cargo in get_tree().get_nodes_in_group("heavy_cargo"):
 		cargo.drop_if_carrier(body)
@@ -133,12 +143,13 @@ func enter_downed() -> void:
 	])
 
 func try_stabilize(medic: PlayerController) -> bool:
-	if not is_downed or is_stabilized:
-		return false
-	if not EconomyManager.try_spend({"meds": 1}):
-		EconomyManager.status_message.emit("Нет химии/аптечки для стабилизации бойца!")
+	if not is_downed or is_stabilized or body.get_life_state()!=PlayerController.LifeState.DOWNED or not is_instance_valid(medic) or not medic._can_act() or medic.is_carrying_heavy:
 		return false
 	is_stabilized = true
+	if not EconomyManager.try_spend({"meds": 1}):
+		is_stabilized = false
+		EconomyManager.status_message.emit("Нет химии/аптечки для стабилизации бойца!")
+		return false
 	AudioManager.play_at("stabilize",body.global_position,-8.0,14.0)
 	var bonus: float = STABILIZE_BONUS_DEFAULT
 	if medic != null and medic.resident_data != null and medic.resident_data.resident_name.contains("Марина"):
@@ -152,12 +163,12 @@ func try_stabilize(medic: PlayerController) -> bool:
 	return true
 
 func pickup_downed_mate(target_mate: PlayerController) -> bool:
-	if target_mate == null or target_mate == body or carrying_target != null or body.is_carrying_heavy:
+	if not is_instance_valid(target_mate) or target_mate == body or not body._can_act() or carrying_target != null or body.is_carrying_heavy:
 		return false
 	if body.resident_data != null and not body.resident_data.can_carry_heavy:
 		return false
 	var target_ai: SquadMateAI = target_mate.get_node_or_null("SquadMateAI") as SquadMateAI
-	if target_ai == null or not target_ai.is_downed or target_ai.being_carried_by != null:
+	if target_ai == null or target_mate.get_life_state()!=PlayerController.LifeState.DOWNED or target_mate.is_queued_for_deletion() or target_ai.being_carried_by != null:
 		return false
 	target_ai.being_carried_by = body
 	_reset_heading()
@@ -180,8 +191,17 @@ func drop_carried_mate() -> void:
 	if body != null:
 		body.is_carrying_heavy = false
 
+func release_carry_links() -> void:
+	if is_instance_valid(being_carried_by):
+		var carrier_ai := being_carried_by.get_node_or_null("SquadMateAI") as SquadMateAI
+		if carrier_ai != null and carrier_ai.carrying_target==body:
+			carrier_ai.drop_carried_mate()
+	being_carried_by = null
+	if is_instance_valid(carrying_target):
+		drop_carried_mate()
+
 func _physics_process(delta: float) -> void:
-	if body == null or GameManager.is_game_over:
+	if body == null or body.is_queued_for_deletion() or GameManager.is_game_over or body.get_life_state() in [PlayerController.LifeState.DEAD, PlayerController.LifeState.RESCUED]:
 		return
 	if is_downed:
 		_process_downed(delta)
@@ -190,35 +210,31 @@ func _physics_process(delta: float) -> void:
 		set_command(Command.FOLLOW)
 	if is_leader:
 		return
-	if body.has_meta("monster_stunned") or body.has_meta("fused_grabbed_by"):
+	if DialogueManager.is_dialogue_active or body.has_meta("monster_stunned") or body.has_meta("fused_grabbed_by"):
 		body.velocity = Vector3.ZERO
 		return
-
-	_fire_timer = maxf(0.0, _fire_timer - delta)
 
 	var threat: Node3D = _find_nearest_enemy()
 	var lampovik: Node3D = _find_nearest_in_group("lampoviki", 14.0)
 	var parasite: Node3D = _find_demid_parasite_target()
 
 	_update_tactical_flashlight(lampovik, threat)
-	_process_medic_and_rescue_ai(threat)
+	if current_command in [Command.FOLLOW,Command.RETREAT,Command.HOLD,Command.GUARD]:
+		_process_medic_and_rescue_ai(threat)
 	_process_tactical_movement(delta, threat, parasite)
 	AudioManager.movement_foley(body,delta)
 	_process_tactical_aim_and_combat(threat, parasite)
 
 func _process_downed(delta: float) -> void:
+	if not is_downed or body.get_life_state()!=PlayerController.LifeState.DOWNED or body.is_queued_for_deletion(): return
 	if being_carried_by != null and is_instance_valid(being_carried_by):
 		# The downed clip extends from the feet along local +Z. Centre it across the shoulders.
 		var pivot := being_carried_by.visual_pivot
 		body.visual_pivot.global_rotation.y = pivot.global_rotation.y + PI / 2
 		body.global_position = being_carried_by.global_position + Vector3.UP * 1.24 - pivot.global_basis.x * 0.82 + pivot.global_basis.z * 0.16
-	downed_timer -= delta
-	if downed_timer <= 0.0:
+	downed_timer = maxf(0.0,downed_timer-delta)
+	if downed_timer <= 0.0 and body.mark_dead():
 		is_downed = false
-		if being_carried_by != null and is_instance_valid(being_carried_by):
-			var carrier_ai: SquadMateAI = being_carried_by.get_node_or_null("SquadMateAI") as SquadMateAI
-			if carrier_ai != null:
-				carrier_ai.drop_carried_mate()
 		downed_state_changed.emit(body, false)
 		member_died.emit(body)
 func _update_tactical_flashlight(lampovik: Node3D, threat: Node3D) -> void:
@@ -262,7 +278,7 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 	var dest: Vector3 = body.global_position
 	var want_sprint: bool = false
 
-	if parasite != null and current_command != Command.RETREAT and not body.is_carrying_heavy:
+	if parasite != null and current_command == Command.FOLLOW and not body.is_carrying_heavy:
 		dest = parasite.global_position
 		want_sprint = true
 	else:
@@ -343,16 +359,44 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 
 	# Пересчитываем путь только если цель заметно сдвинулась (> 1.1 м) — убирает дергание каждый кадр
 	if _flat_dist(_last_nav_target, dest) > 1.1:
+		if GameManager.combat_profile_enabled: GameManager.combat_nav_requests += 1
 		nav_agent.target_position = dest
 		_last_nav_target = dest
 
 	var next_pos: Vector3 = dest
-	var direct := (stepping_out or (current_command == Command.FOLLOW and dist_to_dest < 4.0)) and _has_clear_reach(dest)
-	if not direct and not nav_agent.is_navigation_finished():
-		var candidate_pos: Vector3 = nav_agent.get_next_path_position()
-		if _flat_dist(candidate_pos, body.global_position) > 0.25:
-			next_pos = candidate_pos
-
+	var clear := _has_clear_reach(dest)
+	var direct := (stepping_out or (current_command == Command.FOLLOW and dist_to_dest < 4.0)) and clear
+	if _flat_dist(_blocked_dest,dest)>1.1:
+		_retry_wait = 0.0
+		_blocked_retries = 0
+		_blocked_dest = dest
+	if _retry_wait>0.0:
+		_retry_wait = maxf(0.0,_retry_wait-delta)
+		if not clear:
+			_stop_route()
+			body.move_and_slide()
+			return
+	if not direct:
+		if NavigationServer3D.map_get_iteration_id(nav_agent.get_navigation_map())==0:
+			if not clear:
+				_stop_route()
+				body.move_and_slide()
+				return
+		elif not nav_agent.is_navigation_finished():
+			var candidate_pos: Vector3 = nav_agent.get_next_path_position()
+			if _flat_dist(candidate_pos, body.global_position) > 0.25:
+				next_pos = candidate_pos
+			elif not clear:
+				_stop_route()
+				body.move_and_slide()
+				_monitor_stuck(delta,dest)
+				return
+		elif not clear:
+			# Finished partial route is not permission to steer through a wall.
+			_stop_route()
+			body.move_and_slide()
+			_monitor_stuck(delta,dest)
+			return
 	var dir := Vector3(next_pos.x - body.global_position.x, 0.0, next_pos.z - body.global_position.z)
 	if dir.length_squared() < 0.001:
 		dir = Vector3(dest.x - body.global_position.x, 0.0, dest.z - body.global_position.z)
@@ -387,7 +431,8 @@ func _process_tactical_movement(delta: float, threat: Node3D, parasite: Node3D) 
 
 	var before := body.global_position
 	body.move_and_slide()
-	if arrived or (not body.is_carrying_heavy and (threat!=null or parasite!=null)):
+	var combat_facing := current_command in [Command.FOLLOW,Command.HOLD,Command.GUARD] and not body.is_carrying_heavy and (threat!=null or parasite!=null)
+	if arrived or combat_facing:
 		_reset_heading()
 	else:
 		_face_travel(body.global_position-before,delta)
@@ -415,6 +460,7 @@ func _face_travel(motion: Vector3, delta: float) -> void:
 func _has_clear_reach(dest: Vector3) -> bool:
 	var start := body.global_position + Vector3.UP
 	var ray := PhysicsRayQueryParameters3D.create(start, Vector3(dest.x, start.y, dest.z), PhysicsManager.WORLD_LAYER)
+	if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 	return hit.is_empty() or hit.collider == interact_target
 
@@ -443,7 +489,9 @@ func _apply_doorway_whiskers(forward_dir: Vector3) -> Vector3:
 	var left_dir: Vector3 = forward_dir.rotated(Vector3.UP, deg_to_rad(32.0))
 	var right_dir: Vector3 = forward_dir.rotated(Vector3.UP, deg_to_rad(-32.0))
 
+	if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 	var hit_left: bool = not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + left_dir * 1.35, 1, [body.get_rid()])).is_empty()
+	if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 	var hit_right: bool = not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + right_dir * 1.35, 1, [body.get_rid()])).is_empty()
 
 	if hit_left and not hit_right:
@@ -452,15 +500,33 @@ func _apply_doorway_whiskers(forward_dir: Vector3) -> Vector3:
 		return (forward_dir + left_dir * 0.65).normalized()
 	return forward_dir
 
+func _stop_route() -> void:
+	body.velocity.x = 0.0
+	body.velocity.z = 0.0
+	body.is_sprinting = false
+
 func _monitor_stuck(delta: float, dest: Vector3) -> void:
 	if _flat_dist(body.global_position, _last_check_pos) < 0.15:
 		_stuck_timer += delta
 		if _stuck_timer >= 1.2:
 			_stuck_timer = 0.0
-			_last_nav_target = Vector3(INF, INF, INF)
+			_blocked_retries += 1
+			if _blocked_retries>=3:
+				_blocked_retries = 0
+				_retry_wait = 1.2
+				_stop_route()
+				if current_command==Command.INTERACT:
+					set_command(Command.FOLLOW)
+					EconomyManager.status_message.emit("Путь к заданию недоступен. Возвращаюсь.")
+					return
+				if current_command==Command.FOLLOW:
+					_has_anchored_pos = false
+			_last_nav_target = Vector3.INF
+			if GameManager.combat_profile_enabled: GameManager.combat_nav_requests += 1
 			nav_agent.target_position = dest
 	else:
 		_stuck_timer = 0.0
+		_blocked_retries = 0
 		_last_check_pos = body.global_position
 
 func _flat_dist(a: Vector3, b: Vector3) -> float:
@@ -559,7 +625,7 @@ func _try_shift_anchor_from_flashlight(leader: PlayerController, delta: float) -
 			_anchored_follow_pos = point
 			_has_anchored_pos = true
 			_clearing_beam = true
-			_dodge_cooldown = randf_range(0.7,1.5)
+			_dodge_cooldown = GameManager.combat_rng.randf_range(0.7,1.5)
 			return
 
 func _is_open_hall_around(pos: Vector3) -> bool:
@@ -569,6 +635,7 @@ func _is_open_hall_around(pos: Vector3) -> bool:
 		var rad: float = deg_to_rad(angle_deg)
 		var ray_dir := Vector3(cos(rad), 0.0, sin(rad))
 		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 1.0, pos + Vector3.UP * 1.0 + ray_dir * 7.5, 1, [body.get_rid()])
+		if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 		if not space.intersect_ray(q).is_empty():
 			return false
 	return true
@@ -628,6 +695,7 @@ func _find_tactical_cover(anchor: Vector3, threat_pos: Vector3 = Vector3.ZERO) -
 		var score: float = 0.0
 		if threat_pos != Vector3.ZERO:
 			var q := PhysicsRayQueryParameters3D.create(probe + Vector3.UP * 0.9, threat_pos + Vector3.UP * 0.9, 1, [body.get_rid()])
+			if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 			var hit: Dictionary = space.intersect_ray(q)
 			score = 12.0 if not hit.is_empty() else -probe.distance_to(threat_pos)
 		else:
@@ -641,8 +709,10 @@ func _find_tactical_cover(anchor: Vector3, threat_pos: Vector3 = Vector3.ZERO) -
 	_has_cover = true
 
 func _process_tactical_aim_and_combat(threat: Node3D, parasite: Node3D) -> void:
-	var target: Node3D = parasite if parasite != null else threat
-	if target == null or body.is_carrying_heavy:
+	# Explicit travel/work orders outrank autonomous attacks. Hold/guard still defend.
+	if current_command not in [Command.FOLLOW,Command.HOLD,Command.GUARD]: return
+	var target: Node3D = parasite if parasite != null and current_command==Command.FOLLOW else threat
+	if not is_instance_valid(target) or target.is_queued_for_deletion() or body.is_carrying_heavy:
 		return
 
 	var to_target: Vector3 = target.global_position - body.global_position
@@ -653,22 +723,19 @@ func _process_tactical_aim_and_combat(threat: Node3D, parasite: Node3D) -> void:
 		var yaw: float = atan2(-look_dir.x, -look_dir.z)
 		body.visual_pivot.rotation.y = yaw
 
-	if _fire_timer > 0.0 or body.is_carrying_heavy or dist > minf(AUTO_FIRE_RANGE,Armory.weapon(body).get("stats",{}).get("reach",0.0)):
+	if body.attack_block_reason(PlayerController.AttackSource.SQUAD_AI) != PlayerController.AttackResult.READY or dist > minf(AUTO_FIRE_RANGE,Armory.weapon(body).get("stats",{}).get("reach",0.0)):
 		return
 	if target.has_method("blocks_shot_from") and target.blocks_shot_from(body.global_position):
 		return
 	# Don't spend the squad's ammunition on light-feeders, dormant traps or bulletproof slime.
 	if target is SlimeneekEnemy or (target is LampovikEnemy and target.target == null) or (target is SrosshiesyaEnemy and not target.grabbed) or (target is MushroomMatriarchEnemy and dist <= 8.5):
 		return
-	var senses := preload("res://scripts/npc/monster_senses.gd")
-	if not senses.clear(body,body.global_position+Vector3.UP,target.global_position+Vector3.UP*0.9):
+	if not preload("res://scripts/combat/combat_rules.gd").same_floor(body,target):
 		return
 	if body.has_meta("archive_unarmed") or Armory.ready_rounds(body) <= 0:
 		return
-	if Armory.prepare(body,true):
-		_fire_timer = body.weapon_config.fire_cooldown * 1.45
-		var aim := target.global_position + Vector3.UP * 0.9
-		preload("res://scripts/combat/shot_effects.gd").fire(body, aim, true)
+	var aim := target.global_position + Vector3.UP * 0.9
+	body.request_attack(PlayerController.AttackSource.SQUAD_AI, aim)
 
 func _find_unattended_downed_mate() -> PlayerController:
 	for node: Node in get_tree().get_nodes_in_group("squad_members"):

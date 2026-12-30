@@ -72,3 +72,21 @@ Quick all: 11/12 за 43,05 с (один известный дефект HUD); �
 В редакторе откройте `scenes/dev_greenhouse.tscn`, нажмите F6: уже выбраны GREENHOUSE, Deep, seed 78533, день и один управляемый персонаж. Нажмите **Create / reset expedition**. Кнопка DEV / Sandbox возвращает к настройкам: можно повторить seed, поменять seed (например, 54001 или 54006), профиль либо биом. WASD — движение, SPACE у выходного лифта — возврат. Метка DEV после создания показывает, какой планировщик действительно использовался (rust или gdscript fallback). Генератор и баланс не менялись; основной F5 и прежний dev_sandbox сохранены. Для Rust на Windows уже собран native/bin/greenhouse.dll; при необходимости пересобрать имеющуюся реализацию через tools/build_greenhouse.ps1.
 
 Точечная проверка, с изолированным профилем: `./tools/run_dev_tests.ps1 -Test dev_greenhouse_test`. Она проверяет реальный ввод движения, повтор seed, новую раскладку, обработчик выхода и обычный биом. Quick запускает её headless; отдельный GPU smoke запускает ту же test scene (tests/dev_greenhouse_test.tscn) с изолированным профилем и GGD_TEST_ARTIFACTS для одного кадра. `-Test greenhouse_test` проверяет три seed, доступность лута, сокетов, кокона, 48 GLB. Для обычной итерации оставляйте Quick; Full не требуется.
+
+## Fight Core (30.12.2026)
+
+Отдельный полигон: scenes/dev_fight.tscn → F6; создать/reset в DEV панели, F2 — меню. Точечно: ` .\tools\run_dev_tests.ps1 -Test fight_core_baseline_test ` (Quick, изолированный профиль). GPU — запуск конкретной tests/fight_core_baseline_test.tscn напрямую с отдельным APPDATA и --resolution, без Full. Отчёт и baseline: .nikita/fight_core/stage1.md.
+
+Fight Core этап 2 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_action_test -NoGpu ` — тест общего action-state/ввода, Quick npc/ui. Отчёт .nikita/fight_core/stage2.md; GPU-тест конкретной сцены напрямую с отдельным APPDATA, не Full.
+
+Fight Core этап 3 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_resolve_test -NoGpu ` — единый игровой resolve, LOS, гермодверь, этаж, политика союзников и расходы. Отчёт .nikita/fight_core/stage3.md.
+
+Fight Core этап 4 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_state_test -NoGpu ` проверяет здоровье, DOWNED/RESCUED/DEAD, переноску, временные состояния и teardown. `service_station_test` — дополнительно реальная эвакуация и потеря. Отчёт .nikita/fight_core/stage4.md.
+
+Fight Core этап 5 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_behavior_test -NoGpu ` проверяет слух/LOS, предупреждение и восстановление врагов, приоритет приказов и реальный проход трёх бойцов. Отчёт .nikita/fight_core/stage5.md.
+
+Fight Core этап 6 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_feedback_test -NoGpu ` — результат действия, причины отказа, видимый таймер помощи, предупреждение/пауза. Quick NPC/UI; исторический HUD live-ammo failure исправлен: 48/48 реальный Forward+ HUD, теперь проверяется текущий калибр и фактический запас. Отчёт .nikita/fight_core/stage6.md. Full не запускался.
+
+Fight Core этап 7 (30.12.2026): ` .\tools\run_dev_tests.ps1 -Test fight_core_raid_test -NoGpu ` — реальный F5 лифт/4 рейда, SIREN/SAMOSBOR, раненые, лут, возвращение и повторный вход, защита от двойного запуска/подбора/эвакуации. 47/47 headless и Forward+, Quick NPC/economy/base. Отчёт .nikita/fight_core/stage7.md. Не Full.
+
+Fight Core этап 8 (30.12.2026): .\tools\run_dev_tests.ps1 -Test fight_core_acceptance_test -NoGpu — 100 команд и 10 реальных F5 поездок, input latency; fight_core_perf_test — явный GPU профиль (48 прогонов 1080/1440, ~32 мин, не Quick). Отчёт .nikita/fight_core/stage8.md. Функциональные тесты пройдены, strict wall-p95 и ручная приёмка открыты. Full не запускался.

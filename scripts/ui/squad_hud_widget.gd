@@ -57,13 +57,20 @@ func _create_card(index: int) -> Dictionary:
 	hp.add_theme_stylebox_override("fill", fill)
 	hp.add_theme_stylebox_override("background", bg)
 	column.add_child(hp)
+	var status := Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size", 12)
+	status.add_theme_color_override("font_color", Color("#efb49c"))
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.hide()
+	column.add_child(status)
 	card.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ExpeditionManager.is_expedition_active and is_instance_valid(ExpeditionManager.squad_manager):
 				ExpeditionManager.squad_manager.select_leader(index)
 			card.accept_event()
 	)
-	return {"card": card, "style": style, "portrait": portrait, "hp": hp, "actor": null, "preview": null}
+	return {"card": card, "style": style, "portrait": portrait, "hp": hp, "status": status, "actor": null, "preview": null}
 
 func _process(_delta: float) -> void:
 	var mgr: SquadManager = ExpeditionManager.squad_manager
@@ -88,7 +95,16 @@ func _process(_delta: float) -> void:
 		if not is_instance_valid(slot.actor) or slot.actor != member:
 			_bind_portrait(slot, member)
 		var ai := member.get_node_or_null("SquadMateAI") as SquadMateAI
-		var downed := ai != null and ai.is_downed
+		var life := member.get_life_state()
+		var downed := life == PlayerController.LifeState.DOWNED
+		var status: Label = slot.status
+		status.visible = life != PlayerController.LifeState.ACTIVE
+		if downed:
+			var caption := "РАНЕН" if not ai.is_stabilized else "СТАБ."
+			if is_instance_valid(ai.being_carried_by): caption = "НЕСУТ"
+			status.text = "%s\n%d с" % [caption, ceili(ai.downed_timer)]
+		elif life == PlayerController.LifeState.DEAD: status.text = "ПОГИБ"
+		elif life == PlayerController.LifeState.RESCUED: status.text = "СПАСЁН"
 		var active := not raid or mgr.leader_index == i
 		var selected := raid and mgr.selected_mate == member
 		var hp: ProgressBar = slot.hp

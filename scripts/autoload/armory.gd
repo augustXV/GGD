@@ -320,26 +320,35 @@ func service(actor: PlayerController, patch: bool) -> void:
 		warn(actor,gun,"Перезаряжаю.")
 	AudioManager.play_at("repair",actor.global_position,-10,9)
 
+enum PrepareResult { ACCEPTED, NO_EQUIPMENT, SERVICE, HOT, ARCHIVE, BROKEN, JAMMED, EMPTY, RESOURCE }
+
 func prepare(actor: PlayerController, ai: bool) -> bool:
+	return prepare_result(actor,ai)==PrepareResult.ACCEPTED
+
+func prepare_result(actor: PlayerController, ai: bool) -> PrepareResult:
 	var gun := weapon(actor)
-	if gun.is_empty() or gun.wait>0 or gun.hot or actor.has_meta("archive_unarmed"): return false
+	if gun.is_empty(): return PrepareResult.NO_EQUIPMENT
+	if gun.wait>0: return PrepareResult.SERVICE
+	if gun.hot: return PrepareResult.HOT
+	if actor.has_meta("archive_unarmed"): return PrepareResult.ARCHIVE
 	var stats: Dictionary = gun.stats
 	if stats.min_hp<=0:
 		warn(actor,gun,"Поломка! [P] Полевой ремонт")
 		if ai and ExpeditionManager.field_has_resources({"parts":2}): service(actor,true)
-		return false
+		return PrepareResult.BROKEN
 	if gun.jam or gun.used>=stats.capacity:
-		if not gun.jam or ai: service(actor,false)
-		return false
+		var jammed: bool = gun.jam
+		if not jammed or ai: service(actor,false)
+		return PrepareResult.JAMMED if jammed else PrepareResult.SERVICE
 	if reserve(stats.ammo)<1:
 		warn(actor,gun,"Закончились боеприпасы.")
-		return false
-	if stats.min_hp<45 and randf()<(45-stats.min_hp)*0.004:
+		return PrepareResult.EMPTY
+	if stats.min_hp<45 and GameManager.combat_rng.randf()<(45-stats.min_hp)*0.004:
 		gun.jam = true
 		warn(actor,gun,"Заклинило! [R] Устранить")
-		return false
+		return PrepareResult.JAMMED
 	if stats.ammo=="ammo":
-		if not EconomyManager.try_spend({"ammo":1}): return false
+		if not EconomyManager.try_spend({"ammo":1}): return PrepareResult.RESOURCE
 	else:
 		ammo[stats.ammo] -= 1
 	gun.shots += 1
@@ -360,7 +369,7 @@ func prepare(actor: PlayerController, ai: bool) -> bool:
 	actor.weapon_config.shot_damage = stats.damage
 	actor.weapon_config.fire_range = stats.reach
 	actor.weapon_config.fire_cooldown = stats.delay
-	return true
+	return PrepareResult.ACCEPTED
 
 func _enter(_label: String) -> void:
 	var sector := ExpeditionManager.active_sector

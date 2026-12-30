@@ -50,6 +50,7 @@ var _return_parent: Node = null
 var _building_manager: BuildingManager = null
 var _camera_rig: IsoCameraRig = null
 var _last_synced_phase: int = -1
+var _transitioning_raid := false
 
 
 func _ready() -> void:
@@ -310,7 +311,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	if GameManager.current_phase != GameManager.Phase.DAY:
 		EconomyManager.status_message.emit("Дождитесь отбоя тревоги.")
 		return false
-	if is_expedition_active:
+	if is_expedition_active or _transitioning_raid:
 		EconomyManager.status_message.emit("Вы уже в вылазке. Эвакуация — через точку входа.")
 		return false
 	var player: PlayerController = get_tree().get_first_node_in_group("player") as PlayerController
@@ -349,8 +350,11 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 		EconomyManager.status_message.emit("Нет доступного состава вылазки (1–3 участника).")
 		return false
 
+	# Fuel/resource signals can invoke other handlers synchronously.
+	_transitioning_raid = true
 	var cost: Dictionary = _effective_cost(profile)
 	if not cost.is_empty() and not EconomyManager.try_spend(cost):
+		_transitioning_raid = false
 		EconomyManager.status_message.emit("Не хватает ресурсов: %s" % EconomyManager.format_bundle(cost))
 		return false
 
@@ -368,6 +372,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 		current_profile = profile_id
 		_setup_expedition_squad(_return_parent, player, roster, include_warden, _return_position, _return_position)
 		expedition_started.emit("Обход крыла")
+		_transitioning_raid = false
 		return true
 	var memory := get_floor_state(current_destination)
 	var floor_seed: int = int(destination_number) if not destination_number.is_empty() else (int(GameManager.current_floor_id) + 90001 if profile_id == "secret" else 0)
@@ -407,6 +412,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	expedition_started.emit(display_title)
 	EconomyManager.status_message.emit("Вылазка: %s. Возвращайтесь к лифту, когда будете готовы." % display_title)
 	AudioManager.play_sfx("lift_travel",-4.0)
+	_transitioning_raid = false
 	return true
 
 func _facility_bonus(kind: String, base: int, improved: int) -> int:
@@ -420,11 +426,12 @@ func capacity_for(count: int) -> int:
 	return 18 + 12 * (count - 1) + _facility_bonus("packing",4,7) if count > 0 else 0
 
 func evacuate() -> void:
-	if not is_expedition_active:
+	if not is_expedition_active or _transitioning_raid:
 		return
 	if GameManager.is_samosbor_active():
 		EconomyManager.status_message.emit("Лифт заблокирован до окончания Самосбора.")
 		return
+	_transitioning_raid = true
 	var player := _warden
 	if is_instance_valid(active_sector):
 		_store_furniture(true)
@@ -466,6 +473,8 @@ func evacuate() -> void:
 		expedition_ended.emit()
 		AudioManager.play_sfx("lift_arrival",-4.0)
 	EconomyManager.status_message.emit("Эвакуация завершена. Вы в жилом блоке." if furniture_stock.is_empty() else "Мебель на складе · [J] Расставить в свободной комнате")
+	_transitioning_raid = false
+
 
 func adjust_raid_sanity(amount: int) -> void:
 	for origin in _raid_origins.values():
@@ -479,16 +488,17 @@ func _store_furniture(delivered: bool) -> void:
 	pocket_load = 0
 
 func abort_expedition() -> void:
+	if not is_expedition_active or _transitioning_raid: return
+	_transitioning_raid = true
 	Armory.finish(false)
-	var was_active: bool = is_expedition_active
 	if _camera_rig != null and _camera_rig.is_travelling():
 		_camera_rig.return_from_travel()
 	if is_instance_valid(active_sector):
 		_store_furniture(false)
 		active_sector.service.leave_floor(false)
 	_cleanup()
-	if was_active:
-		BaseEventManager.discard_raid_cargo()
+	BaseEventManager.discard_raid_cargo()
+	_transitioning_raid = false
 
 
 func cargo_weight(bundle: Dictionary) -> int:
@@ -681,6 +691,7 @@ func _cleanup() -> void:
 	_raid_origins.clear()
 	for mate: PlayerController in _spawned_mates:
 		if is_instance_valid(mate):
+			mate.clear_raid_combat_state()
 			mate.remove_from_group("player")
 			mate.remove_from_group("squad_members")
 			mate.queue_free()
@@ -692,13 +703,19 @@ func _cleanup() -> void:
 	var player := _warden
 	_warden = null
 	if is_instance_valid(player):
+		# An abort may retire the sector while the warden is still its child.
+		if is_instance_valid(active_sector) and is_instance_valid(_return_parent) and active_sector.is_ancestor_of(player):
+			player.reparent(_return_parent)
+			player.global_position = _return_position
+			player.velocity = Vector3.ZERO
+		player.clear_raid_combat_state()
 		if not player.is_in_group("player"):
 			player.add_to_group("player")
 		player.remove_from_group("squad_members")
 		var ai: SquadMateAI = player.get_node_or_null("SquadMateAI") as SquadMateAI
 		if ai != null:
 			ai.queue_free()
-		player.is_input_locked = false
+		player.is_input_locked = player._is_dead
 		player.is_carrying_heavy = false
 		player.slow_mult = 1.0
 		player.set_meta("field_hazard_count", 0)
@@ -903,5 +920,11 @@ func stranded_wounded() -> Array[PlayerController]:
 	return stranded
 
 func _recover_downed_at_elevator() -> void:
-	for person in stranded_wounded():
-		person.queue_free()
+	var stranded := stranded_wounded()
+	for person: PlayerController in _spawned_mates:
+		if not is_instance_valid(person) or person.is_queued_for_deletion(): continue
+		if person in stranded:
+			person.mark_dead()
+			person.queue_free()
+		elif person.get_life_state()==PlayerController.LifeState.DOWNED:
+			person.mark_rescued()

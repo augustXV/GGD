@@ -4,6 +4,12 @@ extends CharacterBody3D
 signal interaction_prompt_changed(prompt_text: String)
 signal hp_changed(current_hp: int, max_hp: int)
 signal contamination_changed(value: int)
+signal attack_feedback(result: int, armory_result: int, contact: bool)
+
+# Actor-owned intent and interval; the existing hit/equipment rules stay intact.
+enum LifeState { ACTIVE, DOWNED, RESCUED, DEAD }
+enum AttackSource { PLAYER, SQUAD_AI }
+enum AttackResult { READY, RANGED, MELEE, BLOCKED, NOT_OWNER, COOLDOWN, BUSY, UNAVAILABLE, INVALID_AIM, OBSTRUCTED }
 
 const WEAPON_CONFIG_PATH := "res://data/default_weapon_config.tres"
 const STEP_INTERVAL: float = 0.35
@@ -18,7 +24,9 @@ const SPRINT_STEP_INTERVAL: float = 0.22
 @onready var flashlight: SpotLight3D = $VisualPivot/Flashlight
 @onready var interaction_zone: Area3D = $VisualPivot/InteractionZone
 
-var current_hp: int = 100
+var current_hp: int = 100:
+	set(value):
+		current_hp = clampi(value,0,maxi(0,weapon_config.max_hp) if weapon_config != null else 100)
 var contamination: int = 0
 var slow_mult: float = 1.0
 var is_sprinting: bool = false
@@ -35,8 +43,14 @@ var _standing_height: float = 1.8
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _current_target: Node = null
 var _attack_cooldown: float = 0.0
+var _attack_committing: bool = false
+var attack_action_id: int = 0
+var last_attack_result: AttackResult = AttackResult.READY
+var last_armory_result: int = -1
 var _step_timer: float = 0.0
 var _is_dead: bool = false
+var _raid_rescued: bool = false
+var _temporary_locks: Dictionary = {}
 var _contamination_damage_acc: float = 0.0
 var _last_move_direction: Vector3 = Vector3.FORWARD
 var _turn_slip_timer: float = 0.0
@@ -93,15 +107,41 @@ func set_crouching(enabled: bool) -> void:
 		var base_y: float = 1.40 - visual_pivot.position.y
 		flashlight.position.y = base_y - (0.38 if is_crouching else 0.0)
 
+func get_life_state() -> LifeState:
+	if _is_dead: return LifeState.DEAD
+	if _raid_rescued: return LifeState.RESCUED
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	if ai != null and ai.is_downed: return LifeState.DOWNED
+	return LifeState.ACTIVE
+
+func is_combat_available() -> bool:
+	return is_inside_tree() and not is_queued_for_deletion() and current_hp>0 and get_life_state()==LifeState.ACTIVE
+
+func _can_act() -> bool:
+	return (
+		is_combat_available() and not get_tree().paused and not GameManager.is_game_over
+		and not DialogueManager.is_dialogue_active
+		and not has_meta("monster_stunned") and not has_meta("fused_grabbed_by")
+	)
+
+func can_player_input() -> bool:
+	if not _can_act() or is_input_locked:
+		return false
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	return ai == null or (ai.is_leader and not ai.is_downed)
+
 func _unhandled_input(event: InputEvent) -> void:
-	if is_input_locked or has_meta("monster_stunned") or has_meta("fused_grabbed_by") or DialogueManager.is_dialogue_active or _is_dead or GameManager.is_game_over:
+	if not can_player_input() or (event is InputEventKey and event.echo):
 		return
 	if ExpeditionManager.is_expedition_active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_R,KEY_P]:
+		get_viewport().set_input_as_handled()
 		Armory.service(self,event.physical_keycode==KEY_P)
 		return
 	if event.is_action_pressed("crouch"):
+		get_viewport().set_input_as_handled()
 		set_crouching(not is_crouching)
 	elif event.is_action_pressed("toggle_flashlight"):
+		get_viewport().set_input_as_handled()
 		if has_meta("archive_lamp"):
 			EconomyManager.status_message.emit("Фонарь у Завхозника. Проверьте учётную кучу.")
 		elif has_meta("flashlight_disabled"):
@@ -109,11 +149,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			set_flashlight_enabled(not flashlight.visible)
 			AudioManager.play_at("flashlight",global_position,-7.0,8.0)
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G and ExpeditionManager.is_expedition_active:
-		_use_chemical_on_slime()
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_G and ExpeditionManager.is_expedition_active:
+		# SquadManager owns G in a squad; only the standalone actor handles it here.
+		if not is_instance_valid(ExpeditionManager.squad_manager):
+			get_viewport().set_input_as_handled()
+			_use_chemical_on_slime()
 	elif event.is_action_pressed("interact") and is_instance_valid(_current_target):
+		get_viewport().set_input_as_handled()
 		_current_target.interact(self)
 	elif event.is_action_pressed("attack"):
+		get_viewport().set_input_as_handled()
 		_try_attack()
 
 func _physics_process(delta: float) -> void:
@@ -143,7 +188,11 @@ func set_flashlight_enabled(enabled: bool) -> void:
 	if flashlight != null:
 		flashlight.visible = enabled and not has_meta("flashlight_disabled") and not has_meta("archive_lamp")
 
-func _use_chemical_on_slime() -> void:
+# True means this intent belonged to chemistry, even if its resource was absent.
+# False permits the squad to route G to its neutral search command.
+func _use_chemical_on_slime(report_missing: bool = true) -> bool:
+	if not can_player_input():
+		return false
 	var senses := preload("res://scripts/npc/monster_senses.gd")
 	var closest: Node3D
 	var distance := 3.5
@@ -155,24 +204,29 @@ func _use_chemical_on_slime() -> void:
 			closest = slime
 			distance = d
 	if closest == null:
-		EconomyManager.status_message.emit("Слизневик должен быть рядом, в пределах 3,5 м.")
-		return
+		if report_missing:
+			EconomyManager.status_message.emit("Слизневик должен быть рядом, в пределах 3,5 м.")
+		return false
 	if EconomyManager.try_spend({"meds":1}):
 		closest.apply_chemical_damage(1)
 	else:
 		EconomyManager.status_message.emit("Нет химии для уничтожения Слизневика.")
+	return true
 
 func take_damage(amount: int) -> void:
-	if _is_dead:
+	if amount <= 0 or not is_combat_available():
 		return
 	var agent := get_node_or_null("SquadMateAI") as SquadMateAI
 	if amount > 0 and agent != null and agent.current_command in [SquadMateAI.Command.INTERACT, SquadMateAI.Command.DRIVE]:
 		agent.set_command(SquadMateAI.Command.FOLLOW)
 		EconomyManager.status_message.emit("Ранение прервало задачу.")
-	amount = roundi(amount*Armory.weapon(self).get("stats",{}).get("guard",1.0))
-	current_hp = maxi(0, current_hp - amount)
+	amount = maxi(0,roundi(amount*Armory.weapon(self).get("stats",{}).get("guard",1.0)))
+	if amount==0: return
+	current_hp -= amount
 	hp_changed.emit(current_hp, weapon_config.max_hp)
 	AudioManager.play_at("hurt",global_position,-5.0,22.0)
+	var skin := visual_pivot.get_node_or_null("ActorVisual") as ActorVisual
+	if skin != null: skin.react_to_hit()
 	if amount > 15:
 		for node: Node in get_tree().get_nodes_in_group("heavy_cargo"):
 			var cargo: HeavyCargo = node as HeavyCargo
@@ -191,8 +245,7 @@ func get_floor_index() -> int:
 
 func _die() -> void:
 	if resident_data != null and resident_data.is_warden:
-		_is_dead = true
-		velocity = Vector3.ZERO
+		if not mark_dead(): return
 		GameManager.trigger_game_over("Командир погиб. Служба окончена." if GameManager.liquidator else "Управдом погиб. Блок остался без хозяина.")
 		return
 	var ai: SquadMateAI = get_node_or_null("SquadMateAI") as SquadMateAI
@@ -200,18 +253,99 @@ func _die() -> void:
 		if not ai.is_downed:
 			ai.enter_downed()
 		return
-	_is_dead = true
-	velocity = Vector3.ZERO
+	if not mark_dead(): return
 	GameManager.trigger_game_over("Командир погиб. Служба окончена." if GameManager.liquidator else "Управдом погиб. Блок остался без хозяина.")
 
+# Timed statuses belong to the actor's tree, never to captured freed nodes.
+func apply_temporary_lock(key: String, duration: float) -> void:
+	if duration<=0 or not is_combat_available(): return
+	var old := _temporary_locks.get(key) as Timer
+	if is_instance_valid(old):
+		old.stop()
+		old.queue_free()
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
+	timer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(timer)
+	_temporary_locks[key] = timer
+	set_meta(key,true)
+	timer.timeout.connect(_expire_temporary_lock.bind(key,timer))
+	timer.start(duration)
+
+func _expire_temporary_lock(key: String, timer: Timer) -> void:
+	if _temporary_locks.get(key)==timer:
+		_temporary_locks.erase(key)
+		if has_meta(key): remove_meta(key)
+	timer.queue_free()
+
+func clear_combat_transients() -> void:
+	for key: String in _temporary_locks.keys():
+		var timer := _temporary_locks[key] as Timer
+		if is_instance_valid(timer):
+			timer.stop()
+			timer.queue_free()
+		if has_meta(key): remove_meta(key)
+	_temporary_locks.clear()
+	if has_meta("fused_grabbed_by"):
+		var grabber_id := int(get_meta("fused_grabbed_by"))
+		if is_instance_id_valid(grabber_id):
+			var grabber := instance_from_id(grabber_id) as SrosshiesyaEnemy
+			if is_instance_valid(grabber) and grabber.grab_target==self:
+				grabber.release()
+		if has_meta("fused_grabbed_by"): remove_meta("fused_grabbed_by")
+	for key: String in ["monster_stunned","flashlight_disabled"]:
+		if has_meta(key): remove_meta(key)
+
+func mark_dead() -> bool:
+	if _is_dead or _raid_rescued: return false
+	_is_dead = true
+	var had_hp := current_hp>0
+	current_hp = 0
+	is_input_locked = true
+	is_sprinting = false
+	velocity = Vector3.ZERO
+	clear_combat_transients()
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	if ai != null:
+		ai.release_carry_links()
+		ai.is_downed = false
+	for cargo: HeavyCargo in get_tree().get_nodes_in_group("heavy_cargo"):
+		cargo.drop_if_carrier(self)
+	is_carrying_heavy = false
+	if had_hp: hp_changed.emit(current_hp,weapon_config.max_hp)
+	return true
+
+func mark_rescued() -> bool:
+	if get_life_state()!=LifeState.DOWNED: return false
+	_raid_rescued = true
+	is_input_locked = true
+	velocity = Vector3.ZERO
+	clear_combat_transients()
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	if ai != null: ai.release_carry_links()
+	return true
+
+func clear_raid_combat_state() -> void:
+	clear_combat_transients()
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	if ai != null: ai.release_carry_links()
+	var restore_archive_light := has_meta("archive_lamp")
+	for key: String in ["archive_unarmed","archive_lamp"]:
+		if has_meta(key): remove_meta(key)
+	if restore_archive_light: set_flashlight_enabled(true)
+	_attack_cooldown = 0.0
+	_attack_committing = false
+	is_sprinting = false
+
 func heal(amount: int) -> void:
-	if _is_dead:
+	if amount <= 0 or not is_combat_available():
 		return
 	current_hp = mini(weapon_config.max_hp, current_hp + amount)
 	hp_changed.emit(current_hp, weapon_config.max_hp)
 
 func add_contamination(amount: int) -> void:
-	if _is_dead:
+	if _is_dead or _raid_rescued or is_queued_for_deletion():
 		return
 	var resist: float = resident_data.raid_anomaly_resist if resident_data != null else 0.0
 	var final_amount: int = maxi(0, roundi(float(amount) * (1.0 - resist)))
@@ -219,6 +353,7 @@ func add_contamination(amount: int) -> void:
 	contamination_changed.emit(contamination)
 
 func cleanse_contamination(amount: int) -> void:
+	if amount <= 0 or _is_dead or is_queued_for_deletion(): return
 	contamination = clampi(contamination - amount, 0, 100)
 	contamination_changed.emit(contamination)
 
@@ -233,58 +368,82 @@ func _handle_contamination(delta: float) -> void:
 		_contamination_damage_acc -= float(dmg)
 		take_damage(dmg)
 
-func _try_attack() -> void:
-	if is_carrying_heavy or _attack_cooldown > 0.0:
-		return
-	if Armory.prepare(self,false):
-		_fire_shot()
-	elif Armory.ready_rounds(self)<=0 or has_meta("archive_unarmed") or Armory.weapon(self).get("stats",{}).get("min_hp",100)<=0:
-		_melee_strike()
+# A single actor interval is ticked in _physics_process, irrespective of its current
+# controller. A leader switch must never create a second independent attack clock.
+func attack_block_reason(source: AttackSource) -> AttackResult:
+	if not _can_act() or is_carrying_heavy:
+		return AttackResult.BLOCKED
+	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
+	if source == AttackSource.PLAYER:
+		if not can_player_input():
+			return AttackResult.NOT_OWNER
+	elif ai == null or ai.is_leader or ai.is_downed:
+		return AttackResult.NOT_OWNER
+	if _attack_committing:
+		return AttackResult.BUSY
+	if _attack_cooldown > 0.0:
+		return AttackResult.COOLDOWN
+	return AttackResult.READY
 
-func _fire_shot() -> void:
+func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO) -> AttackResult:
+	var reason := attack_block_reason(source)
+	if reason != AttackResult.READY:
+		if source == AttackSource.PLAYER and reason == AttackResult.BLOCKED:
+			attack_feedback.emit(reason, -1, false)
+		return reason
+	var assisted := source == AttackSource.SQUAD_AI
+	if assisted:
+		if not aim.is_finite() or aim.distance_squared_to(visual_pivot.global_position)<0.001:
+			return AttackResult.INVALID_AIM
+		if absf(aim.y-visual_pivot.global_position.y)>2.0 or not preload("res://scripts/combat/combat_rules.gd").clear_path(self,aim):
+			return AttackResult.OBSTRUCTED
+	# Armory emits synchronous resource/status signals. Reserve the actor before
+	# calling it, so a listener cannot re-enter and execute the same action twice.
+	_attack_committing = true
+	var result := AttackResult.UNAVAILABLE
+	var contact := false
+	last_armory_result = Armory.prepare_result(self, assisted)
+	if last_armory_result == Armory.PrepareResult.ACCEPTED:
+		if assisted:
+			# Preserve the existing slower AI cadence and its no-recoil execution.
+			_attack_cooldown = weapon_config.fire_cooldown * 1.45
+			var rules := preload("res://scripts/combat/combat_rules.gd")
+			contact = rules.contacted_target(rules.fire_outcome(self, aim, true))
+		else:
+			contact = _fire_shot()
+		result = AttackResult.RANGED
+	# Existing player fallback is retained pending owner decision in the plan.
+	elif not assisted and (Armory.ready_rounds(self)<=0 or has_meta("archive_unarmed") or Armory.weapon(self).get("stats",{}).get("min_hp",100)<=0):
+		contact = _melee_strike()
+		result = AttackResult.MELEE
+	if result in [AttackResult.RANGED, AttackResult.MELEE]:
+		attack_action_id += 1
+	last_attack_result = result
+	if not assisted:
+		attack_feedback.emit(result, last_armory_result, contact)
+	_attack_committing = false
+	return result
+
+func _try_attack() -> AttackResult:
+	return request_attack(AttackSource.PLAYER)
+
+func _fire_shot() -> bool:
 	_attack_cooldown = weapon_config.fire_cooldown
 	var forward: Vector3 = -visual_pivot.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	velocity -= forward * 0.65 * float(Armory.weapon(self).get("stats",{}).get("recoil",1.0))
-	preload("res://scripts/combat/shot_effects.gd").fire(self, visual_pivot.global_position + forward * weapon_config.fire_range)
+	var rules := preload("res://scripts/combat/combat_rules.gd")
+	return rules.contacted_target(rules.fire_outcome(self, visual_pivot.global_position + forward * weapon_config.fire_range))
 
-func _melee_strike() -> void:
+func _melee_strike() -> bool:
 	var skin := visual_pivot.get_node_or_null("ActorVisual")
 	if skin != null:
 		skin.perform_attack()
 	_attack_cooldown = weapon_config.melee_cooldown
 	AudioManager.play_at("melee",global_position,-5.0,18.0)
-	var forward: Vector3 = -visual_pivot.global_transform.basis.z
-	forward.y = 0.0
-	forward = forward.normalized()
-	var dmg_mult: float = resident_data.raid_damage_mult if resident_data != null else 1.0
-	var candidates := get_tree().get_nodes_in_group("enemies")
-	candidates.append_array(get_tree().get_nodes_in_group("archive_workers"))
-	for node: Node in candidates:
-		var enemy: Node3D = node as Node3D
-		if enemy == null:
-			continue
-		var to_enemy: Vector3 = enemy.global_position - global_position
-		if absf(to_enemy.y) > 2.0:
-			continue
-		to_enemy.y = 0.0
-		if to_enemy.length() <= weapon_config.melee_range and forward.dot(to_enemy.normalized()) > 0.25:
-			if enemy.is_in_group("archive_workers"):
-				if not enemy.visible or not enemy.call("sees",self) or enemy.get("dazed")>0:
-					continue
-				enemy.call("hit_by",self,roundi(weapon_config.melee_damage*dmg_mult))
-				return
-			if enemy.has_method("take_damage"):
-				if enemy.has_method("take_melee_damage"):
-					enemy.call("take_melee_damage", roundi(float(weapon_config.melee_damage) * dmg_mult), "melee")
-				else:
-					enemy.call("take_damage", roundi(float(weapon_config.melee_damage) * dmg_mult))
-				if enemy is RigidBody3D:
-					(enemy as RigidBody3D).apply_central_impulse(forward * 4.0 + Vector3.UP)
-				elif enemy is CharacterBody3D:
-					(enemy as CharacterBody3D).velocity += forward * 4.0
-			return
+	return preload("res://scripts/combat/combat_rules.gd").resolve_melee(self) != null
+
 
 func _handle_footsteps(delta: float) -> void:
 	var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()

@@ -24,6 +24,12 @@ var current_phase: Phase = Phase.DAY
 var seconds_left: float = 0.0
 var is_game_over: bool = false
 var kill_count: int = 0
+# Simulation randomness is independent of generation and cosmetic RNG.
+var combat_rng := RandomNumberGenerator.new()
+var combat_profile_enabled := false
+var combat_ray_queries := 0
+var combat_nav_requests := 0
+var combat_last_resolve_usec := 0
 var flags: Dictionary = {}
 var current_floor_id: String = ""
 var moonshine_active: bool = false
@@ -44,8 +50,22 @@ func _ready() -> void:
 	config = load(CYCLE_CONFIG_PATH) as CycleConfig
 	assert(config != null, "Не найден CycleConfig: " + CYCLE_CONFIG_PATH)
 	seconds_left = 0.0
+	combat_rng.randomize()
 	generate_new_floor_id()
 	_setup_warden_data()
+
+func set_combat_seed(value: int) -> void:
+	combat_rng.seed = value
+
+func begin_combat_profile() -> void:
+	combat_ray_queries = 0
+	combat_nav_requests = 0
+	combat_last_resolve_usec = 0
+	combat_profile_enabled = true
+
+func combat_profile_snapshot() -> Dictionary:
+	combat_profile_enabled = false
+	return {"script_combat_rays":combat_ray_queries,"script_nav_target_requests":combat_nav_requests}
 
 func generate_new_floor_id() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -331,6 +351,8 @@ func reset_run() -> void:
 	ExpeditionManager.abort_expedition()
 	ExpeditionManager.reset_floor_memory()
 	Armory.reset()
+	combat_rng.randomize()
+	combat_profile_enabled = false
 	district.reset()
 	district_social.reset()
 	BaseEventManager.reset_run()

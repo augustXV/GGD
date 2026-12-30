@@ -12,6 +12,10 @@ extends CanvasLayer
 
 var _action := Button.new()
 var _squad_widget: SquadHudWidget = null
+var _feedback_text := ""
+var _feedback_left := 0.0
+var _feedback_cue_left := 0.0
+var _recovering := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -46,8 +50,8 @@ func _ready() -> void:
 	game_over_panel.hide()
 	restart_btn.pressed.connect(_on_restart_pressed)
 
-func _on_resources_changed(res: Dictionary) -> void:
-	ammo_lbl.text = "Патроны  %d" % int(res.get("ammo", 0))
+func _on_resources_changed(_res: Dictionary) -> void:
+	_refresh_weapon()
 
 func _on_expedition_started(_sector_name: String) -> void:
 	call_deferred("_bind_squad_leader_signals")
@@ -74,10 +78,17 @@ func _on_squad_leader_changed(new_leader: PlayerController, _index: int) -> void
 func _bind_player(actor: PlayerController) -> void:
 	if is_instance_valid(player) and player.interaction_prompt_changed.is_connected(_show_action):
 		player.interaction_prompt_changed.disconnect(_show_action)
+	if is_instance_valid(player) and player.attack_feedback.is_connected(_show_feedback):
+		player.attack_feedback.disconnect(_show_feedback)
 	player = actor
+	_feedback_text = ""
+	_feedback_left = 0.0
+	_recovering = false
 	_show_action("")
 	if is_instance_valid(player):
 		player.interaction_prompt_changed.connect(_show_action)
+		player.attack_feedback.connect(_show_feedback)
+		_refresh_weapon()
 		if is_instance_valid(player._current_target):
 			_show_action(player._current_target.get_prompt_text())
 
@@ -104,20 +115,60 @@ func _on_restart_pressed() -> void:
 
 var _weapon_timer := 0.0
 
+func _show_feedback(result: int, reason: int, contact: bool) -> void:
+	var prefix := ""
+	match reason:
+		Armory.PrepareResult.EMPTY, Armory.PrepareResult.RESOURCE: prefix = "Нет патронов"
+		Armory.PrepareResult.HOT: prefix = "Перегрев"
+		Armory.PrepareResult.JAMMED: prefix = "Клин [R]"
+		Armory.PrepareResult.SERVICE: prefix = "Обслуживание"
+		Armory.PrepareResult.BROKEN: prefix = "Поломка [P]"
+		Armory.PrepareResult.ARCHIVE, Armory.PrepareResult.NO_EQUIPMENT: prefix = "Без оружия"
+	match result:
+		PlayerController.AttackResult.RANGED:
+			_feedback_text = "Попадание" if contact else "Мимо цели"
+		PlayerController.AttackResult.MELEE:
+			_feedback_text = ("Ближний бой: контакт" if contact else "Ближний бой: мимо")
+			if not prefix.is_empty(): _feedback_text = prefix + "\n" + _feedback_text
+		_:
+			_feedback_text = prefix if not prefix.is_empty() else "Действие недоступно"
+			if _feedback_cue_left <= 0.0:
+				AudioManager.play_sfx("ui_cancel", -13.0)
+				_feedback_cue_left = 0.45
+	_feedback_left = 1.15
+	_refresh_weapon()
+
 func _process(delta: float) -> void:
+	if get_tree().paused: return
+	_feedback_cue_left = maxf(0.0, _feedback_cue_left-delta)
+	_feedback_left = maxf(0.0, _feedback_left-delta)
 	_weapon_timer -= delta
-	if _weapon_timer>0 or not is_instance_valid(player): return
+	if _weapon_timer > 0.0: return
 	_weapon_timer = 0.12
+	_refresh_weapon()
+
+func _refresh_weapon() -> void:
+	if not is_instance_valid(player): return
 	var gun := Armory.weapon(player)
 	if gun.is_empty():
-		ammo_lbl.text = "Без оружия"
-		return
-	var s: Dictionary = gun.stats
-	var reserve := Armory.reserve(s.ammo)
-	var state := "Нагрев %d%%"%gun.heat
-	if gun.wait>0: state = "Готовность %.1f с"%gun.wait
-	elif gun.hot: state = "Перегрев"
-	elif gun.jam: state = "[R] Клин"
-	elif s.min_hp<=0: state = "[P] Поломка"
-	elif gun.used>=s.capacity: state = "[R] Зарядить"
-	ammo_lbl.text = "%s  %d/%d\n%s"%[s.calibre,mini(reserve,s.capacity-gun.used),reserve,state]
+		ammo_lbl.text = "Без оружия\nПатроны  %d" % EconomyManager.get_amount("ammo")
+		_recovering = false
+	else:
+		var s: Dictionary = gun.stats
+		var reserve := Armory.reserve(s.ammo)
+		var state := "Нагрев %d%%" % gun.heat
+		var recovering: bool = gun.wait > 0 or gun.hot
+		if gun.wait > 0: state = "Обслуживание %.1f с" % gun.wait
+		elif gun.hot: state = "Перегрев"
+		elif gun.jam: state = "Клин [R]"
+		elif s.min_hp <= 0: state = "Поломка [P]"
+		elif gun.used >= s.capacity: state = "Перезарядка [R]"
+		elif reserve <= 0: state = "Нет патронов"
+		elif _recovering and not get_tree().paused:
+			AudioManager.play_sfx("ui_confirm", -17.0)
+			_feedback_text = "Готово"
+			_feedback_left = 0.85
+		_recovering = recovering
+		ammo_lbl.text = "%s  %d/%d\n%s" % [s.calibre, mini(reserve, s.capacity-gun.used), reserve, state]
+	if _feedback_left > 0.0 and not _feedback_text.is_empty():
+		ammo_lbl.text += "\n" + _feedback_text

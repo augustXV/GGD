@@ -57,6 +57,10 @@ var _clips: Dictionary = {}
 var _last_clip := ""
 var _action_clip := ""
 var _initial_y: float = 0.0
+var _hit_left := 0.0
+
+func react_to_hit() -> void:
+	_hit_left = 0.20
 
 static func person(data: ResidentData, default_warden: bool = false) -> Array:
 	if data != null and PERSONS.has(data.default_dialogue_id):
@@ -232,6 +236,9 @@ func perform_attack() -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(actor) or not is_visible_in_tree():
 		return
+	_hit_left = maxf(0.0, _hit_left - delta)
+	# A short local flinch; no collision, animation clock or shared time changes.
+	rotation.z = sin(_hit_left / 0.20 * PI) * 0.13
 	var move := Vector3.ZERO
 	if actor is CharacterBody3D:
 		move = actor.velocity

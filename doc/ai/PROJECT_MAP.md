@@ -12,6 +12,7 @@ Godot 4.8, Forward Plus. PowerShell из корня проекта. Для но�
 | Экономика, события базы | [EconomyManager](../../scripts/autoload/economy_manager.gd), [BaseEventManager](../../scripts/autoload/base_event_manager.gd) | economy |
 | Жители и игрок | [ResidentController](../../scripts/npc/resident_controller.gd), [PlayerController](../../scripts/player/player_controller.gd) | npc или подсистема механики |
 | Интерфейс и камера | [UI](../../scripts/ui/), [IsoCameraRig](../../scripts/camera/iso_camera_rig.gd) | ui |
+| Бой, команды отряда, ранения и рейд | [Fight Core](FIGHT_CORE.md) | npc, ui, economy |
 | Оружие и снабжение | [Armory](../../scripts/autoload/armory.gd), [выдача оружия](../ARMORY_DELIVERY.md) | по [манифесту](../../tools/dev_tests.json) |
 
 ## Быстрый вход

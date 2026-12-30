@@ -142,8 +142,14 @@ func _run() -> void:
 	check(ai.pickup_downed_mate(guard), "Pick up wounded")
 	mate.global_position = sector.get_exit_position()
 	check(manager.stranded_wounded().is_empty(), "Carrier at lift")
+	var origin := manager._raid_origins.get(guard.get_instance_id()) as ResidentController
+	var fatigue_before := origin.fatigue
+	var trip_fatigue := 25 if BaseEventManager.has_room("gear") else 35
+	var carried_gun := Armory.weapon(guard)
 	manager.evacuate()
 	check(manager.last_raid_report.contains(roster[1].resident_name), "Injury in report")
+	check(guard.get_life_state()==PlayerController.LifeState.RESCUED and guard.current_hp==0 and not mate.is_carrying_heavy,"Real elevator records rescued state and releases carry")
+	check(origin.fatigue==mini(100,fatigue_before+trip_fatigue+45) and carried_gun.lost=="","Existing injury cost applied once; rescued equipment retained")
 	await frames(6)
 	check(manager.start_destination(number, [roster[0]], true, false), "Revisit")
 	await frames(6)
@@ -199,8 +205,18 @@ func _run() -> void:
 			volunteer = r.data
 			break
 	check(manager.start_destination(number, [volunteer], false, false), "One resident, warden at home")
+	var lost_team := manager.squad_manager
+	var lost_actor := lost_team.members[0]
+	var lost_gun := Armory.weapon(lost_actor)
+	# Synchronous HP listeners must not re-enter the same forced loss.
+	lost_actor.hp_changed.connect(func(hp: int, _max_hp: int):
+		if hp==0: lost_team._on_member_died(lost_actor))
 	manager.active_sector.resolve_samosbor()
 	check(not manager.is_expedition_active and not GameManager.is_game_over and manager.last_raid_report.contains(volunteer.resident_name), "Unsealed resident lost outside")
+	check(lost_actor.get_life_state()==PlayerController.LifeState.DEAD and lost_actor.current_hp==0 and not lost_gun.lost.is_empty(),"Forced death marks status and loses existing equipment")
+	var loss_report := manager.last_raid_report
+	lost_team._on_member_died(lost_actor)
+	check(manager.last_raid_report==loss_report and lost_team.members.is_empty(),"Repeated forced death cannot repeat loss/report")
 	print("ENGINEERING RESULT: ", failures)
 	get_tree().quit(failures)
 

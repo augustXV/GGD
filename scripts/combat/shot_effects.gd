@@ -1,38 +1,17 @@
 extends RefCounted
 
 # Gameplay pellets, not separate physics bodies. One ammo cost and one noise event per shot.
-const PELLETS := 5
 const MASK := 1 | 4 | (1<<18)
 static var _spark_material: StandardMaterial3D
 static var _flash_material: StandardMaterial3D
 
+# Legacy test hook; production calls CombatRules directly.
 static func fire(actor: PlayerController, aim: Vector3, assisted: bool = false, cursor := Vector2.INF) -> Dictionary:
+	return load("res://scripts/combat/combat_rules.gd").fire(actor, aim, assisted, cursor)
+
+static func present(actor: PlayerController, outcome: Dictionary, assisted: bool = false) -> void:
+	var forward: Vector3 = outcome.direction
 	var origin := actor.visual_pivot.global_position
-	var forward := aim - origin
-	var fixture: Node3D
-	var sector := ExpeditionManager.active_sector
-	if not assisted:
-		forward.y = 0.0
-		if sector and sector.lighting:
-			var viewport := actor.get_viewport()
-			fixture = sector.lighting.aimed(viewport.get_camera_3d(),cursor if cursor.is_finite() else viewport.get_mouse_position())
-			if fixture and fixture.global_position.distance_to(origin)<=actor.weapon_config.fire_range:
-				forward = fixture.global_position-origin
-			else:
-				fixture = null
-	if forward.length_squared() < 0.001:
-		return {}
-	forward = forward.normalized()
-	var config := actor.weapon_config
-	var mult: float = actor.resident_data.raid_damage_mult if actor.resident_data != null else 1.0
-	var spread: float = actor.resident_data.raid_spread_deg if actor.resident_data != null else 4.0
-	var gun := Armory.weapon(actor)
-	var stats: Dictionary = gun.get("stats",{})
-	var family: String = gun.get("family","powder")
-	var kills := GameManager.kill_count
-	spread *= float(stats.get("spread",1.0)) * (4.0 if family=="fire" else 1.0)
-	if family=="gauss": spread *= 0.12
-	var total := maxi(1, roundi(float(config.shot_damage) * mult))
 	var effects := Node3D.new()
 	effects.name = "ShotEffects"
 	actor.get_parent().add_child(effects)
@@ -48,68 +27,9 @@ static func fire(actor: PlayerController, aim: Vector3, assisted: bool = false, 
 		held.call("kick")
 	_flash(effects, muzzle, forward)
 	AudioManager.play_at("shot", muzzle, -5.0 if assisted else -2.0, 48.0)
-	GameManager.emit_noise(actor.global_position, ExpeditionManager.config.shot_noise_radius*float(stats.get("noise",1.0)))
-	var space := actor.get_world_3d().direct_space_state
-	var damage: Dictionary = {}
-	var strikes: Array[Vector3] = []
-	for i in PELLETS:
-		var offset := float(i - PELLETS / 2) / float(PELLETS / 2)
-		var direction := forward.rotated(Vector3.UP, deg_to_rad(spread * offset))
-		var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * config.fire_range, MASK, [actor.get_rid()])
-		var hit := space.intersect_ray(query)
-		if fixture and (hit.is_empty() or origin.distance_squared_to(hit.position)>origin.distance_squared_to(fixture.global_position)):
-			if i==PELLETS/2:
-				fixture.shatter()
-				_impact(effects,fixture.global_position,-forward,false)
-			continue
-		if hit.is_empty():
-			continue
-		var where: Vector3 = hit["position"]
-		var normal: Vector3 = hit["normal"]
-		var collider: Object = hit["collider"]
-		var distinct := true
-		for previous in strikes:
-			if previous.distance_to(where) < 0.20:
-				distinct = false
-				break
-		if distinct:
-			strikes.push_back(where)
-			_impact(effects, where + normal * 0.025, normal, collider is CharacterBody3D)
-		if is_instance_valid(collider) and (collider.has_method("take_damage") or collider.has_method("hit_by")):
-			var portion := int(total / PELLETS) + (1 if i < total % PELLETS else 0)
-			damage[collider] = int(damage.get(collider, 0)) + portion
-	# A single echo may jump to a nearby visible enemy, never through cover.
-	if family=="anomaly" and not damage.is_empty():
-		var source: Object = damage.keys()[0]
-		if source is CollisionObject3D:
-			var start: Vector3 = source.global_position+Vector3.UP*0.7
-			for other in actor.get_tree().get_nodes_in_group("enemies"):
-				if other in damage or not other is Node3D or not other.has_method("take_damage"): continue
-				var end: Vector3 = other.global_position+Vector3.UP*0.7
-				if start.distance_squared_to(end)>9.0: continue
-				var ray := PhysicsRayQueryParameters3D.create(start,end,MASK,[source.get_rid()])
-				if space.intersect_ray(ray).get("collider")==other:
-					damage[other] = maxi(1,roundi(total*0.4))
-					_impact(effects,end,Vector3.UP,true)
-					break
-	for collider: Object in damage:
-		if not is_instance_valid(collider) or collider.is_queued_for_deletion():
-			continue
-		if collider is CharacterBody3D and (family=="industrial" or "bp_impact" in stats.get("effects",[])):
-			collider.velocity += forward*4.0
-		if family=="fire" and collider.has_method("apply_fire_damage"):
-			collider.call("apply_fire_damage",damage[collider])
-		elif (family=="lab" or "bp_lab" in stats.get("effects",[])) and collider.has_method("apply_chemical_damage"):
-			collider.call("apply_chemical_damage",damage[collider])
-		elif collider.has_method("hit_by"):
-			collider.call("hit_by",actor,damage[collider])
-		else:
-			collider.call("take_damage", damage[collider])
-		if collider is RigidBody3D and is_instance_valid(collider):
-			collider.apply_central_impulse(forward * 3.0)
-	if not gun.is_empty(): gun.kills += GameManager.kill_count-kills
+	for impact: Dictionary in outcome.impacts:
+		_impact(effects,impact.at,impact.normal,impact.organic)
 	actor.get_tree().create_timer(0.50).timeout.connect(effects.queue_free)
-	return damage
 
 static func _material(color: Color, emission: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

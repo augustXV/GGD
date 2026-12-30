@@ -8,11 +8,12 @@ static func players(owner: Node3D, radius: float) -> Array[PlayerController]:
 		if node not in nodes: nodes.append(node)
 	for node in nodes:
 		var actor := node as PlayerController
-		if is_instance_valid(actor) and actor.current_hp > 0 and absf(actor.global_position.y - owner.global_position.y) < 2.0 and owner.global_position.distance_squared_to(actor.global_position) <= radius * radius:
+		if is_instance_valid(actor) and actor.is_combat_available() and absf(actor.global_position.y - owner.global_position.y) < 2.0 and owner.global_position.distance_squared_to(actor.global_position) <= radius * radius:
 			result.append(actor)
 	return result
 
 static func clear(owner: Node3D, from: Vector3, to: Vector3, mask: int = 1) -> bool:
+	if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 	return owner.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,mask)).is_empty()
 
 static func beam_hits(owner: Node3D, actor: PlayerController, target: Vector3, cone_cos: float = 0.86) -> bool:
@@ -78,12 +79,7 @@ static func fear(actor: PlayerController, amount: int) -> void:
 		origin.apply_social_deltas(0,-amount,0)
 
 static func temporary_lock(actor: PlayerController, key: String, duration: float) -> void:
-	var token := int(actor.get_meta(key,0)) + 1
-	actor.set_meta(key,token)
-	actor.get_tree().create_timer(duration,false,true).timeout.connect(func() -> void:
-		if is_instance_valid(actor) and int(actor.get_meta(key,0)) == token:
-			actor.remove_meta(key)
-	)
+	actor.apply_temporary_lock(key,duration)
 
 static func stop(body: CharacterBody3D) -> void:
 	body.velocity.x = 0.0

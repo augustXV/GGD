@@ -31,9 +31,12 @@ func _physics_process(delta: float) -> void:
 			release()
 		elif _damage_left <= 0.0:
 			_damage_left = 1.0
-			grab_target.add_contamination(2)
-			grab_target.take_damage(3)
-			SENSE.fear(grab_target,3)
+			var victim := grab_target
+			victim.add_contamination(2)
+			victim.take_damage(3)
+			# Damage may synchronously release the grab when the victim goes DOWNED.
+			if is_instance_valid(victim) and not victim.is_queued_for_deletion():
+				SENSE.fear(victim,3)
 		if grabbed and SENSE.players(self,10000.0).size() < 2:
 			_solo_grab_left -= delta
 			if _solo_grab_left <= 0.0:
@@ -53,7 +56,7 @@ func _physics_process(delta: float) -> void:
 			if try_grab(actor): break
 
 func try_grab(actor: PlayerController) -> bool:
-	if grabbed or _dead or _recovery > 0.0 or actor.flashlight.visible or actor.has_meta("fused_grabbed_by") or global_position.distance_to(actor.global_position)>1.75:
+	if not is_instance_valid(actor) or not actor.is_combat_available() or grabbed or _dead or _recovery > 0.0 or actor.flashlight.visible or actor.has_meta("fused_grabbed_by") or global_position.distance_to(actor.global_position)>1.75:
 		return false
 	if actor.resident_data != null and actor.resident_data.ignore_fused_mines:
 		return false
