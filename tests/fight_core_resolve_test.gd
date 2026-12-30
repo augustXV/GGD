@@ -26,6 +26,60 @@ func orient(actor: PlayerController, at: Vector3) -> void:
 	var direction := at-actor.global_position
 	actor.visual_pivot.rotation.y = atan2(-direction.x,-direction.z)
 
+func _check_profiles() -> void:
+	var rules := preload("res://scripts/combat/combat_rules.gd")
+	var expected := {"powder":5, "air":3, "industrial":1, "fire":9, "gauss":1, "lab":5, "anomaly":1}
+	for family: String in expected:
+		var index := Armory.C.FAMILIES.keys().find(family)
+		await setup({"squad":1, "enemies":0, "ammo":3, "weapon":index})
+		var actor: PlayerController = lab.squad.members[0]
+		var gun := Armory.weapon(actor)
+		var count: int = expected[family]
+		var focus: float = Armory.C.fire_profile(gun).get("focus", 0.0)
+		var conserved := true
+		for total in range(1, 150):
+			var sum := 0
+			for i in count:
+				sum += rules.ray_damage(total, count, absi(i - (count >> 1)), focus)
+			conserved = conserved and sum == total
+		check(conserved and gun.family == family, family + " conserves volley damage")
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = get_viewport().get_visible_rect().size * 0.5
+		var rays_before := GameManager.combat_ray_queries
+		GameManager.combat_profile_enabled = true
+		actor._unhandled_input(click)
+		GameManager.combat_profile_enabled = false
+		check(GameManager.combat_ray_queries - rays_before == count and gun.shots == 1 and Armory.ready_rounds(actor) == 2, family + " ray count and single cost")
+		var automatic := family in ["air", "fire"]
+		check(lab.hud.ammo_lbl.text.contains("АВТО") == automatic, family + " HUD mode")
+		actor._physics_process(actor._attack_cooldown * 0.5)
+		check(gun.shots == 1, family + " respects cooldown")
+		actor._physics_process(actor._attack_cooldown + 0.001)
+		check(gun.shots == (2 if automatic else 1), family + " trigger mode")
+		click.pressed = false
+		actor._input(click)
+		actor._physics_process(actor._attack_cooldown + 0.001)
+		check(gun.shots == (2 if automatic else 1), family + " release")
+		if automatic:
+			click.pressed = true
+			actor._unhandled_input(click)
+			actor._physics_process(actor._attack_cooldown + 0.001)
+			check(actor.attack_action_id == 3 and actor.last_attack_result == PlayerController.AttackResult.RANGED and actor._auto_weapon_id == 0, family + " empty hold never starts melee")
+
+			Armory.ammo[gun.stats.ammo] = 12
+			actor._unhandled_input(click)
+			actor.is_input_locked = true
+			actor.is_input_locked = false
+			actor._physics_process(actor._attack_cooldown + 0.001)
+			check(gun.shots == 4 and actor._auto_weapon_id == 0, family + " control switch cancels hold")
+			actor._unhandled_input(click)
+			gun.hot = true
+			gun.heat = 100.0
+			actor._physics_process(actor._attack_cooldown + 0.001)
+			check(gun.shots == 5 and actor._auto_weapon_id == 0, family + " heat cancels hold")
+
 func _run() -> void:
 	lab = LAB.instantiate()
 	add_child(lab)
@@ -95,6 +149,7 @@ func _run() -> void:
 	check(actor.request_attack(PlayerController.AttackSource.SQUAD_AI,foe.position+Vector3.UP*0.9)==PlayerController.AttackResult.OBSTRUCTED and EconomyManager.get_amount("ammo")==stock,"Ally obstructs AI without cost")
 	lab.squad.select_leader(0)
 	check(actor.request_attack(PlayerController.AttackSource.PLAYER)==PlayerController.AttackResult.RANGED and foe.current_hp==hp and mate.current_hp==ally_hp and EconomyManager.get_amount("ammo")==stock-1,"Manual action stops at ally without friendly damage")
+	check(actor.last_shot_contact == PlayerController.ShotContact.ALLY, "Ally obstruction feedback")
 	await setup({"squad":1,"enemies":2,"ammo":0})
 	actor = lab.squad.members[0]
 	var far: PossessedEnemy = lab.foes[0]
@@ -113,6 +168,7 @@ func _run() -> void:
 	gun.wait = 1.0
 	stock = EconomyManager.get_amount("ammo")
 	check(actor.request_attack(PlayerController.AttackSource.PLAYER)==PlayerController.AttackResult.UNAVAILABLE and actor.last_armory_result==Armory.PrepareResult.SERVICE and EconomyManager.get_amount("ammo")==stock and actor.attack_action_id==0,"Typed service refusal; no commit")
+	await _check_profiles()
 	ExpeditionManager.squad_manager = null
 	ExpeditionManager.is_expedition_active = false
 	lab.queue_free()

@@ -26,10 +26,48 @@ static func present(actor: PlayerController, outcome: Dictionary, assisted: bool
 	if held != null and held.has_method("kick"):
 		held.call("kick")
 	_flash(effects, muzzle, forward)
+	_draw_paths(effects, muzzle, outcome)
 	AudioManager.play_at("shot", muzzle, -5.0 if assisted else -2.0, 48.0)
 	for impact: Dictionary in outcome.impacts:
 		_impact(effects,impact.at,impact.normal,impact.organic)
 	actor.get_tree().create_timer(0.50).timeout.connect(effects.queue_free)
+
+# Short-lived traces use the resolved endpoints, including obstruction hits.
+const TRACE_COLORS := {
+	"air": Color("c2dfe68a"), "industrial": Color("ffac56dc"),
+	"gauss": Color("77e9ffff"), "anomaly": Color("bc8affef"),
+	"fire": Color("ff762e9c"), "lab": Color("b1ec6dac")
+}
+
+static func _draw_paths(parent: Node3D, muzzle: Vector3, outcome: Dictionary) -> void:
+	var family: String = outcome.get("family", "powder")
+	if not TRACE_COLORS.has(family): return
+	var material := _material(TRACE_COLORS[family], true)
+	var width := 0.035
+	var duration := 0.09
+	match family:
+		"industrial": width = 0.085
+		"gauss", "anomaly": width = 0.055
+		"fire":
+			width = 0.34
+			duration = 0.19
+		"lab":
+			width = 0.09
+			duration = 0.15
+	for endpoint: Vector3 in outcome.paths:
+		_trace(parent, muzzle, endpoint, material, width, duration)
+	if not outcome.echo.is_empty():
+		_trace(parent, outcome.echo[0], outcome.echo[1], material, width, duration)
+
+static func _trace(parent: Node3D, start: Vector3, end: Vector3, material: StandardMaterial3D, width: float, duration: float) -> void:
+	var length := start.distance_to(end)
+	if length < 0.05: return
+	var trace := _ball(parent, start.lerp(end, 0.5), Vector3(width, width, length), material)
+	var up := Vector3.RIGHT if absf(start.direction_to(end).y) > 0.99 else Vector3.UP
+	trace.look_at(end, up)
+	var tween := trace.create_tween()
+	tween.tween_property(trace, "scale", Vector3(0.001, 0.001, length), duration)
+	tween.tween_callback(trace.queue_free)
 
 static func _material(color: Color, emission: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

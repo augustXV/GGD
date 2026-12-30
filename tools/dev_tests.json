@@ -103,6 +103,16 @@
       ]
     },
     {
+      "id": "weapon_balance_test",
+      "file": "res://tests/weapon_balance_test.tscn",
+      "groups": ["npc"],
+      "quick": false,
+      "headless": true,
+      "args": [],
+      "timeout": 120,
+      "gpu": []
+    },
+    {
       "id": "fight_core_resolve_test",
       "file": "res://tests/fight_core_resolve_test.tscn",
       "groups": [

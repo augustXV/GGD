@@ -17,6 +17,12 @@ func frames(n: int = 4) -> void:
 func held(actor: PlayerController) -> Node3D:
 	return actor.visual_pivot.get_node_or_null("ActorVisual/HeldWeaponVisual") as Node3D
 
+func palm_contact(rig: Skeleton3D, side: String, inward: float) -> Vector3:
+	var bone := rig.find_bone("Palm." + side)
+	var pose := rig.get_bone_global_pose(bone)
+	var rotation := pose.basis * rig.get_bone_global_rest(bone).basis.inverse()
+	return rig.to_global(pose.origin + rotation * Vector3(inward, -0.061, 0))
+
 func sample(family: String) -> Dictionary:
 	var parts := {}
 	for i in C.SLOTS.size():
@@ -68,6 +74,18 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 	var latest: Dictionary
+	var contact := {"family": "", "error": INF}
+	var rig: Skeleton3D = item.skeleton
+	# Read final skinned transforms before the engine restores the underlying animation.
+	var record := func():
+		# Compare in the same frame, before the next physics tick turns VisualPivot.
+		if item.visible and item.support != null:
+			contact.family = item.grip_family
+			contact.error = maxf(
+				palm_contact(rig, "R", 0.033).distance_to(item.global_position),
+				palm_contact(rig, "L", -0.033).distance_to(item.support.global_position))
+	rig.skeleton_updated.connect(record)
+	var supports := []
 	for family: String in C.FAMILIES:
 		latest = sample(family)
 		check(Armory.assign(latest.id, Armory.owner_name(actor)), "Assign virtual " + family)
@@ -80,6 +98,10 @@ func _run() -> void:
 		check(matches and item.is_visible_in_tree(), "All 11 in-hand visual IDs match " + family)
 		var grip := display.get_node("DisplayGrip") as Node3D
 		check(grip.global_position.distance_to(item.global_position) < 0.001, "Display grip follows animated hand " + family)
+		var support := display.get_node("DisplaySupport") as Node3D
+		check(contact.family == family and contact.error < 0.002, "Both palms contact %s, error %.3f mm" % [family, contact.error * 1000])
+		check(not supports.has(support.position), "Unique support point " + family)
+		supports.append(support.position)
 		var anchor = slots["frame"]
 		await frames(8)
 		check(is_instance_valid(anchor) and display.get("slot_nodes")["frame"] == anchor, "No rebuild per frame " + family)
@@ -98,9 +120,12 @@ func _run() -> void:
 	var display := item.get_node("ArmoryDisplay")
 	check(display.get("slot_nodes")["frame"].get_meta("patched") and display.get("slot_nodes")["stock"] == old, "Field repair refreshes one damaged slot")
 	Armory.tick(actor, 4.0)
+	contact.error = INF
 	item.call("kick")
 	await frames(2)
 	check(item.get("recoil") > 0.0, "Cosmetic recoil triggered")
+	check(contact.error < 0.002, "Both hands track recoil")
+	rig.skeleton_updated.disconnect(record)
 	await capture(actor, "held_armory_player")
 	actor.is_carrying_heavy = true
 	await frames()

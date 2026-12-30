@@ -57,6 +57,7 @@ var _clips: Dictionary = {}
 var _last_clip := ""
 var _action_clip := ""
 var _initial_y: float = 0.0
+var _warden_pose: SkeletonModifier3D
 var _hit_left := 0.0
 
 func react_to_hit() -> void:
@@ -68,7 +69,7 @@ static func person(data: ResidentData, default_warden: bool = false) -> Array:
 	if GameManager.liquidator and data and (data.is_warden or data.default_dialogue_id=="post_conscript"):
 		return ["hazmat",Color("817d56" if data.is_warden else "656e53"),1.79]
 	if default_warden or (data != null and data.is_warden):
-		return ["swat", Color("#727b5a"), 1.79]
+		return ["upravdom", Color.WHITE, 1.80]
 	return ["male_b", Color("#767b6b"), 1.73]
 
 static func mount(body: Node3D, anchor: Node3D, specification: Array, face_velocity: bool = true, offset_y: float = 0.0) -> ActorVisual:
@@ -147,7 +148,13 @@ func _build(packed: PackedScene, tone: Color) -> void:
 		_clips["down"] = _find_clip(["death", "die"])
 		_clips["attack"] = _find_clip(["idle_attack", "punch", "attack", "punch_left", "bite"])
 		_clips["crouch"] = _find_clip(["duck", "crouch"])
+		_clips["crouch_walk"] = _find_clip(["crouchwalk"])
 		_play("idle", true)
+		if model_key == "upravdom" and actor is PlayerController:
+			var held := get_node("HeldWeaponVisual")
+			_warden_pose = preload("res://scripts/visual/warden_pose.gd").new()
+			held.skeleton.add_child(_warden_pose)
+			_warden_pose.setup(actor, held, _animator)
 
 func _apply_skin(mesh_node: MeshInstance3D, tone: Color) -> void:
 	# Preserve authored creature materials; role tinting would bleach purple slime and eye lights.
@@ -156,6 +163,10 @@ func _apply_skin(mesh_node: MeshInstance3D, tone: Color) -> void:
 	for surface in range(mesh_node.mesh.get_surface_count()):
 		var original := mesh_node.get_active_material(surface) as StandardMaterial3D
 		if original == null:
+			continue
+		if model_key == "upravdom":
+			# Keep the painted cloth, brass and glass as authored.
+			is_textured = is_textured or original.albedo_texture != null
 			continue
 		var cache_key := "%d:%s:%s" % [original.get_instance_id(), tone.to_html(), model_key]
 		if _skin_cache.has(cache_key):
@@ -221,6 +232,8 @@ func _play(role: String, looping: bool) -> void:
 	var animation := _animator.get_animation(clip)
 	if animation != null:
 		animation.loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
+	if _warden_pose:
+		_animator.speed_scale = 1.0
 	_animator.play(clip, 0.12)
 	_last_clip = clip
 
@@ -248,6 +261,8 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z) - actor.global_rotation.y, minf(1.0, 10.0 * delta))
 	if not is_instance_valid(_animator):
 		return
+	if _warden_pose:
+		_warden_pose.sync_stride(delta)
 	var ai := actor.get_node_or_null("SquadMateAI")
 	var downed := ai != null and bool(ai.get("is_downed"))
 	if downed:
@@ -259,6 +274,9 @@ func _process(delta: float) -> void:
 		return
 	_action_clip = ""
 	var crouch := bool(actor.get_meta("visual_crouched", false))
+	if crouch and not _clips["crouch"].is_empty() and not _clips["crouch_walk"].is_empty():
+		_play("crouch_walk" if speed > 0.18 else "crouch", true)
+		return
 	scale.y = lerpf(scale.y, 0.70 if crouch else 1.0, minf(1.0, 12.0 * delta))
 	if speed > 4.3:
 		_play("run", true)

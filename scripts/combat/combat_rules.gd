@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Fictional game collision, damage and target rules. Presentation consumes outcomes.
-const PELLETS := 5
+const CATALOG := preload("res://scripts/combat/armory_catalog.gd")
 const MASK := 1 | 2 | 4 | (1<<18)
 const OBSTRUCTION_MASK := 1 | 2
 const VISUAL := preload("res://scripts/combat/shot_effects.gd")
@@ -36,6 +36,14 @@ static func fire_outcome(actor: PlayerController, aim: Vector3, assisted: bool =
 static func contacted_target(outcome: Dictionary) -> bool:
 	return bool(outcome.get("fixture_hit", false)) or not outcome.get("damage", {}).is_empty()
 
+# Remainders go to the center and mirrored pairs, never favoring one side.
+static func ray_damage(total: int, count: int, distance_from_center: int, focus: float) -> int:
+	var reserved := roundi(total * focus)
+	total -= reserved
+	var remainder := total % count
+	var extra := remainder % 2 if distance_from_center == 0 else int(distance_from_center * 2 <= remainder)
+	return floori(float(total) / count) + extra + (reserved if distance_from_center == 0 else 0)
+
 static func resolve_ranged(actor: PlayerController, aim: Vector3, assisted: bool = false, cursor := Vector2.INF) -> Dictionary:
 	var origin := actor.visual_pivot.global_position
 	var forward := aim - origin
@@ -60,32 +68,45 @@ static func resolve_ranged(actor: PlayerController, aim: Vector3, assisted: bool
 	var stats: Dictionary = gun.get("stats",{})
 	var family: String = gun.get("family","powder")
 	var kills := GameManager.kill_count
-	spread *= float(stats.get("spread",1.0)) * (4.0 if family=="fire" else 1.0)
-	if family=="gauss": spread *= 0.12
+	var profile := CATALOG.fire_profile(gun)
+	var rays: int = profile.rays
+	var focus: float = profile.get("focus", 0.0)
+	var center := rays >> 1
+	spread *= float(stats.get("spread", 1.0)) * float(profile.spread)
 	var total := maxi(1, roundi(float(config.shot_damage) * mult))
 	GameManager.emit_noise(actor.global_position, ExpeditionManager.config.shot_noise_radius*float(stats.get("noise",1.0)))
 	var impacts: Array[Dictionary] = []
 	var fixture_hit := false
+	var contact := PlayerController.ShotContact.MISS
 	var space := actor.get_world_3d().direct_space_state
 	var damage: Dictionary = {}
 	var strikes: Array[Vector3] = []
-	for i in PELLETS:
-		var offset := float(i - PELLETS / 2) / float(PELLETS / 2)
+	var paths := PackedVector3Array()
+	var echo := PackedVector3Array()
+	for i in rays:
+		var offset := float(i - center) / maxi(1, center)
 		var direction := forward.rotated(Vector3.UP, deg_to_rad(spread * offset))
 		var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * config.fire_range, MASK, [actor.get_rid()])
 		if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 		var hit := space.intersect_ray(query)
 		if fixture and (hit.is_empty() or origin.distance_squared_to(hit.position)>origin.distance_squared_to(fixture.global_position)):
-			if i==PELLETS/2:
+			if i == center:
+				paths.append(fixture.global_position)
 				fixture.shatter()
 				fixture_hit = true
 				impacts.append({"at": fixture.global_position, "normal": -forward, "organic": false})
 			continue
+		if family != "powder" and (family != "fire" or i % 2 == 0):
+			paths.append(hit.get("position", query.to))
 		if hit.is_empty():
 			continue
 		var where: Vector3 = hit["position"]
 		var normal: Vector3 = hit["normal"]
 		var collider: Object = hit["collider"]
+		if collider is PlayerController or collider is ResidentController:
+			contact = PlayerController.ShotContact.ALLY
+		elif contact == PlayerController.ShotContact.MISS:
+			contact = PlayerController.ShotContact.COVER
 		var distinct := true
 		for previous in strikes:
 			if previous.distance_to(where) < 0.20:
@@ -95,7 +116,8 @@ static func resolve_ranged(actor: PlayerController, aim: Vector3, assisted: bool
 			strikes.push_back(where)
 			impacts.append({"at": where + normal * 0.025, "normal": normal, "organic": collider is CharacterBody3D})
 		if can_damage(actor, collider) and (collider.has_method("take_damage") or collider.has_method("hit_by")):
-			var portion := int(total / PELLETS) + (1 if i < total % PELLETS else 0)
+			var portion := ray_damage(total, rays, absi(i - center), focus)
+			if portion == 0: continue
 			damage[collider] = int(damage.get(collider, 0)) + portion
 	# A single echo may jump to a nearby visible enemy, never through cover.
 	if family=="anomaly" and not damage.is_empty():
@@ -109,6 +131,7 @@ static func resolve_ranged(actor: PlayerController, aim: Vector3, assisted: bool
 				var ray := PhysicsRayQueryParameters3D.create(start,end,MASK,[source.get_rid()])
 				if GameManager.combat_profile_enabled: GameManager.combat_ray_queries += 1
 				if space.intersect_ray(ray).get("collider")==other:
+					echo = PackedVector3Array([start, end])
 					damage[other] = maxi(1,roundi(total*0.4))
 					impacts.append({"at": end, "normal": Vector3.UP, "organic": true})
 					break
@@ -128,7 +151,11 @@ static func resolve_ranged(actor: PlayerController, aim: Vector3, assisted: bool
 		if collider is RigidBody3D and is_instance_valid(collider):
 			collider.apply_central_impulse(forward * 3.0)
 	if not gun.is_empty(): gun.kills += GameManager.kill_count-kills
-	return {"damage": damage, "impacts": impacts, "direction": forward, "fixture_hit": fixture_hit}
+	if not damage.is_empty():
+		contact = PlayerController.ShotContact.TARGET
+	elif fixture_hit:
+		contact = PlayerController.ShotContact.FIXTURE
+	return {"family": family, "paths": paths, "echo": echo, "contact": contact, "damage": damage, "impacts": impacts, "direction": forward, "fixture_hit": fixture_hit}
 
 
 static func resolve_melee(actor: PlayerController) -> Node3D:

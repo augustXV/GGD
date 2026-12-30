@@ -11,6 +11,38 @@ func check(ok: bool, message: String) -> void:
 func wait_frames(n: int) -> void:
 	for i in range(n):
 		await get_tree().physics_frame
+
+func check_run(player: PlayerController, rig: Skeleton3D) -> void:
+	var start := player.global_position
+	player.set_physics_process(false)
+	var feet := [Vector3.ZERO, Vector3.ZERO]
+	var right := rig.find_bone("Foot.R")
+	var left := rig.find_bone("Foot.L")
+	var record := func():
+		feet[0] = rig.to_global(rig.get_bone_global_pose(right).origin)
+		feet[1] = rig.to_global(rig.get_bone_global_pose(left).origin)
+	rig.skeleton_updated.connect(record)
+	for speed: float in [5.0, 8.25]:
+		player.velocity = -player.visual_pivot.global_basis.z * speed
+		var previous := feet.duplicate()
+		var samples := [0, 0]
+		var slip := 0.0
+		for frame in 64:
+			# Replay 60 Hz travel independently of the test machine's render rate.
+			player.global_position += player.velocity / 60.0
+			await get_tree().process_frame
+			for i in 2:
+				if frame > 15 and maxf(feet[i].y, previous[i].y) - start.y < 0.133:
+					var drift: Vector3 = feet[i] - previous[i]
+					slip = maxf(slip, Vector2(drift.x, drift.z).length())
+					samples[i] += 1
+				previous[i] = feet[i]
+		check(samples.min() >= 3 and slip < 0.003, "Run %.2f m/s: contacts %s, max drift %.3f mm" % [speed, samples, slip * 1000])
+	rig.skeleton_updated.disconnect(record)
+	player.global_position = start
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(true)
+
 func _run() -> void:
 	GameManager.current_floor_id = "54321"
 	var main: Node = load("res://scenes/main_test.tscn").instantiate()
@@ -19,7 +51,21 @@ func _run() -> void:
 	await wait_frames(30)
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	var player_skin := player.get_node_or_null("VisualPivot/ActorVisual") as ActorVisual
-	check(player_skin != null and player_skin.model_key == "swat", "Main player uses imported Warden model")
+	check(player_skin != null and player_skin.model_key == "upravdom" and player_skin.is_textured, "Main player uses the painted Superintendent")
+	if player_skin != null:
+		for role in ["idle", "walk", "run", "attack", "down", "crouch", "crouch_walk"]:
+			check(not str(player_skin._clips.get(role, "")).is_empty(), "Superintendent animation: " + role)
+		var weapon := player_skin.get_node_or_null("HeldWeaponVisual")
+		check(weapon != null and weapon.hand >= 0 and weapon.palm_tip >= 0, "Weapon tracks the right palm and knuckle")
+		player.set_crouching(true)
+		await wait_frames(5)
+		check(player_skin._last_clip == "Crouch" and is_equal_approx(player_skin.scale.y, 1.0), "Crouch bends the rig without scaling")
+		Input.action_press("move_forward")
+		await wait_frames(10)
+		Input.action_release("move_forward")
+		check(player_skin._last_clip == "CrouchWalk", "Movement in crouch uses the low gait")
+		player.set_crouching(false)
+		await check_run(player, weapon.skeleton)
 	check(player_skin != null and not player.get_node("MeshInstance3D").visible, "Imported uniform and no old capsule")
 	var residents := get_tree().get_nodes_in_group("residents")
 	var good := 0
@@ -106,6 +152,7 @@ func _run() -> void:
 	await wait_frames(20)
 	var squad := ExpeditionManager.squad_manager
 	var good_squad := 0
+	check(player in squad.members and player.get_node_or_null("VisualPivot/ActorVisual") == player_skin, "The Superintendent keeps his model on expedition")
 	for member: PlayerController in squad.members:
 		var skin := member.get_node_or_null("VisualPivot/ActorVisual") as ActorVisual
 		if skin != null and skin.model_key == VISUAL.person(member.resident_data, member.resident_data == null)[0]:

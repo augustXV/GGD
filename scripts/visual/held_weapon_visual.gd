@@ -8,6 +8,10 @@ var palm_tip := -1
 var recoil := 0.0
 var display: Node3D
 var front: Node3D
+var support: Node3D
+var grip_family := ""
+var two_hand_pose := false
+var handling := Transform3D.IDENTITY
 var drive: Node3D
 var cooler: Node3D
 var drive_home := Vector3.ZERO
@@ -20,7 +24,8 @@ var service_total := 0.0
 var previous_wait := 0.0
 
 func kick() -> void:
-	recoil = 1.0
+	var stats: Dictionary = Armory.weapon(body).get("stats", {}) if is_instance_valid(body) else {}
+	recoil = clampf(float(stats.get("recoil", 1.0)), 0.5, 1.6)
 
 func front_point() -> Vector3:
 	return front.global_position if is_instance_valid(front) else to_global(Vector3(0.0,0.055,-0.595))
@@ -67,6 +72,7 @@ func _refresh_display(gun: Dictionary, compact: bool) -> void:
 	var grip := display.get_node_or_null("DisplayGrip") as Node3D
 	display.position = -grip.position if is_instance_valid(grip) else Vector3.ZERO
 	front = display.get_node_or_null("DisplayFront") as Node3D
+	support = display.get_node_or_null("DisplaySupport") as Node3D
 	var slots: Dictionary = display.get("slot_nodes")
 	drive = slots.get("drive") as Node3D
 	cooler = slots.get("cooler") as Node3D
@@ -76,7 +82,7 @@ func _refresh_display(gun: Dictionary, compact: bool) -> void:
 		cooler_home = cooler.scale
 
 func _process(delta: float) -> void:
-	recoil = move_toward(recoil, 0.0, delta * 7.0)
+	recoil = maxf(0.0, recoil * exp(-12.0 * delta) - delta * 0.5)
 	if not is_instance_valid(body):
 		hide()
 		return
@@ -100,15 +106,6 @@ func _process(delta: float) -> void:
 		if changed_weapon:
 			service_total = 0.0
 			previous_wait = 0.0
-	# Purely cosmetic model follows the animated hand. Gameplay rays remain unchanged.
-	if hand >= 0 and is_instance_valid(skeleton):
-		var palm := skeleton.get_bone_global_pose(hand).origin
-		if palm_tip >= 0:
-			palm = palm.lerp(skeleton.get_bone_global_pose(palm_tip).origin, 0.5)
-		global_position = skeleton.to_global(palm)
-	else:
-		global_position = body.visual_pivot.to_global(Vector3(0.32,0.12,-0.24))
-	global_basis = body.visual_pivot.global_basis.orthonormalized()
 	var family := str(gun.get("family", "powder"))
 	var wait := float(gun.get("wait", 0.0))
 	if wait > previous_wait + 0.01:
@@ -119,9 +116,12 @@ func _process(delta: float) -> void:
 	var jam_pose := wave * 0.018 if gun.get("jam", false) else 0.0
 	var hot_pose := wave * 0.012 if gun.get("hot", false) else 0.0
 	var family_pose := 1.25 if family in ["industrial","gauss"] else (0.75 if family in ["air","lab"] else 1.0)
-	global_position += global_basis.z * recoil * 0.12 * family_pose
-	rotate_object_local(Vector3.RIGHT, recoil * 0.10 * family_pose + service_pose * 0.35 + jam_pose)
-	rotate_object_local(Vector3.FORWARD, service_pose * 0.18 + hot_pose)
+	var pitch := recoil * 0.19 * family_pose + service_pose * 0.35 + jam_pose
+	handling = Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, service_pose * 0.18 + hot_pose), Vector3.BACK * recoil * 0.12 * family_pose)
+	grip_family = family
+	# The Superintendent poses both hands and the prop together after animation.
+	if not two_hand_pose:
+		follow_palm()
 	if is_instance_valid(drive):
 		var animated := drive_home + Vector3.UP * (recoil * 0.012 + service_pose * 0.018)
 		if drive.position != animated:
@@ -130,3 +130,12 @@ func _process(delta: float) -> void:
 		var animated := cooler_home * (1.0 + hot_pose * 1.8)
 		if cooler.scale != animated:
 			cooler.scale = animated
+
+func follow_palm() -> void:
+	var at := body.visual_pivot.to_global(Vector3(0.32,0.12,-0.24))
+	if hand >= 0 and is_instance_valid(skeleton):
+		var palm := skeleton.get_bone_global_pose(hand).origin
+		if palm_tip >= 0:
+			palm = palm.lerp(skeleton.get_bone_global_pose(palm_tip).origin, 0.5)
+		at = skeleton.to_global(palm)
+	global_transform = Transform3D(body.visual_pivot.global_basis.orthonormalized(), at) * handling

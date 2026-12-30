@@ -16,9 +16,18 @@ var _feedback_text := ""
 var _feedback_left := 0.0
 var _feedback_cue_left := 0.0
 var _recovering := false
+var _reticle := Node2D.new()
+var _pulse := 0.0
+var _kick := 0.0
+var _mark := PlayerController.ShotContact.MISS
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_reticle.name = "AimReticle"
+	_reticle.hide()
+	add_child(_reticle)
+	_reticle.draw.connect(_draw_reticle)
+	_reticle.position = _reticle.get_global_mouse_position()
 	EconomyManager.resources_changed.connect(_on_resources_changed)
 	GameManager.game_over.connect(_on_game_over)
 	ExpeditionManager.expedition_started.connect(_on_expedition_started)
@@ -81,6 +90,8 @@ func _bind_player(actor: PlayerController) -> void:
 	if is_instance_valid(player) and player.attack_feedback.is_connected(_show_feedback):
 		player.attack_feedback.disconnect(_show_feedback)
 	player = actor
+	_pulse = 0.0
+	_reticle.hide()
 	_feedback_text = ""
 	_feedback_left = 0.0
 	_recovering = false
@@ -126,7 +137,16 @@ func _show_feedback(result: int, reason: int, contact: bool) -> void:
 		Armory.PrepareResult.ARCHIVE, Armory.PrepareResult.NO_EQUIPMENT: prefix = "Без оружия"
 	match result:
 		PlayerController.AttackResult.RANGED:
-			_feedback_text = "Попадание" if contact else "Мимо цели"
+			_mark = player.last_shot_contact
+			match _mark:
+				PlayerController.ShotContact.TARGET: _feedback_text = "Попадание"
+				PlayerController.ShotContact.FIXTURE: _feedback_text = "Светильник разбит"
+				PlayerController.ShotContact.ALLY: _feedback_text = "Свой на линии огня"
+				PlayerController.ShotContact.COVER: _feedback_text = "Препятствие"
+				_: _feedback_text = "Мимо цели"
+			_pulse = 1.0
+			_kick = clampf(float(Armory.weapon(player).get("stats", {}).get("recoil", 1.0)), 0.5, 1.6)
+			_reticle.queue_redraw()
 		PlayerController.AttackResult.MELEE:
 			_feedback_text = ("Ближний бой: контакт" if contact else "Ближний бой: мимо")
 			if not prefix.is_empty(): _feedback_text = prefix + "\n" + _feedback_text
@@ -138,7 +158,39 @@ func _show_feedback(result: int, reason: int, contact: bool) -> void:
 	_feedback_left = 1.15
 	_refresh_weapon()
 
+func _draw_reticle() -> void:
+	var gap := 9.0 + 10.0 * _pulse * _pulse * _kick
+	var ink := Color("14191dec")
+	var tint := Color("ede6cc")
+	var hit := _mark == PlayerController.ShotContact.TARGET
+	if _pulse > 0.0:
+		match _mark:
+			PlayerController.ShotContact.TARGET: tint = Color("ff9368")
+			PlayerController.ShotContact.ALLY: tint = Color("ffc44c")
+			PlayerController.ShotContact.COVER: tint = Color("aab6bd")
+			PlayerController.ShotContact.FIXTURE: tint = Color("81deef")
+	for axis: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		_reticle.draw_line(axis * (gap-1), axis * (gap+6), ink, 4.0, true)
+		_reticle.draw_line(axis * gap, axis * (gap+5), tint, 2.0, true)
+		if hit and _pulse > 0.0:
+			var diagonal := axis.rotated(PI / 4.0)
+			_reticle.draw_line(diagonal * 4, diagonal * 10, Color(tint, _pulse), 2.0, true)
+
+func _update_reticle(delta: float) -> void:
+	if _pulse > 0.0:
+		_pulse = maxf(0.0, _pulse - delta * 4.0)
+		_reticle.queue_redraw()
+	var hovered := get_viewport().gui_get_hovered_control()
+	_reticle.visible = is_instance_valid(player) and player.can_player_input() \
+		and not player.has_meta("archive_unarmed") and not Armory.weapon(player).is_empty() \
+		and (hovered == null or hovered.mouse_filter != Control.MOUSE_FILTER_STOP)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_reticle.position = get_final_transform().affine_inverse() * event.position
+
 func _process(delta: float) -> void:
+	_update_reticle(delta)
 	if get_tree().paused: return
 	_feedback_cue_left = maxf(0.0, _feedback_cue_left-delta)
 	_feedback_left = maxf(0.0, _feedback_left-delta)
@@ -169,6 +221,8 @@ func _refresh_weapon() -> void:
 			_feedback_text = "Готово"
 			_feedback_left = 0.85
 		_recovering = recovering
+		if Armory.C.fire_profile(gun).automatic:
+			state = "АВТО · " + state
 		ammo_lbl.text = "%s  %d/%d\n%s" % [s.calibre, mini(reserve, s.capacity-gun.used), reserve, state]
 	if _feedback_left > 0.0 and not _feedback_text.is_empty():
 		ammo_lbl.text += "\n" + _feedback_text

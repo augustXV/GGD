@@ -35,15 +35,23 @@ var is_carrying_heavy: bool = false:
 	set(value):
 		is_carrying_heavy = value
 		set_collision_mask_value(7,value)
-var is_input_locked: bool = false
+var is_input_locked: bool = false:
+	set(value):
+		is_input_locked = value
+		if value:
+			_auto_weapon_id = 0
 
 var _collision_shape: CollisionShape3D = null
 var _standing_height: float = 1.8
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _current_target: Node = null
+var _auto_weapon_id := 0
+var _auto_cursor := Vector2.ZERO
 var _attack_cooldown: float = 0.0
 var _attack_committing: bool = false
+enum ShotContact { MISS, COVER, ALLY, FIXTURE, TARGET }
+var last_shot_contact := ShotContact.MISS
 var attack_action_id: int = 0
 var last_attack_result: AttackResult = AttackResult.READY
 var last_armory_result: int = -1
@@ -130,6 +138,31 @@ func can_player_input() -> bool:
 	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
 	return ai == null or (ai.is_leader and not ai.is_downed)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_auto_weapon_id = 0
+
+func _input(event: InputEvent) -> void:
+	# Release must work even when a UI control consumes the mouse event.
+	if _auto_weapon_id == 0: return
+	if event is InputEventMouseMotion:
+		_auto_cursor = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_auto_weapon_id = 0
+
+func _continue_fire() -> void:
+	var gun := Armory.weapon(self)
+	var hovered := get_viewport().gui_get_hovered_control()
+	if not can_player_input() or is_carrying_heavy or gun.get("id", 0) != _auto_weapon_id \
+			or (hovered != null and hovered.mouse_filter == Control.MOUSE_FILTER_STOP) \
+			or has_meta("archive_unarmed") or Armory.ready_rounds(self) <= 0 \
+			or gun.stats.min_hp <= 0 or gun.hot or gun.jam or gun.wait > 0.0:
+		_auto_weapon_id = 0
+		return
+	if _attack_cooldown > 0.0: return
+	if request_attack(AttackSource.PLAYER, Vector3.ZERO, _auto_cursor) != AttackResult.RANGED:
+		_auto_weapon_id = 0
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not can_player_input() or (event is InputEventKey and event.echo):
 		return
@@ -159,11 +192,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		_current_target.interact(self)
 	elif event.is_action_pressed("attack"):
 		get_viewport().set_input_as_handled()
-		_try_attack()
+		if event is InputEventMouseButton:
+			_auto_weapon_id = 0
+			var gun := Armory.weapon(self)
+			var result := request_attack(AttackSource.PLAYER, Vector3.ZERO, event.position)
+			if event.button_index == MOUSE_BUTTON_LEFT and result in [AttackResult.RANGED, AttackResult.COOLDOWN] \
+					and Armory.C.fire_profile(gun).automatic and can_player_input():
+				_auto_weapon_id = gun.id
+				_auto_cursor = event.position
+		else:
+			_try_attack()
 
 func _physics_process(delta: float) -> void:
 	Armory.tick(self,delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if _auto_weapon_id != 0:
+		_continue_fire()
 	if _is_dead or DialogueManager.is_dialogue_active or camera_rig == null or GameManager.is_game_over:
 		is_sprinting = false
 		velocity.x = 0.0
@@ -385,7 +429,7 @@ func attack_block_reason(source: AttackSource) -> AttackResult:
 		return AttackResult.COOLDOWN
 	return AttackResult.READY
 
-func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO) -> AttackResult:
+func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO, cursor := Vector2.INF) -> AttackResult:
 	var reason := attack_block_reason(source)
 	if reason != AttackResult.READY:
 		if source == AttackSource.PLAYER and reason == AttackResult.BLOCKED:
@@ -397,6 +441,7 @@ func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO) -> Attack
 			return AttackResult.INVALID_AIM
 		if absf(aim.y-visual_pivot.global_position.y)>2.0 or not preload("res://scripts/combat/combat_rules.gd").clear_path(self,aim):
 			return AttackResult.OBSTRUCTED
+	var manual_dir := _cursor_direction(cursor) if not assisted and cursor.is_finite() else Vector3.ZERO
 	# Armory emits synchronous resource/status signals. Reserve the actor before
 	# calling it, so a listener cannot re-enter and execute the same action twice.
 	_attack_committing = true
@@ -410,7 +455,7 @@ func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO) -> Attack
 			var rules := preload("res://scripts/combat/combat_rules.gd")
 			contact = rules.contacted_target(rules.fire_outcome(self, aim, true))
 		else:
-			contact = _fire_shot()
+			contact = _fire_shot(manual_dir, cursor)
 		result = AttackResult.RANGED
 	# Existing player fallback is retained pending owner decision in the plan.
 	elif not assisted and (Armory.ready_rounds(self)<=0 or has_meta("archive_unarmed") or Armory.weapon(self).get("stats",{}).get("min_hp",100)<=0):
@@ -427,14 +472,18 @@ func request_attack(source: AttackSource, aim: Vector3 = Vector3.ZERO) -> Attack
 func _try_attack() -> AttackResult:
 	return request_attack(AttackSource.PLAYER)
 
-func _fire_shot() -> bool:
+func _fire_shot(direction := Vector3.ZERO, cursor := Vector2.INF) -> bool:
+	if not direction.is_zero_approx():
+		visual_pivot.global_rotation.y = atan2(-direction.x, -direction.z)
 	_attack_cooldown = weapon_config.fire_cooldown
 	var forward: Vector3 = -visual_pivot.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	velocity -= forward * 0.65 * float(Armory.weapon(self).get("stats",{}).get("recoil",1.0))
 	var rules := preload("res://scripts/combat/combat_rules.gd")
-	return rules.contacted_target(rules.fire_outcome(self, visual_pivot.global_position + forward * weapon_config.fire_range))
+	var outcome := rules.fire_outcome(self, visual_pivot.global_position + forward * weapon_config.fire_range, false, cursor)
+	last_shot_contact = outcome.get("contact", ShotContact.MISS)
+	return rules.contacted_target(outcome)
 
 func _melee_strike() -> bool:
 	var skin := visual_pivot.get_node_or_null("ActorVisual")
@@ -509,22 +558,24 @@ func _handle_movement(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
 		velocity.z = move_toward(velocity.z, 0.0, friction * delta)
 
-func _handle_aim_rotation(delta: float) -> void:
-	var camera: Camera3D = camera_rig.get_active_camera()
+func _cursor_direction(mouse_pos: Vector2) -> Vector3:
+	var camera := camera_rig.get_active_camera() if camera_rig else null
 	if camera == null:
-		return
-	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
-	var ray_origin: Vector3 = camera.project_ray_origin(mouse_pos)
-	var ray_dir: Vector3 = camera.project_ray_normal(mouse_pos)
-	var aim_plane: Plane = Plane(Vector3.UP, visual_pivot.global_position.y)
-	var hit_point: Variant = aim_plane.intersects_ray(ray_origin, ray_dir)
-	if hit_point != null:
-		var look_target: Vector3 = hit_point as Vector3
-		var direction: Vector3 = (look_target - visual_pivot.global_position)
-		direction.y = 0.0
-		if direction.length_squared() > 0.001:
-			var target_angle: float = atan2(-direction.x, -direction.z)
-			visual_pivot.rotation.y = lerp_angle(visual_pivot.rotation.y, target_angle, config.rotation_speed * delta)
+		return Vector3.ZERO
+	var origin := visual_pivot.global_position
+	var point: Variant = Plane(Vector3.UP, origin.y).intersects_ray(
+		camera.project_ray_origin(mouse_pos), camera.project_ray_normal(mouse_pos))
+	if point == null:
+		return Vector3.ZERO
+	var direction: Vector3 = point - origin
+	direction.y = 0.0
+	return direction.normalized() if direction.length_squared() > 0.001 else Vector3.ZERO
+
+func _handle_aim_rotation(delta: float) -> void:
+	var direction := _cursor_direction(get_viewport().get_mouse_position())
+	if not direction.is_zero_approx():
+		var target := atan2(-direction.x, -direction.z)
+		visual_pivot.global_rotation.y = lerp_angle(visual_pivot.global_rotation.y, target, minf(config.rotation_speed * delta, 1.0))
 
 func _on_interactable_entered(node: Node3D) -> void:
 	if ExpeditionManager.is_expedition_active:

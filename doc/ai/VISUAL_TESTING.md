@@ -11,6 +11,17 @@
 
 В [пресете оранжереи](../../scripts/dev_greenhouse.gd) выбраны GREENHOUSE, Deep и сид 78533. Нажми **Create / reset expedition**. Проверь строку планировщика. WASD перемещает персонажа, SPACE у выходного лифта возвращает на базу. Для другой раскладки попробуй 54001 и 54006.
 
+## Управдом
+
+[PlayerController](../../scripts/player/player_controller.gd) создаёт визуал в `VisualPivot`. [ActorVisual.person](../../scripts/visual/actor_visual.gd) выбирает [upravdom.glb](../../assets/characters/upravdom.glb) для игрока без данных и Управдома без именного профиля. Именные профили имеют приоритет. Жора использует `warden.glb`, Громов — `swat.glb`.
+
+- Рост 1,80 м, модель смотрит по +Z до разворота в `ActorVisual`. Сохраняй исходные материалы и [атлас](../../assets/characters/upravdom_Upravdom_Albedo.png).
+- [WardenPose](../../scripts/visual/warden_pose.gd) корректирует позу после клипа только у Управдома. Для каждого семейства из [каталога](../../scripts/combat/armory_catalog.gd) задай в `GRIPS` смещение от центра плеч, точку левой руки на модели и углы в градусах. Кисти следуют за `DisplayGrip` и `DisplaySupport` с учётом отдачи [HeldWeaponVisual](../../scripts/visual/held_weapon_visual.gd). При замене рига сохрани обе цепочки рук, `Palm`, `Fingers`, `Tips` и ноги с `Foot` для сторон .R и .L.
+- Для `Run` скорость клипа зависит от фактического горизонтального перемещения. `STRIDE` задаёт путь за полный цикл, `STANCE` — долю цикла на опоре. Позиция и поворот опорной стопы фиксируются в мировых координатах. Тест измеряет смещение обеих стоп при 5 и 8,25 м/с.
+- Клипы `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Crouch`, `CrouchWalk`. При наличии обоих клипов приседа контроллер переключает их по скорости и сохраняет масштаб тела.
+- После импорта запусти `.\tools\run_dev_tests.ps1 -Subsystem npc -Test actor_visual_test`. Для кадров базы и вылазки открой [actor_visual_test.tscn](../../tests/actor_visual_test.tscn) и нажми F6. При ручном запуске кадры сохраняются в `.godot/characters_base_preview.png` и `.godot/characters_raid_preview.png`.
+- Для проверки обеих ладоней и смены оружия запусти `.\tools\run_dev_tests.ps1 -Subsystem graphics -Test held_armory_visual_test`. Для кадров отряда используй F6 в [held_armory_visual_test.tscn](../../tests/held_armory_visual_test.tscn). Сравнивай контакты в сигнале `skeleton_updated`, пока видна итоговая поза.
+
 ## Воспроизводимый кадр
 
 - Для сравнения сохрани профиль, сид, режим дня, планировщик, ячейку комнаты, локальную позицию, угол, зум, разрешение и состояние щитка. Повтори при тех же настройках. Обзорные кадры подписывай отдельно.

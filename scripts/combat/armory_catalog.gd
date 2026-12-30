@@ -9,13 +9,28 @@ const MAKERS := ["ЖЭК","Артель","Корпус Ликвидации","Н
 # All calibres and interfaces are fictional gameplay tags.
 const FAMILIES := {
 	"powder":["Пороховое","Дежурный",2,35,18.0,0.35,6,8.0,"Ж-1","Ж-2","ammo"],
-	"air":["Пневматическое","Сквозняк",2,23,13.0,0.29,9,5.0,"В-1","В-2","air"],
-	"industrial":["Промышленное","Клепальщик",3,64,11.0,0.8,4,16.0,"Ц-1","Ц-2","rivet"],
-	"fire":["Огнемётное","Горячий цех",3,20,6.5,0.19,10,15.0,"Т-1","Т-2","mix"],
-	"gauss":["Электромагнитное","Гаусс · Смена",4,120,28.0,1.25,3,44.0,"Э-1","Э-2","cell"],
-	"lab":["НИИ Слизи","Реагент",4,53,15.0,0.48,5,21.0,"Р-1","Р-2","reagent"],
-	"anomaly":["Аномальное","Обратный гудок",5,86,19.0,0.72,4,31.0,"Я-1","Я-2","echo"]
+	"air":["Пневматическое","Сквозняк",2,26,13.0,0.29,9,5.0,"В-1","В-2","air"],
+	"industrial":["Промышленное","Клепальщик",3,70,11.0,0.8,4,16.0,"Ц-1","Ц-2","rivet"],
+	"fire":["Огнемётное","Горячий цех",3,30,6.5,0.19,10,8.0,"Т-1","Т-2","mix"],
+	"gauss":["Электромагнитное","Гаусс · Смена",4,126,28.0,1.50,3,54.0,"Э-1","Э-2","cell"],
+	"lab":["НИИ Слизи","Реагент",4,56,15.0,0.48,5,15.0,"Р-1","Р-2","reagent"],
+	"anomaly":["Аномальное","Обратный гудок",5,86,19.0,0.90,4,31.0,"Я-1","Я-2","echo"]
 }
+# Odd ray counts keep one ray on the cursor. Spread is a half-angle multiplier.
+# focus reserves a fraction of total damage for the aimed ray before sharing the rest.
+const FIRE_PROFILES := {
+	"powder": {"rays": 5, "focus": 0.23, "spread": 1.0, "automatic": false},
+	"air": {"rays": 3, "spread": 0.35, "automatic": true},
+	"industrial": {"rays": 1, "spread": 0.0, "automatic": false},
+	"fire": {"rays": 9, "focus": 0.40, "spread": 4.0, "automatic": true},
+	"gauss": {"rays": 1, "spread": 0.0, "automatic": false},
+	"lab": {"rays": 5, "focus": 0.32, "spread": 1.8, "automatic": false},
+	"anomaly": {"rays": 1, "spread": 0.0, "automatic": false}
+}
+
+static func fire_profile(gun: Dictionary) -> Dictionary:
+	return FIRE_PROFILES.get(gun.get("family", "powder"), FIRE_PROFILES.powder)
+
 const AMMO := {"ammo":"Патроны","air":"Капсулы","rivet":"Штампы","mix":"Огнесмесь","cell":"Ячейки","reagent":"Реагент","echo":"Эхо","heavy":"Крупные патроны"}
 const PLANS := {
 	"archive":["bp_stamp","bp_file"],"vasek":["bp_hammer","bp_impact"],

@@ -6,7 +6,7 @@ const CAMERA := preload("res://scenes/iso_camera.tscn")
 const HUD := preload("res://scenes/hud.tscn")
 const DOOR := preload("res://scenes/interactables/blast_door.tscn")
 const RESIDENTS := [preload("res://data/residents/marina.tres"), preload("res://data/residents/palych.tres")]
-const DEFAULTS := {"seed": 54320, "squad": 3, "enemies": 1, "kind": 0, "scenario": 0, "hp": 100, "ammo": 24, "meds": 6, "contamination": 0, "light": 0, "phase": 0}
+const DEFAULTS := {"seed": 54320, "squad": 3, "enemies": 1, "kind": 0, "scenario": 0, "hp": 100, "ammo": 24, "weapon": 0, "meds": 6, "contamination": 0, "light": 0, "phase": 0}
 var arena: Node3D
 var rig: IsoCameraRig
 var squad: SquadManager
@@ -74,6 +74,10 @@ func _build_panel() -> void:
 	_choice(form, "kind", "Enemy", ["Possessed", "Slimeneek", "Lampovik", "Mixed"])
 	_choice(form, "scenario", "Layout", ["Open room", "Wall / doorway", "Close encounter", "Anomaly"])
 	_number(form, "hp", "Starting HP (%)", 1, 100)
+	var models := []
+	for family in Armory.C.FAMILIES:
+		models.append("Самопал" if family == "powder" else Armory.C.FAMILIES[family][1])
+	_choice(form, "weapon", "Leader weapon", models)
 	_number(form, "ammo", "Ammo", 0, 30)
 	_number(form, "meds", "Chemistry / meds", 0, 30)
 	_number(form, "contamination", "Contamination", 0, 100)
@@ -185,7 +189,8 @@ func _process(delta: float) -> void:
 	if shots != _last_shots:
 		_record("shots", "%d (+%d)" % [shots, shots - _last_shots])
 		_last_shots = shots
-	var ammo := EconomyManager.get_amount("ammo")
+	var leader := squad.get_active_leader()
+	var ammo := Armory.ready_rounds(leader) if is_instance_valid(leader) else 0
 	if ammo != _last_ammo:
 		_record("ammo", str(ammo))
 		_last_ammo = ammo
@@ -326,6 +331,14 @@ func rebuild(preset: Dictionary) -> bool:
 		person.set_flashlight_enabled(options.light != 2)
 		person.hp_changed.connect(func(hp: int, _max_hp: int): _record("HP", "%d: %d" % [i+1,hp]))
 		person.contamination_changed.connect(func(value: int): _record("contamination", "%d: %d" % [i+1,value]))
+		if i == 0 and options.weapon > 0 and options.weapon < Armory.C.FAMILIES.size():
+			var family: String = Armory.C.FAMILIES.keys()[options.weapon]
+			var pieces := {}
+			for slot in Armory.C.SLOTS:
+				pieces[slot] = Armory.make_part(family + "_" + slot + "_0")
+			var gun := Armory._assemble(family, pieces, Armory.C.FAMILIES[family][1], "Fight lab")
+			Armory.assign(gun.id, Armory.owner_name(person))
+			Armory.ammo[gun.stats.ammo] = int(options.ammo)
 		Armory.deploy(person)
 		members.append(person)
 	for a: PlayerController in members:
