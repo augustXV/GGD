@@ -37,7 +37,7 @@ func capture(actor: PlayerController, filename: String) -> void:
 	camera.make_current()
 	await frames(6)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/" + filename + ".png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/" + filename + ".png"))
 	if is_instance_valid(old):
 		old.make_current()
 	camera.queue_free()

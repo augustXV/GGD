@@ -162,8 +162,10 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 func _model(parent: Node3D, key: String, pos: Vector3, size: Vector3, color: Color) -> void:
 	var prop := preload("res://scripts/visual/prop_visual.gd")
 	var front := Vector3.ZERO
-	if key in ["custom_counter","retro_sink","bunker_bookshelf","retro_tv"]:
+	if key in ["custom_counter","retro_sink","bunker_bookshelf"]:
 		front = Vector3.LEFT
+	elif key in ["retro_tv","bunker_footlocker"]:
+		front = Vector3.RIGHT
 	elif key=="retro_closet":
 		front = Vector3.FORWARD
 	var visual := prop.mount(parent,key,pos,size) if front==Vector3.ZERO else prop.facing(parent,key,pos,size,front)
@@ -250,10 +252,16 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 		_v(flat,third,back,10,back+1.55 if route != "standard" else -1,wall)
 		_h(flat,back,third,width,-1 if route == "walkthrough" else office_door,wall)
 		_surface(flat,"Кабинет",Rect2(third,back,width-third,10-back),"parquet")
-		ITEMS.make(flat,"desk",Vector3(third + 1.4,0,9.3), address + "/desk",memory, wear)
+		var desk := ITEMS.make(flat,"desk",Vector3(third + 1.4,0,9.3), address + "/desk",memory, wear)
+		if desk:
+			var top := ITEMS.SIZES.desk.y*0.5
+			DRESSING.prop(desk,"bunker_papers",Vector3(-0.2,top+0.02,-0.05),Vector3(0.52,0.04,0.35),-0.13)
+			if event!=2:
+				DRESSING.prop(desk,"bunker_lamp",Vector3(0.57,top+0.21,0.19),Vector3(0.25,0.42,0.26))
 		_model(flat,"bunker_bookshelf",Vector3(edge-0.52,1.02,8.4),Vector3(0.76,2.04,2.1),P.WOOD)
 		P.solid(flat,Vector3(edge-0.52,1.02,8.4),Vector3(0.76,2.04,2.1))
-		_model(flat,"bunker_papers",Vector3(third+2.5,0.07,8.7),Vector3(0.61,0.1,0.48),P.IVORY)
+		if event==2:
+			_model(flat,"bunker_papers",Vector3(third+2.5,0.07,8.7),Vector3(0.61,0.1,0.48),P.IVORY)
 		if event != 2:
 			FIND.place(flat,Vector3(edge-1.48,0.04,9.26),"ammo" if event in [3,6] else "parts",address+"/office",memory)
 		width = third
@@ -269,12 +277,24 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	if event in [0,5]:
 		ITEMS.make(flat,"radio",Vector3(1.81,0,9.55),address+"/radio",memory,wear)
 	_model(flat, "custom_bathtub", Vector3(0.53,0.31,1.24),Vector3(0.83,0.62,1.77),P.IVORY)
+	var toilet := Vector3(1.59,0.46,0.55)
+	_model(flat,"retro_toilet",toilet,Vector3(0.56,0.92,0.81),P.IVORY)
+	P.solid(flat,toilet,Vector3(0.56,0.92,0.81))
+	if wet>3.5:
+		var washer := Vector3(wet-0.68,0.49,0.57)
+		_model(flat,"custom_washer",washer,Vector3(0.93,0.98,0.83),P.IVORY)
+		P.solid(flat,washer,Vector3(0.93,0.98,0.83))
+		DRESSING.prop(flat,"dining_basin",washer+Vector3.UP*0.61,Vector3(0.58,0.24,0.52))
 	for pipe in [0.29,0.53]:
 		P.part(flat,Vector3(pipe,1.2,2.56),Vector3(0.11,2.4,0.11),P.STEEL)
 	_model(flat, "custom_counter", Vector3(edge-0.5,0.48,1.4),Vector3(0.81,0.96,2.53),P.WOOD)
 	_model(flat, "retro_sink", Vector3(edge-0.5,0.97,0.91),Vector3(0.55,0.16,0.77),P.STEEL)
 	_model(flat, "dining_samovar", Vector3(edge-0.5,1.07,2.1),Vector3(0.24,0.25,0.24),P.IVORY)
 	_model(flat, "bunker_cot", Vector3(0.78,0.39,8.42),Vector3(1.18,0.78,2.32),P.WOOD)
+	var fabric: Color = [Color("83453c"),Color("516c61"),Color("4a5e73")][decor.randi_range(0,2)]
+	var length := 1.42 if event in [0,5] else 0.79
+	P.part(flat,Vector3(0.78,0.82,7.36+length/2),Vector3(1.14,0.08,length),fabric)
+	P.part(flat,Vector3(0.78,0.87,7.24+length),Vector3(1.14,0.025,0.11),P.IVORY)
 	_model(flat,"retro_pillow",Vector3(0.78,0.86,9.12),Vector3(0.8,0.16,0.44),P.IVORY)
 	_model(flat,"bunker_bucket",Vector3(0.53,0.84,0.39),Vector3(0.34,0.38,0.34),P.STEEL)
 	if event != 2:
@@ -283,19 +303,28 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 		_model(flat,"retro_oven",Vector3(edge-3.33,0.5,0.65),Vector3(0.98,1.0,1.02),P.IVORY)
 		P.solid(flat,Vector3(edge-3.33,0.5,0.65),Vector3(0.98,1.0,1.02))
 		_model(flat,"dining_pot",Vector3(edge-3.33,1.14,0.65),Vector3(0.45,0.28,0.42),P.STEEL)
-		_model(flat,"retro_tv",Vector3(width-0.7,0.39,7.06),Vector3(0.95,0.78,0.69),P.WOOD)
+	# Keep the far side clear for the through-door to the study.
+	var stand := Vector3(divider+0.5,0.32,7.63)
+	_model(flat,"bunker_footlocker",stand,Vector3(0.72,0.64,1.32),P.WOOD)
+	P.solid(flat,stand,Vector3(0.72,0.64,1.32))
+	if event==2:
+		DRESSING.prop(flat,"bunker_papers",stand+Vector3.UP*0.34,Vector3(0.34,0.04,0.46),0.18)
+	else:
+		_model(flat,"retro_tv",stand+Vector3.UP*0.67,Vector3(0.58,0.7,0.94),P.WOOD)
 	var rug := Vector3((divider+width)*0.5,0.036,7.51)
-	P.part(flat,rug,Vector3(2.55,0.022,1.69),Color("773936"))
+	P.part(flat,rug,Vector3(2.55,0.022,1.69),fabric)
 	P.part(flat,rug+Vector3.UP*0.017,Vector3(2.28,0.014,1.42),Color("c5915a"))
-	P.part(flat,rug+Vector3.UP*0.03,Vector3(2.14,0.014,1.28),Color("784034"))
+	P.part(flat,rug+Vector3.UP*0.03,Vector3(2.14,0.014,1.28),fabric.darkened(0.1))
 	for i in 5:
 		P.part(flat,rug+Vector3((i-2)*0.39,0.045,0),Vector3(0.22,0.012,0.22),P.IVORY).rotation.y = PI/4
 	var item := "sofa" if rng.randf() < 0.6 else "armchair"
 	ITEMS.make(flat,item,Vector3((divider+width)*0.5,0,9.28),address+"/seat",memory,wear)
-	ITEMS.make(flat,"stool",Vector3(kitchen + 0.55,0,cross - 0.5),address+"/stool",memory,wear)
+	ITEMS.make(flat,"stool",Vector3(kitchen + (1.0 if edge>12 else 0.55),0,cross - 0.65),address+"/stool",memory,wear)
 	if edge > 12:
 		ITEMS.make(flat,"fridge",Vector3(edge-2.05,0,0.7),address+"/cold",memory,wear)
-		ITEMS.make(flat,"table",Vector3(kitchen+2.0,0,2.29),address+"/table",memory,wear)
+		var table := ITEMS.make(flat,"table",Vector3(kitchen+2.0,0,2.29),address+"/table",memory,wear)
+		if table and event!=2:
+			DRESSING.kitchen(table,Vector3(-0.19,ITEMS.SIZES.table.y*0.5,0),decor)
 	var cabinet := DRAWER.new()
 	cabinet.position = Vector3(divider-0.62,0,9.28)
 	cabinet.configure(memory, address, event)
@@ -324,7 +353,8 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	elif event == 2:
 		P.part(cabinet,Vector3(0,0.15,-0.75),Vector3(0.88,0.18,0.68),P.WOOD).rotation.y = -0.26
 	# Clutter records tell the same incident story without blocking the through-hall.
-	DRESSING.litter(flat,Vector3(2.34,0.04,9.56),"damaged" if wear >= 3 else "home",decor,2 if wear >= 2 else 1)
+	if event!=0:
+		DRESSING.litter(flat,Vector3(2.12,0.04,9.38),"damaged" if wear >= 3 else "home",decor,2 if divider>4.5 else 1)
 	DRESSING.wall_prop(flat,Vector3(0.09,1.88,9.08),Vector3.RIGHT,"bunker_clock",Vector3(0.35,0.35,0.10))
 	DRESSING.wall_prop(flat,Vector3(edge-0.85,1.88,0.09),Vector3.BACK,"retro_kitchen_shelf",Vector3(0.65,0.44,0.25))
 	if event in [0,1,5]:

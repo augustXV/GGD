@@ -27,6 +27,27 @@ func verify_dressing(scope: Node, minimum: int, title: String) -> void:
 		nonblocking = nonblocking and node.find_children("*","CollisionObject3D",true,false).is_empty() and node.find_child("Prop_*",true,false) != null
 	check(count >= minimum and keys.size() >= 5 and nonblocking,"%s: %d GLB details / %d kinds, no extra collision bodies" % [title,count,keys.size()])
 
+func verify_facilities() -> void:
+	var slot := ApartmentSlot.new()
+	add_child(slot)
+	var choices := slot.type_choices()
+	slot.free()
+	for kind in choices:
+		slot = ApartmentSlot.new()
+		slot.facility_size = Vector2(3.1,4.6)
+		add_child(slot)
+		var ok := slot.build(kind,true)
+		var keys := {}
+		for visual in slot.find_children("Prop_*","",true,false):
+			keys[visual.get_meta("prop_key")] = true
+		if kind=="storage":
+			ok = ok and keys.has("bunker_shelf") and keys.has("bunker_carton")
+			for box: CSGBox3D in slot.find_children("*","CSGBox3D",true,false):
+				var bounds: AABB = slot.global_transform.affine_inverse()*box.global_transform*AABB(-box.size/2,box.size)
+				ok = ok and not bounds.intersects(AABB(Vector3(-0.65,0,-2.3),Vector3(1.3,1.8,2.3)))
+		check(ok and keys.size()>=2,"Furnished base room "+kind)
+		slot.free()
+
 func verify_mounts(scope: Node, minimum: int) -> void:
 	var count := 0
 	var anchored := true
@@ -62,7 +83,7 @@ func save_preview(focus: Vector3, heading: Vector3, zoom: float, filename: Strin
 	camera.make_current()
 	await frames(5)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/"+filename+".png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/"+filename+".png"))
 	camera.queue_free()
 
 func _run() -> void:
@@ -190,5 +211,6 @@ func _run() -> void:
 		player.global_position = room.to_global(Vector3(12,0.1,12))
 		await save_preview(room.to_global(Vector3(12,1,15)),Vector3(1,2,-1),13,"clutter_utility_preview")
 		break
+	verify_facilities()
 	print("ROOM DRESSING RESULT: ",failures)
 	get_tree().quit(failures)

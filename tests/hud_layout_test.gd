@@ -30,7 +30,7 @@ func _run() -> void:
 	_check_minimal_hud(hud, widget)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/hud_base_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/hud_base_preview.png"))
 	var roster: Array[ResidentData] = []
 	for resident in get_tree().get_nodes_in_group("residents"):
 		if resident.can_join_expedition() and roster.size() < 2:
@@ -78,7 +78,7 @@ func _run() -> void:
 	_check_minimal_hud(hud, widget)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/hud_raid_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/hud_raid_preview.png"))
 		for i in range(3):
 			var image: Image = widget._card_nodes[i].preview.get_texture().get_image()
 			check(image != null and not image.is_empty() and image.get_pixel(66, 78) != image.get_pixel(0, 0), "Real portrait rendered " + str(i))
@@ -86,7 +86,7 @@ func _run() -> void:
 		await wait_frames(10)
 		_check_minimal_hud(hud, widget)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/hud_800_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/hud_800_preview.png"))
 	ExpeditionManager.evacuate()
 	await wait_frames(8)
 	check(widget._card_nodes[0].card.visible and not widget._card_nodes[1].card.visible, "Return restores single portrait")

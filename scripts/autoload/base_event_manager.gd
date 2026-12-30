@@ -79,10 +79,7 @@ func residents(include_guests: bool = false) -> Array[ResidentController]:
 	return result
 
 func base_floor() -> BuildingFloor:
-	var scene := get_tree().current_scene
-	if scene == null:
-		return null
-	var manager: Node = scene.get_node_or_null("BuildingManager")
+	var manager := ExpeditionManager._find_building_manager()
 	if manager != null:
 		for node: Node in manager.get_children():
 			if node is BuildingFloor and not node is ExpeditionSector:

@@ -16,7 +16,7 @@ func verify(ok: bool, title: String) -> void:
 func capture(title: String) -> void:
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/"+title+".png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/"+title+".png"))
 
 func _ready() -> void:
 	var camera := Camera3D.new()

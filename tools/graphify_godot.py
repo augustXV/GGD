@@ -52,7 +52,10 @@ for path, source in sources.items():
 
 target = out / "graph.json"
 to_json(graph, cluster(graph), str(target), force=True)
-subprocess.run([str(Path(sys.executable).with_name("graphify.exe")), "export", "html",
+cli = Path(sys.executable).with_name("graphify.exe")
+if not cli.exists():
+    cli = Path(sys.executable).parent / "Scripts" / "graphify.exe"
+subprocess.run([str(cli), "export", "html",
                 "--graph", str(target)], cwd=out.parent, check=True)
 print(f"{len(sources)} files, {len(graph)} nodes, {graph.number_of_edges()} links")
 

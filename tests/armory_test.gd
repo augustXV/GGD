@@ -49,7 +49,7 @@ func _run() -> void:
 	ui._family("air")
 	if DisplayServer.get_name()!="headless":
 		for i in 5: await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png("res://.godot/armory_preview.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/armory_preview.png"))
 	ui._tab(2)
 	ui.close()
 	var number: String = ExpeditionManager.get_floor_destinations()[0].floor_number

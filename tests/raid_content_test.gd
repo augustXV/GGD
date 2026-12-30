@@ -66,7 +66,7 @@ func _run() -> void:
 			await frames(45)
 			await RenderingServer.frame_post_draw
 			var filename := "raid_kitchen" if kitchen else "raid_stall"
-			get_viewport().get_texture().get_image().save_png("res://.godot/" + filename + ".png")
+			get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/" + filename + ".png"))
 		var event := InputEventAction.new()
 		event.action = "interact"
 		event.pressed = true

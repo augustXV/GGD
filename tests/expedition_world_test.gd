@@ -141,7 +141,7 @@ func _run() -> void:
 		player.global_position = display_room.to_global(Vector3(12, 0.35, -7))
 		await wait_frames(45)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/expedition_new_room.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/expedition_new_room.png"))
 	manager.evacuate()
 	await wait_frames(15)
 	var next_day := GameManager.current_day + 1
@@ -187,7 +187,7 @@ func _run() -> void:
 		player.global_position = sector._landmark.to_global(Vector3(float(sector._landmark.grid_size.x - 1) * 21.0, 0.4, float(sector._landmark.grid_size.y - 1) * 21.0))
 		await wait_frames(45)
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/expedition_new_landmark.png")
+		get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/expedition_new_landmark.png"))
 	manager.evacuate()
 	await wait_frames(15)
 	check(int(BaseEventManager.request_stock.get("memory_box", 0)) >= 1, "Clue delivered to base")

@@ -36,14 +36,14 @@ const OTHER_SHIFT := {
 	"freeze":"«Ключ от сушилки отогреть в ладонях. Кипятком не лить, замок уже один раз меняли».",
 }
 const THEMES := {
-	"gallery":["dispatch","canteen","beds","guard","sew","sort"],
-	"workshop":["repair","sew","sort","dispatch","canteen"],
-	"storage":["sort","guard","repair","dispatch","beds"],
-	"service":["valves","repair","dispatch","guard","canteen"],
-	"ruins":["beds","clinic","guard","sort","canteen"],
-	"mold":["filter","clinic","beds","sort","guard"],
-	"cold":["freeze","clinic","repair","beds","valves"],
-	"atrium":["dispatch","sort","guard","sew","beds","canteen","repair"],
+	"gallery":["dispatch","canteen","beds"],
+	"workshop":["repair","sew","repair"],
+	"storage":["sort"],
+	"service":["valves","repair","dispatch"],
+	"ruins":["beds","clinic","guard"],
+	"mold":["filter","clinic","filter"],
+	"cold":["freeze","clinic","valves"],
+	"atrium":["dispatch","canteen","guard"],
 }
 const BIOMES := {
 	"BETONVOROT_BIOME":["cast","guard","repair","sort"],
@@ -62,6 +62,22 @@ var reserved: Array[Rect2] = []
 var site: Node3D
 var history: Dictionary
 var address: String
+var areas: Array[Dictionary] = []
+
+# A full work bay costs two places. Rows and wall units share the rest of the room.
+func _add_area(side: Vector2, start: Vector2, end: Vector2, notch: Vector2, kind: String) -> void:
+	var space := Rect2(start,end-start).get_area()-notch.x*notch.y
+	areas.append({"side":side,"start":start,"end":end,"notch":start+notch,"kind":kind,
+		"left":maxi(2,ceili(space/24.0)), "bays":0})
+
+func _area_at(pos: Vector2) -> Dictionary:
+	for area in areas:
+		var p: Vector2 = pos*area.side
+		if p.x<area.start.x or p.y<area.start.y or p.x>area.end.x or p.y>area.end.y:
+			continue
+		if p.x>=area.notch.x or p.y>=area.notch.y:
+			return area
+	return {}
 
 func _reserve(center: Vector2, size: Vector2) -> void:
 	reserved.append(Rect2(center-size/2,size))
@@ -85,9 +101,14 @@ func _obstacles(room: ModularRoom, interior: Node3D, landmark: bool) -> void:
 	for stall: Node3D in interior.get_children():
 		if stall.is_in_group("hall_stalls"):
 			_reserve(Vector2(stall.position.x,stall.position.z),Vector2(12.5,11))
-	for marker in [Vector2(8,-7),Vector2(-9.5,9.5),Vector2(-8,10),Vector2(13.8,10),Vector2(13.8,13)]:
-		_reserve(marker,Vector2(2.8,2.8))
-	_reserve(Vector2(-9,12),Vector2(7,3))
+	_reserve(Vector2(-9.5,9.5),Vector2(2.8,2.8))
+	if room.has_meta("changed_after_samosbor"):
+		_reserve(Vector2(-8,10),Vector2(2.8,2.8))
+		_reserve(Vector2(-9,12),Vector2(7,3))
+	if room.get_meta("room_style") in ["service","cold","mold","storage","ruins"]:
+		_reserve(Vector2(8,-7),Vector2(2.8,2.8))
+	if room.has_meta("incident"):
+		_reserve(Vector2(13.8,13 if room.get_meta("incident")=="Привал смены" else 10),Vector2(2.8,2.8))
 	# Taking a find must not release a new furniture slot on the return visit.
 	for point in [Vector2(-7,-2.8),Vector2(10.5,6.5)]:
 		_reserve(point,Vector2(0.8,0.8))
@@ -117,13 +138,19 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 		reserved.append(corridor)
 	for door: Rect2 in room.get_meta("inner_doors",[]):
 		reserved.append(door)
+	for zone: Dictionary in room.get_meta("inner_zones",[]):
+		_add_area(zone.side,zone.start,Vector2(zone.side_cut,zone.cut),zone.step,zone.activity)
+		if zone.cut<20:
+			_add_area(zone.side,Vector2(zone.start.x,15.25 if zone.corridor else zone.cut),Vector2.ONE*20.7,Vector2.ZERO,"sort")
+		if zone.side_cut<20:
+			_add_area(zone.side,Vector2(zone.side_cut,zone.start.y),Vector2.ONE*20.7,Vector2.ZERO,"sort")
 	var biome: String = room.get_meta("floor_biome","")
 	var kinds: Array = THEMES.get(style,THEMES.gallery)
 	var primary: String = kinds[0]
 	if style in ["gallery","atrium","workshop","ruins"] and rng.randf()<0.4:
 		primary = kinds[1]
-	var support: String = kinds[2]
-	if BIOMES.has(biome):
+	var support: String = kinds[mini(2,kinds.size()-1)]
+	if BIOMES.has(biome) and style!="storage":
 		support = BIOMES[biome][0]
 		if landmark or style in ["gallery","atrium"]:
 			primary = support
@@ -147,7 +174,7 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 	var large := room.grid_size!=Vector2i.ONE
 	var start := rng.randi_range(0,maxi(0,faces.size()-1))
 	faces = faces.slice(start)+faces.slice(0,start)
-	# A wall run has a single function. Fit the staffed end first, then its equipment.
+	# A long exterior wall can serve several different rooms.
 	for wall in partitions+faces:
 		var horizontal := wall.size.x>wall.size.y
 		var tangent := Vector2.RIGHT if horizontal else Vector2.DOWN
@@ -163,28 +190,29 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 		var size := tangent*5.6+normal.abs()*4.2
 		var run := 0
 		var activity := primary if logs==0 or internal or rng.randf()<0.68 else support
-		for zone: Dictionary in room.get_meta("inner_zones",[]):
-			var point: Vector2 = (face+normal*depth)*zone.side
-			if point.x>=zone.start.x and point.y>=zone.start.y:
-				activity = "sort" if point.y>zone.cut or point.x>zone.side_cut else zone.activity
-				break
 		var offset := -half+3.0
 		while offset<=half-3.0:
 			var pos := face+tangent*offset+normal*depth
-			if not _fits(pos,size,wall):
+			var area := _area_at(pos)
+			if (not areas.is_empty() and (area.is_empty() or area.left<3)) or not _fits(pos,size,wall):
 				offset += 0.5
 				continue
 			var special := logs==0 or (large and total>=12 and logs<2)
 			_reserve(pos,size+Vector2.ONE*0.65)
-			_build(interior,pos,atan2(normal.x,normal.y),activity,special,logs,run>0)
+			var secondary := run>0
+			if not area.is_empty():
+				secondary = area.bays>0
+				area.bays += 1
+				area.left -= 2
+			_build(interior,pos,atan2(normal.x,normal.y),area.get("kind",activity),special,logs,secondary)
 			site.set_meta("wall_anchor",face+tangent*offset)
 			if special:
 				logs += 1
 			total += 1
 			run += 1
 			offset += 6.7
-		# Fit shallow storage or seating in the remainder, including narrow alcoves.
-		if internal or run==0:
+		# Partitioned rooms get their shallow fittings after the working rows.
+		if areas.is_empty() and (internal or run==0):
 			var narrow := tangent*2.35+normal.abs()*2.0
 			offset = -half+1.4
 			var fitted := 0
@@ -204,21 +232,20 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 	room.set_meta("worksites",total)
 	var fixtures := 0
 	var find_placed := false
-	for zone: Dictionary in room.get_meta("inner_zones",[]):
-		var end := Vector2(zone.side_cut,zone.cut)
-		var added := _rows(interior,zone,zone.start,end,zone.activity)
-		zone["rows"] = added
+	for area in areas:
+		var added := _rows(interior,area)
+		area.left -= added
 		fixtures += added
-		if added>0 and zone.activity in ["repair","clinic","dispatch","sew","canteen","valves"]:
+		if added>0 and area.kind in ["repair","clinic","dispatch","sew","canteen","valves"]:
 			var light := OmniLight3D.new()
 			light.position = Vector3(0,2.1,0)
-			light.light_color = Color("bddacb") if zone.activity in ["clinic","valves"] else Color("ffd19a")
+			light.light_color = Color("bddacb") if area.kind in ["clinic","valves"] else Color("ffd19a")
 			light.light_energy = 0.94
 			light.omni_range = 6.6
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 22
 			site.add_child(light)
-			if not site.has_meta("compact") and zone.activity not in ["repair","valves","clinic"]:
+			if not site.has_meta("compact") and area.kind not in ["repair","valves","clinic"]:
 				_detail("bunker_lamp",Vector3(0.86,0.83,-0.35),Vector3(0.21,0.39,0.24))
 		if not find_placed and added>0:
 			var drop := site.position+site.basis.z*1.04
@@ -227,10 +254,6 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 				_reserve(center,Vector2(0.7,0.7))
 				FIND.place(interior,drop+Vector3.UP*0.04,STORIES[site.get_meta("activity")][2],address+"/row",history)
 				find_placed = true
-		if zone.cut<20:
-			fixtures += _rows(interior,zone,Vector2(zone.start.x,15.25 if zone.corridor else zone.cut),Vector2.ONE*20.7,"sort")
-		if zone.side_cut<20:
-			fixtures += _rows(interior,zone,Vector2(zone.side_cut,zone.start.y),Vector2.ONE*20.7,"sort")
 	var nests: Array[Dictionary] = []
 	for zone: Dictionary in room.get_meta("inner_zones",[]):
 		# Test the actual furnished room, not a navigation mesh from the previous bake.
@@ -256,15 +279,19 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 	room.set_meta("floor_fixtures",fixtures)
 
 # Parallel rows follow the long dimension of each room, stopping at doors and work areas.
-func _rows(parent: Node3D, zone: Dictionary, start: Vector2, end: Vector2, kind: String) -> int:
+func _rows(parent: Node3D, area: Dictionary) -> int:
+	var start: Vector2 = area.start
+	var end: Vector2 = area.end
+	var kind: String = area.kind
 	var span := end-start
 	var across := span.x>=span.y
 	var along := Vector2.RIGHT if across else Vector2.DOWN
 	var normal := Vector2.DOWN if across else Vector2.RIGHT
 	var length := span.dot(along)
 	var width := span.dot(normal)
-	var rows := maxi(1,floori(width/3.15))
-	var columns := maxi(1,floori(length/3.2))
+	var rows := maxi(1,floori(width/3.65))
+	var columns := maxi(1,floori(length/3.75))
+	var limit := maxi(1,area.left-1)
 	var count := 0
 	var footprint := along*2.25+normal*1.36
 	for row in rows:
@@ -276,30 +303,25 @@ func _rows(parent: Node3D, zone: Dictionary, start: Vector2, end: Vector2, kind:
 					continue
 				if local.dot(along)-start.dot(along)<1.35 or end.dot(along)-local.dot(along)<1.35:
 					continue
-				if local.x<zone.start.x+zone.step.x+footprint.x/2 and local.y<zone.start.y+zone.step.y+footprint.y/2:
+				if local.x<area.notch.x+footprint.x/2 and local.y<area.notch.y+footprint.y/2:
 					continue
-				var pos: Vector2 = local*zone.side
+				var pos: Vector2 = local*area.side
 				if not _fits(pos,footprint,Rect2()):
 					continue
 				_reserve(pos,footprint+Vector2.ONE*0.55)
-				site = Node3D.new()
-				site.name = "Row_"+kind
-				site.position = Vector3(pos.x,0,pos.y)
-				site.rotation.y = (0.0 if across else PI/2)+PI*(row%2)
-				parent.add_child(site)
-				site.add_to_group("room_equipment")
-				site.set_meta("activity",kind)
-				_equipment(kind,count)
+				island(parent,Vector3(pos.x,0,pos.y),(0.0 if across else PI/2)+PI*(row%2),kind,count,false)
 				count += 1
+				if count>=limit:
+					return count
 				break
 	if count==0:
 		# A compact unit can fit between door approaches. Wall fittings follow separately.
 		for i in range(1,int(length)):
 			for j in range(1,int(width)):
 				var local := start+along*i+normal*j
-				if local.x<zone.start.x+zone.step.x+0.6 and local.y<zone.start.y+zone.step.y+0.6:
+				if local.x<area.notch.x+0.6 and local.y<area.notch.y+0.6:
 					continue
-				var pos: Vector2 = local*zone.side
+				var pos: Vector2 = local*area.side
 				var size := Vector2(1.1,1.1)
 				if not _fits(pos,size,Rect2()):
 					continue
@@ -307,43 +329,107 @@ func _rows(parent: Node3D, zone: Dictionary, start: Vector2, end: Vector2, kind:
 				site = Node3D.new()
 				site.name = "Compact_"+kind
 				site.position = Vector3(pos.x,0,pos.y)
-				site.rotation.y = atan2(-zone.side.x,0) if across else (PI if zone.side.y>0 else 0.0)
+				site.rotation.y = atan2(-area.side.x,0) if across else (PI if area.side.y>0 else 0.0)
 				parent.add_child(site)
 				site.add_to_group("room_equipment")
 				site.set_meta("activity",kind)
 				site.set_meta("compact",true)
-				var medical := kind in ["clinic","beds","freeze"]
-				_fixture("bunker_footlocker" if medical else "bunker_crate",0,0,Vector3(1.04,0.68,0.87))
-				_detail("retro_pillow" if medical else ("bunker_toolbox" if kind in ["valves","repair"] else "bunker_carton"),Vector3(0,0.68,0),Vector3(0.73,0.31,0.49),0.08)
+				var tools := {"clinic":"bunker_medkit","beds":"retro_pillow","freeze":"retro_kettle","sort":"bunker_carton",
+					"guard":"bunker_ammo_crate","cast":"custom_debris","filter":"bunker_gas_mask","seed":"dining_basin",
+					"valves":"bunker_valve","repair":"bunker_toolbox","dispatch":"bunker_radio","sew":"custom_sewing","canteen":"dining_teapot"}
+				var desk := kind in ["dispatch","sew","canteen","repair","valves"]
+				_fixture("custom_workbench" if desk else "bunker_footlocker",0,0,Vector3(1.04,0.76,0.87))
+				_detail(tools[kind],Vector3(0,0.76,0),Vector3(0.64,0.35,0.45),0.08)
 				return 1
 	return count
 
+# Standalone islands use the same equipment as enclosed rooms.
+func island(parent: Node3D, at: Vector3, yaw: float, kind: String, index: int, wide: bool) -> void:
+	site = Node3D.new()
+	site.name = "Row_"+kind
+	site.position = at
+	site.rotation.y = yaw
+	parent.add_child(site)
+	site.add_to_group("room_equipment")
+	site.set_meta("activity",kind)
+	if wide:
+		_side_bay(kind,1 if index%2 else -1,false)
+	else:
+		_equipment(kind,index)
+
 func _equipment(kind: String, index: int) -> void:
 	match kind:
-		"sort","guard","cast":
-			_fixture("bunker_shelf" if index%3==0 else "bunker_crate",0,0,Vector3(2.12,1.62 if index%3==0 else 0.83,0.88))
-			if index%3!=0:
-				_detail("bunker_ammo_crate" if kind=="guard" else "bunker_carton",Vector3(-0.42,0.83,0),Vector3(0.78,0.45,0.61),0.08)
-				_detail("bunker_rope",Vector3(0.55,0.83,0),Vector3(0.52,0.13,0.54))
-		"beds","clinic","freeze":
+		"sort":
+			match index%3:
+				0:
+					_fixture("bunker_shelf",0,0,Vector3(2.12,1.91,0.84))
+				1:
+					_fixture("bunker_pallet",0,0,Vector3(1.86,0.16,1.12))
+					P.solid(site,Vector3(0,0.45,0),Vector3(1.7,0.58,0.92))
+					for side in [-1,1]:
+						_detail("bunker_crate",Vector3(side*0.44,0.16,0),Vector3(0.82,0.58,0.92))
+					_detail("bunker_carton",Vector3(-0.43,0.74,0),Vector3(0.74,0.42,0.65),0.05)
+					_detail("bunker_rope",Vector3(0.43,0.74,0),Vector3(0.49,0.13,0.48))
+				2:
+					_fixture("custom_workbench",0,0,Vector3(2.06,0.91,0.97))
+					_detail("bunker_carton",Vector3(-0.5,0.91,0),Vector3(0.74,0.48,0.65))
+					_detail("bunker_papers",Vector3(0.42,0.91,0.14),Vector3(0.48,0.04,0.36),0.14)
+			for side in [-1,1]:
+				P.part(site,Vector3(side*1.1,0.014,0),Vector3(0.05,0.012,1.32),Color("b29450"))
+		"guard","cast":
+			_fixture("bunker_sandbags",-0.45,0,Vector3(1.28,0.83,0.84))
+			_fixture("bunker_ammo_crate" if kind=="guard" else "bunker_crate",0.67,0,Vector3(0.78,0.61,0.85))
+			_detail("bunker_gas_mask" if kind=="guard" else "custom_debris",Vector3(0.67,0.61,0),Vector3(0.49,0.32,0.43))
+		"freeze":
+			_fixture("bunker_cabinet",-0.47,0,Vector3(1.12,1.93,0.87))
+			_fixture("bunker_cylinder",0.57,0,Vector3(0.55,1.41,0.55))
+			P.part(site,Vector3(0,0.016,0),Vector3(2.2,0.016,1.24),Color("8da5a9"))
+			for i in 4:
+				var length := rng.randf_range(0.12,0.41)
+				P.part(site,Vector3(-0.88+i*0.25,1.93-length/2,0.46),Vector3(0.08,length,0.06),Color("c4dcde"))
+		"beds","clinic":
+			if index%3==1:
+				_fixture("bunker_cabinet" if kind=="clinic" else "bunker_footlocker",0,0,Vector3(1.81,1.32 if kind=="clinic" else 0.63,0.79))
+				if kind=="clinic":
+					_detail("bunker_medkit",Vector3(0,1.32,0),Vector3(0.56,0.3,0.35))
+				else:
+					_detail("retro_kettle",Vector3(-0.44,0.63,0),Vector3(0.32,0.32,0.32))
+					_detail("bunker_mug",Vector3(0.05,0.63,0.1),Vector3(0.16,0.17,0.15))
+				return
 			_fixture("bunker_cot",0,0,Vector3(2.19,0.54,1.03))
 			P.part(site,Vector3(-0.31,0.575,0),Vector3(1.44,0.07,1.01),P.IVORY if kind=="clinic" else Color("626854"))
 			_detail("retro_pillow",Vector3(0.76,0.54,0),Vector3(0.47,0.13,0.72),0.13)
-		"filter","seed":
+		"seed":
 			_fixture("custom_planter",0,0,Vector3(2.2,0.72,1.17))
-			for i in 6:
-				P.part(site,Vector3(-0.83+0.33*i,0.85,rng.randf_range(-0.32,0.32)),Vector3(0.22,rng.randf_range(0.35,0.87),0.27),Color("778047") if kind=="seed" else Color("996c50")).rotation.z = rng.randf_range(-0.4,0.4)
+		"filter":
+			for side in [-1,1]:
+				_fixture("bunker_barrel_blue" if side==1 else "bunker_barrel_rust",side*0.55,0,Vector3(0.83,1.21,0.83))
+			P.part(site,Vector3(0,1.28,0),Vector3(1.28,0.15,0.15),P.STEEL)
+			_detail("bunker_valve",Vector3(0,1.35,0),Vector3(0.42,0.21,0.42))
 		"valves","repair":
-			_fixture("custom_pump" if kind=="valves" else "custom_motor",0,0,Vector3(2.1,1.24,1.15))
+			if index%2==0:
+				_fixture("custom_pump" if kind=="valves" else "custom_motor",0,0,Vector3(2.1,1.24,1.15))
+			else:
+				_wall_unit(kind,index)
 			for side: int in [-1,1]:
 				P.part(site,Vector3(0,0.016,side*0.65),Vector3(2.23,0.012,0.06),Color("bd964d"))
 		_:
 			var dining := kind=="canteen"
-			_fixture("retro_table" if dining else "custom_desk",0,-0.2,Vector3(2.1,0.83,0.81))
-			_fixture("bunker_stool",0.38,0.43,Vector3(0.46,0.48,0.46))
+			# One walk-around volume, so the navmesh cannot climb a stool onto the desk.
+			P.solid(site,Vector3(0,0.415,0.025),Vector3(2.1,0.83,1.26))
+			PROP.mount(site,"dining_table_extended" if dining else "custom_desk",Vector3(0,0.415,-0.2),Vector3(2.1,0.83,0.81))
+			_detail("bunker_stool",Vector3(0.38,0,0.43),Vector3(0.46,0.48,0.46))
+			if dining:
+				_detail("bunker_stool",Vector3(-0.58,0,0.43),Vector3(0.46,0.48,0.46))
 			_detail("dining_plate" if dining else "bunker_papers",Vector3(0.41,0.83,-0.18),Vector3(0.42,0.04,0.36),0.12)
-			_detail("dining_pitcher" if dining else "retro_radio",Vector3(-0.58,0.83,-0.16),Vector3(0.4,0.32,0.29))
-			_detail("bunker_mug",Vector3(0.03,0.83,-0.32),Vector3(0.15,0.18,0.16))
+			if kind=="sew":
+				_detail("custom_sewing",Vector3(-0.56,0.83,-0.2),Vector3(0.77,0.48,0.46))
+			elif dining:
+				_detail("dining_plate",Vector3(-0.57,0.83,-0.13),Vector3(0.38,0.04,0.34))
+				_detail("dining_teapot",Vector3(-0.14,0.83,-0.34),Vector3(0.27,0.23,0.24))
+			else:
+				_detail("retro_radio",Vector3(-0.58,0.83,-0.16),Vector3(0.4,0.32,0.29))
+			_detail("bunker_mug",Vector3(0.8,0.83,0.04),Vector3(0.15,0.18,0.16))
 
 func _strip(parent: Node3D, pos: Vector2, yaw: float, kind: String, anchor: Vector2, index: int) -> void:
 	_start_site(parent,pos,yaw,kind)
@@ -367,7 +453,8 @@ func _strip(parent: Node3D, pos: Vector2, yaw: float, kind: String, anchor: Vect
 func _fixture(key: String, x: float, z: float, size: Vector3, yaw := 0.0) -> void:
 	var body := P.solid(site,Vector3(x,size.y/2,z),size)
 	body.rotation.y = yaw
-	PROP.mount(body,key,Vector3.ZERO,size)
+	if PROP.mount(body,key,Vector3.ZERO,size) and key=="bunker_shelf":
+		D.stock_shelf(body,size)
 
 func _detail(key: String, at: Vector3, size: Vector3, yaw := 0.0) -> void:
 	D.prop(site,key,at+Vector3.UP*size.y/2,size,yaw)
@@ -385,7 +472,7 @@ func _build(parent: Node3D, pos: Vector2, yaw: float, kind: String, special: boo
 	_start_site(parent,pos,yaw,kind)
 	var flip := -1 if rng.randf()<0.5 else 1
 	var torn := rng.randf()<0.32
-	if not special and (continuation or rng.randf()<0.64):
+	if not special and (continuation or (areas.is_empty() and rng.randf()<0.64)):
 		_side_bay(kind,flip,torn)
 		return
 	# All templates face +Z. The front strip is reserved for player interaction.
@@ -443,10 +530,7 @@ func _build(parent: Node3D, pos: Vector2, yaw: float, kind: String, special: boo
 			tool = "dining_basin" if kind=="seed" else "bunker_gas_mask"
 			for i in [-1,1]:
 				_fixture("custom_planter" if kind=="seed" else "bunker_barrel_blue",1.93*i,-1,Vector3(1.18,0.82,1.04))
-				for j in 5:
-					_detail("custom_debris",Vector3(1.93*i+rng.randf_range(-0.32,0.32),0.82,-1+rng.randf_range(-0.32,0.32)),Vector3(0.29,0.26,0.27),j)
-					if kind=="seed":
-						P.part(site,Vector3(1.93*i+(j-2)*0.16,1.09,-0.92),Vector3(0.09,0.44,0.12),Color("74743d")).rotation.z = rng.randf_range(-0.6,0.6)
+			_detail("bunker_bucket",Vector3(1.9,0,0.18),Vector3(0.43,0.49,0.43))
 			scraps = "damaged"
 		"valves","repair","cast":
 			var concrete := kind=="cast"
@@ -492,11 +576,9 @@ func _side_bay(kind: String, flip: int, torn: bool) -> void:
 	site.set_meta("side_bay",true)
 	match kind:
 		"canteen","dispatch","sew":
-			_fixture("retro_sofa" if kind!="sew" else "custom_bench",0,-1.18,Vector3(2.8,0.98,1.05))
-			_fixture("retro_shelf",flip*2.02,-0.15,Vector3(1.4,0.88,0.68),-flip*PI/2)
-			_detail("retro_tv" if kind!="sew" else "retro_radio",Vector3(flip*2.02,0.88,-0.15),Vector3(0.56,0.54,0.74),-flip*PI/2)
-			_fixture("dining_chair",-flip*1.83,0.12,Vector3(0.57,0.92,0.57),flip*1.16)
-			_detail("retro_doll" if torn else "retro_pillow",Vector3(-0.66,0.47,-1.03),Vector3(0.49,0.28,0.31),0.25)
+			_equipment(kind,0)
+			_fixture("retro_fridge" if kind=="canteen" else ("retro_closet" if kind=="sew" else "bunker_bookshelf"),flip*1.95,-1.31,Vector3(1.16,1.86,0.76))
+			_fixture("dining_chair" if kind=="canteen" else "bunker_chair",-flip*1.62,-0.23,Vector3(0.57,0.92,0.57),flip*PI/2)
 		"beds","clinic","freeze":
 			for x in [-1.42,1.42]:
 				_fixture("bunker_cot",x,-0.31,Vector3(2.42,0.56,1.04),PI/2)
@@ -515,15 +597,13 @@ func _side_bay(kind: String, flip: int, torn: bool) -> void:
 			if kind=="cast":
 				for i in 6:
 					P.part(site,Vector3(-flip*1.3+i*0.19,0.74,-1.15),Vector3(0.05,1.48,0.06),Color("7d462b"))
-		"seed","filter":
+		"seed":
 			for i in [-1,0,1]:
 				_fixture("custom_planter",i*1.66,-0.48,Vector3(2.47,0.69,1.2),PI/2)
-				for j in 4:
-					var at := Vector3(i*1.66+rng.randf_range(-0.29,0.29),0.69,j*0.53-1.29)
-					if torn and i==0:
-						continue
-					_detail("custom_debris",at,Vector3(0.59,0.34,0.41),rng.randf_range(-1,1))
-					P.part(site,at+Vector3.UP*0.29,Vector3(0.15,rng.randf_range(0.32,0.74),0.19),Color("777540") if kind=="seed" else Color("95866a")).rotation.z = rng.randf_range(-0.54,0.54)
+		"filter":
+			_equipment(kind,0)
+			for side in [-1,1]:
+				_fixture("bunker_cylinder",side*1.82,-1,Vector3(0.58,1.7,0.58))
 		"valves","repair":
 			_fixture("custom_motor" if kind=="repair" else "custom_pump",0,-0.7,Vector3(2.38,1.34,1.65))
 			_fixture("bunker_barrel_steel",flip*1.97,-0.95,Vector3(0.85,1.29,0.85))
@@ -543,7 +623,8 @@ func _side_bay(kind: String, flip: int, torn: bool) -> void:
 				P.solid(site,Vector3(x,0.16+layers*0.24,z),Vector3(1.33,layers*0.48,1.07))
 				for j in layers:
 					_detail("bunker_carton" if i else "bunker_crate",Vector3(x,0.16+j*0.48,z),Vector3(1.33,0.48,1.07),rng.randf_range(-0.09,0.09))
-	D.litter(site,Vector3(-0.81,0.005,1.28),"damaged" if torn else "utility",rng,3)
+	if torn:
+		D.litter(site,Vector3(-0.81,0.005,1.28),"damaged",rng,2)
 
 # Walk both faces of the real panels, including the short returns beside doors.
 # The earlier pass reserved whole corridors. Only this pass may use their edges.
@@ -551,7 +632,6 @@ func _line_walls(room: ModularRoom, interior: Node3D, exterior: Array[Rect2]) ->
 	var counts := {}
 	var total := 0
 	var passage_count := 0
-	var zones: Array = room.get_meta("inner_zones",[])
 	var routes: Array = room.get_meta("inner_corridors",[])
 	for wall in panels+exterior:
 		var horizontal := wall.size.x>wall.size.y
@@ -577,24 +657,14 @@ func _line_walls(room: ModularRoom, interior: Node3D, exterior: Array[Rect2]) ->
 				var passage := route.has_area() or room.has_meta("gallery_axis") and absf(probe.dot(normal))<3.2
 				var key := "hall"+str(wall)+str(side)
 				var kind := "hall"
-				var limit := 3
+				var area := _area_at(probe)
 				if not passage:
-					for zone: Dictionary in zones:
-						var pt: Vector2 = probe*zone.side
-						if pt.x<zone.start.x or pt.y<zone.start.y or (pt.x<zone.start.x+zone.step.x and pt.y<zone.start.y+zone.step.y):
-							continue
-						var annex: bool = pt.x>zone.side_cut or pt.y>zone.cut
-						kind = "sort" if annex else zone.activity
-						key = str(zone.side)+str(annex)
-						var span := Vector2(zone.side_cut,zone.cut)-Vector2(zone.start)
-						limit = 1 if annex else clampi(ceili(span.x*span.y/54.0)-int(zone.rows),1,4)
-						if not annex and zone.rows<=1:
-							limit = maxi(limit,3)
-						break
-					if kind=="hall":
+					if area.is_empty() or area.left<=0:
 						continue
+					kind = area.kind
+					key = str(area.side)+str(area.start)
 				var index := int(counts.get(key,0))
-				if index>=limit:
+				if index>=3:
 					continue
 				var depth := 0.49 if passage else 0.8
 				var center := anchor+normal*(depth*0.5+0.045)
@@ -625,6 +695,7 @@ func _line_walls(room: ModularRoom, interior: Node3D, exterior: Array[Rect2]) ->
 					passage_count += 1
 				else:
 					_wall_unit(kind,index)
+					area.left -= 1
 				counts[key] = index+1
 				total += 1
 				offset += 2.0 if not passage else 2.7
@@ -656,19 +727,18 @@ func _wall_unit(kind: String, index: int) -> void:
 				_detail("bunker_ammo_crate" if kind=="guard" else "bunker_carton",Vector3(0.45,0.74,0),Vector3(0.66,0.44,0.6),0.07)
 			else:
 				_fixture("bunker_shelf",0,0,Vector3(1.89,1.94,0.74))
-				_detail("bunker_carton",Vector3(-0.35,1.94,0),Vector3(0.82,0.38,0.61))
 		"repair","valves","filter","seed":
 			_fixture("custom_workbench",0,0,Vector3(1.91,0.89,0.76))
 			_detail("bunker_toolbox" if kind in ["repair","valves"] else "bunker_bucket",Vector3(-0.44,0.89,0),Vector3(0.65,0.36,0.43))
 			_detail("bunker_rope",Vector3(0.48,0.89,0),Vector3(0.61,0.14,0.5))
-		_:
-			if index%2==0:
-				_fixture("retro_sofa",0,0,Vector3(1.93,0.94,0.79))
-				_detail("retro_pillow",Vector3(-0.54,0.46,0.08),Vector3(0.45,0.22,0.39),0.27)
+		"canteen","dispatch","sew":
+			if index%2==1:
+				_fixture("custom_bench",0,0,Vector3(1.91,0.5,0.66))
 			else:
-				_fixture("retro_shelf",0,0,Vector3(1.8,0.87,0.65))
-				_detail("dining_pitcher" if kind=="canteen" else "retro_tv",Vector3(-0.35,0.87,0),Vector3(0.56,0.55,0.48))
-				_detail("bunker_papers",Vector3(0.48,0.87,0),Vector3(0.42,0.04,0.36),0.17)
+				_fixture("custom_counter" if kind=="canteen" else "custom_desk",0,0,Vector3(1.88,0.87,0.73))
+				var tool: String = {"canteen":"dining_samovar","dispatch":"bunker_radio","sew":"custom_sewing"}[kind]
+				_detail(tool,Vector3(-0.38,0.87,0),Vector3(0.42,0.56,0.38) if kind=="canteen" else Vector3(0.72,0.44,0.39))
+				_detail("dining_plate" if kind=="canteen" else "bunker_papers",Vector3(0.48,0.87,0),Vector3(0.38,0.04,0.34),0.17)
 
 func _passage_unit(index: int) -> void:
 	site.add_to_group("passage_furniture")

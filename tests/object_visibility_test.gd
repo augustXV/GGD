@@ -57,7 +57,7 @@ func render_probe() -> void:
 				if c.r>0.6 and c.g<0.2 and c.b<0.2: pixels+=1
 		print("RENDER carton camera_distance=",camera.global_position.distance_to(point)," red_pixels=",pixels)
 		if pixels>8: count+=1
-		img.save_png("res://.godot/object_visibility_%d.png" % int(camera.global_position.distance_to(point)))
+		img.save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/object_visibility_%d.png" % int(camera.global_position.distance_to(point))))
 	check(count==2,"Same carton actually renders near and far at max zoom")
 	viewport.queue_free()
 

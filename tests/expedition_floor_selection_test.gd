@@ -75,7 +75,7 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("visual"):
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("res://.godot/expedition_floor_menu.png")
+			get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/expedition_floor_menu.png"))
 		get_tree().quit(0 if _failures == 0 else 1)
 		return
 	for i in range(destinations.size()):

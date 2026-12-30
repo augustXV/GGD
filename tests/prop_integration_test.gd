@@ -27,7 +27,7 @@ func capture(center: Vector3, name: String, zoom: float) -> void:
 	camera.make_current()
 	await frames(3)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://.godot/" + name + ".png")
+	get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path("res://.godot/" + name + ".png"))
 	camera.queue_free()
 func _run() -> void:
 	GameManager.current_floor_id = "54321"

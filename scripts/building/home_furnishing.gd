@@ -26,6 +26,9 @@ func _process(_delta: float) -> void:
 
 func _cancel() -> void:
 	if is_instance_valid(preview):
+		var slot := preview.get_parent() as ApartmentSlot
+		if slot:
+			slot.refresh_dressing()
 		preview.queue_free()
 	preview = null
 
@@ -55,6 +58,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_cancel()
 			preview = Node3D.new()
 			slot.add_child(preview)
+			if slot.has_node("Unpacked"):
+				slot.get_node("Unpacked").hide()
 			ITEMS.draw(preview,stock[index])
 			for part: MeshInstance3D in preview.find_children("*", "MeshInstance3D", true, false):
 				part.material_override = tint
@@ -122,6 +127,7 @@ func _manage(slot: ApartmentSlot, key: Key) -> void:
 		KEY_U:
 			ExpeditionManager.furniture_stock.append(data)
 			slot.remove_child(nearest)
+			slot.refresh_dressing()
 			nearest.queue_free()
 			EconomyManager.status_message.emit("Убрано на склад · [J] Расставить")
 		KEY_H:

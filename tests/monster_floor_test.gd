@@ -46,7 +46,7 @@ func _run() -> void:
 				await wait(90)
 				await RenderingServer.frame_post_draw
 				var path := "res://.godot/monster_" + str(row[1]) + ".png"
-				get_viewport().get_texture().get_image().save_png(path)
+				get_viewport().get_texture().get_image().save_png(preload("res://tests/test_artifacts.gd").path(path))
 				actor.set_physics_process(true)
 		ExpeditionManager.evacuate()
 		await wait(10)

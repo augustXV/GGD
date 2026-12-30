@@ -59,3 +59,29 @@ mold_loot = {"meds": 2, "ammo": 2}
 barricade_loot = {"parts": 3, "ammo": 2, "meds": 1}
 player_contamination_hp_threshold = 70
 player_contamination_hp_per_sec = 1.0
+
+standard_room_paths = Array[String]([
+	"res://scenes/expedition/rooms/room_apartments_1x1.tscn",
+	"res://scenes/expedition/rooms/room_atrium_2x2.tscn",
+	"res://scenes/expedition/rooms/room_template_1x1.tscn",
+])
+
+unique_room_paths = Array[String]([])
+
+recruit_data_pool = Array[String]([
+	"res://data/residents/petya.tres",
+	"res://data/residents/zolotov_misha.tres",
+	"res://data/residents/zoya.tres",
+	"res://data/residents/arkasha.tres",
+	"res://data/residents/lifter.tres",
+	"res://data/residents/palych.tres",
+	"res://data/residents/klava.tres",
+	"res://data/residents/narek.tres",
+])
+
+entry_room_path = "res://scenes/expedition/rooms/room_entry_lift.tscn"
+
+nina_data_path = "res://data/residents/zolotova_nina.tres"
+
+base_target_cells = 28
+size_variance = 0.25

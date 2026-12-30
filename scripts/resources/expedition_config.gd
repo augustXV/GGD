@@ -69,3 +69,16 @@ extends Resource
 @export var barricade_loot: Dictionary = {"parts": 3, "ammo": 2, "meds": 1}
 @export var player_contamination_hp_threshold: int = 70
 @export var player_contamination_hp_per_sec: float = 1.0
+
+@export var standard_room_paths: Array[String] = []
+
+@export var unique_room_paths: Array[String] = []
+
+@export var recruit_data_pool: Array[String] = []
+
+@export var entry_room_path: String = "res://scenes/expedition/rooms/room_entry_lift.tscn"
+
+@export var nina_data_path: String = "res://data/residents/zolotova_nina.tres"
+
+@export var base_target_cells: int = 28
+@export var size_variance: float = 0.25

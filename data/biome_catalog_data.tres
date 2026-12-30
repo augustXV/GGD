@@ -1,0 +1,85 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/biome_catalog_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ordinary = ["RESIDENTIAL", "ABANDONED", "OCCUPIED", "INDUSTRIAL", "CONTAMINATED"]
+special = ["BETONVOROT_BIOME", "FROST_CONDENSER_BIOME", "LIFT_SHAFT_BIOME", "SANTEKH_BIOME", "GREENHOUSE", "QUIET_DEN"]
+titles = {
+	"RESIDENTIAL": "Жилой блок", "ABANDONED": "Заброшенный блок", "OCCUPIED": "Обитаемый блок",
+	"INDUSTRIAL": "Технический ярус", "CONTAMINATED": "Заражённый сектор",
+	"BETONVOROT_BIOME": "Бетонворот", "FROST_CONDENSER_BIOME": "Шахтный Мороз",
+	"LIFT_SHAFT_BIOME": "Шахтный Переход", "SANTEKH_BIOME": "Теплотрасса",
+	"GREENHOUSE": "Заброшенная оранжерея", "QUIET_DEN": "Тихий Омут",
+	"DEFAULT": "Неизвестный блок",
+}
+styles = {
+	"RESIDENTIAL": ["apartments", "apartments", "storage", "gallery", "service", "apartments", "workshop"],
+	"ABANDONED": ["apartments", "ruins", "storage", "gallery", "service"],
+	"OCCUPIED": ["apartments", "apartments", "service", "storage", "gallery"],
+	"INDUSTRIAL": ["service", "workshop", "storage", "gallery", "workshop"],
+	"CONTAMINATED": ["ruins", "mold", "mold", "service", "gallery"],
+	"BETONVOROT_BIOME": ["ruins", "service", "ruins", "gallery", "storage"],
+	"FROST_CONDENSER_BIOME": ["service", "workshop", "storage", "gallery", "cold"],
+	"LIFT_SHAFT_BIOME": ["gallery", "service", "workshop", "storage", "gallery"],
+	"SANTEKH_BIOME": ["service", "workshop", "storage", "gallery", "service"],
+	"GREENHOUSE": ["mold", "storage", "ruins", "gallery", "mold"],
+	"QUIET_DEN": ["apartments", "gallery", "storage", "service", "apartments"],
+}
+style_titles = {
+	"apartments": "Жилые квартиры", "storage": "Кладовые", "gallery": "Переход",
+	"service": "Инженерный узел", "workshop": "Мастерская", "ruins": "Разгромленный блок",
+	"mold": "Споровый очаг", "cold": "Обледенелый участок", "atrium": "Общий зал",
+}
+loot = {
+	"apartments": {"food": 3, "meds": 1}, "storage": {"food": 2, "parts": 2},
+	"gallery": {"food": 1, "parts": 1}, "service": {"parts": 3, "fuel": 2},
+	"workshop": {"parts": 4, "ammo": 1}, "ruins": {"parts": 2, "meds": 1},
+	"mold": {"meds": 2, "food": 1}, "cold": {"fuel": 2, "parts": 2},
+	"atrium": {"food": 2, "fuel": 1, "parts": 2},
+}
+neighbors = {
+	"apartments": ["apartments","ruins","storage"],
+	"storage": ["apartments","storage","ruins","workshop","cold"],
+	"ruins": ["apartments","storage","ruins","mold","workshop"],
+	"mold": ["ruins","mold"],
+	"workshop": ["workshop","storage","ruins","cold"],
+	"cold": ["cold","workshop","storage"]
+}
+quiet = ["RESIDENTIAL", "OCCUPIED", "SANTEKH_BIOME", "QUIET_DEN"]
+
+fauna_chances = {
+	"RESIDENTIAL":[4,16,30,36],
+	"OCCUPIED":[2,10,25,24],
+	"ABANDONED":[10,40,40,48],
+	"INDUSTRIAL":[22,34,55,42],
+	"CONTAMINATED":[6,46,16,20],
+	"BETONVOROT_BIOME":[0,12,20,78],
+	"FROST_CONDENSER_BIOME":[8,36,15,14],
+	"LIFT_SHAFT_BIOME":[65,28,35,28],
+	"SANTEKH_BIOME":[10,15,44,35],
+	"GREENHOUSE":[0,18,12,10],
+	"QUIET_DEN":[0,0,14,18],
+}
+
+fauna_styles = {
+	"lift":["service","workshop","gallery"],
+	"lost":["ruins","service","storage","cold","gallery","workshop"],
+	"workers":["storage","workshop","service","gallery"],
+	"woodlouse":["ruins","gallery","service","storage","workshop","apartments"],
+}
+
+require_flats = ["RESIDENTIAL","ABANDONED","OCCUPIED","QUIET_DEN"]
+
+landmark_styles = {"BETONVOROT_BIOME":"ruins","FROST_CONDENSER_BIOME":"cold","LIFT_SHAFT_BIOME":"gallery","SANTEKH_BIOME":"service","GREENHOUSE":"mold","QUIET_DEN":"apartments"}
+
+recruit_chances = {"OCCUPIED":0.80,"RESIDENTIAL":0.40,"ABANDONED":0.40,"DEFAULT":0.18}
+
+patrol_special = {"INDUSTRIAL":["lamp"],"LIFT_SHAFT_BIOME":["lamp"],"SANTEKH_BIOME":["lamp"],"CONTAMINATED":["slime","fused"],"FROST_CONDENSER_BIOME":["slime","fused"],"GREENHOUSE":["mushroom","slime"],"ABANDONED":["fused"],"BETONVOROT_BIOME":["fused"],"RESIDENTIAL":["fused"],"OCCUPIED":["fused"]}
+
+patrol_special_chance = {"RESIDENTIAL":0.45,"OCCUPIED":0.45}
+
+patrol_limits = {"QUIET_DEN":4}
+
+patrol_special_styles = {"lamp":["service","workshop"],"slime":["mold","cold","ruins"],"fused":["gallery","ruins","apartments"],"mushroom":["mold"]}

@@ -10,36 +10,13 @@ const ROOM_LAYOUT := preload("res://scripts/expedition/expedition_room_layout.gd
 const FIELD_ENCOUNTER := preload("res://scripts/expedition/field_encounter.gd")
 const ANOMALY := preload("res://scripts/expedition/anomaly_zone.gd")
 const TECH_PANEL := preload("res://scripts/expedition/tech_panel.gd")
-const ENTRY_ROOM_PATH := "res://scenes/expedition/rooms/room_entry_lift.tscn"
-const STANDARD_ROOM_PATHS: Array[String] = [
-	"res://scenes/expedition/rooms/room_apartments_1x1.tscn",
-	"res://scenes/expedition/rooms/room_atrium_2x2.tscn",
-	"res://scenes/expedition/rooms/room_template_1x1.tscn",
-]
-const UNIQUE_ROOM_PATHS: Array[String] = [
-	"res://scenes/expedition/rooms/room_betonvorot_bath.tscn",
-	"res://scenes/expedition/rooms/room_shatuny_camp.tscn",
-	"res://scenes/expedition/rooms/room_santekh_hub.tscn",
-	"res://scenes/expedition/rooms/room_liquidator_barracks.tscn",
-	"res://scenes/expedition/rooms/room_oppo_09p.tscn",
-]
 
 const LOOT_SCRIPT_PATH := "res://scripts/interactables/loot_container.gd"
 const EXIT_SCRIPT_PATH := "res://scripts/expedition/expedition_exit.gd"
 const ENEMY_SCENE_PATH := "res://scenes/enemy_possessed.tscn"
 const PHYSICAL_ENEMY_SCENE_PATH := "res://scenes/enemy_physics.tscn"
 const RESIDENT_SCENE_PATH := "res://scenes/resident.tscn"
-const RECRUIT_DATA_POOL: Array[String] = [
-	"res://data/residents/petya.tres",
-	"res://data/residents/zolotov_misha.tres",
-	"res://data/residents/zoya.tres",
-	"res://data/residents/arkasha.tres",
-	"res://data/residents/lifter.tres",
-	"res://data/residents/palych.tres",
-	"res://data/residents/klava.tres",
-	"res://data/residents/narek.tres",
-]
-const NINA_DATA_PATH := "res://data/residents/zolotova_nina.tres"
+
 const BACKGROUND_TICK: float = 1.0
 
 var sector_kind: String = "shallow"
@@ -48,6 +25,7 @@ var expedition_config: ExpeditionConfig
 var generator: ExpeditionGenerator = null
 var nav_region: NavigationRegion3D = null
 var generation_stats: Dictionary = {}
+var fill_usec: int = 0
 var floor_memory: Dictionary = {}
 var lighting: Node3D
 var _floor_rng := RandomNumberGenerator.new()
@@ -137,6 +115,7 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	nav_region.add_child(generator)
 
 	generation_stats = generator.generate_floor(biome_id, floor_seed)
+	var fill_start := Time.get_ticks_usec()
 	generation_stats["biome"] = biome_id
 	_mark_community_rooms()
 	_configure_rooms(floor_seed)
@@ -195,6 +174,7 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	lighting = preload("res://scripts/expedition/raid_lighting.gd").new()
 	add_child(lighting)
 	lighting.install(self,floor_seed)
+	fill_usec = Time.get_ticks_usec() - fill_start
 
 func _place_patrols(floor_seed: int) -> void:
 	var sites: Array[ModularRoom] = []
@@ -212,26 +192,16 @@ func _place_patrols(floor_seed: int) -> void:
 		sites[i] = sites[j]
 		sites[j] = swap
 	var limit := 14 if sector_kind == "deep" else (9 if FLOOR_PROFILE.is_quiet(biome_id) else 12)
-	if biome_id == "QUIET_DEN":
-		limit = 4
+	limit = int(FLOOR_PROFILE.DATA.patrol_limits.get(biome_id,limit))
 	var count := mini(sites.size(),mini(limit,expedition_config.max_enemies) - _count_own_enemies())
-	var special_types: Array[String] = []
-	match biome_id:
-		"INDUSTRIAL","LIFT_SHAFT_BIOME","SANTEKH_BIOME":
-			special_types = ["lamp"]
-		"CONTAMINATED","FROST_CONDENSER_BIOME":
-			special_types = ["slime","fused"]
-		"GREENHOUSE":
-			special_types = ["mushroom","slime"]
-		"ABANDONED","BETONVOROT_BIOME":
-			special_types = ["fused"]
-		"RESIDENTIAL","OCCUPIED":
-			if order.randf()<0.45: special_types = ["fused"]
+	var special_types: Array = FLOOR_PROFILE.DATA.patrol_special.get(biome_id, [])
+	if FLOOR_PROFILE.DATA.patrol_special_chance.has(biome_id) and order.randf() >= float(FLOOR_PROFILE.DATA.patrol_special_chance[biome_id]):
+		special_types = []
 	var installed := 0
 	# Replace a small number of ordinary patrols, preserve the existing enemy budget.
 	for kind in special_types:
 		if count-installed <= 4: break
-		var wanted: Array = {"lamp":["service","workshop"],"slime":["mold","cold","ruins"],"fused":["gallery","ruins","apartments"],"mushroom":["mold"]}[kind]
+		var wanted: Array = FLOOR_PROFILE.DATA.patrol_special_styles[kind]
 		var room: ModularRoom
 		for candidate in sites:
 			if candidate.get_meta("room_style","") in wanted:
@@ -323,28 +293,22 @@ func _enable_wall_fade() -> void:
 				SURFACE.attach_wall_shadow(wall, wall.size)
 
 func _configure_generator_pools() -> void:
-	if ResourceLoader.exists(ENTRY_ROOM_PATH):
-		generator.entry_room_scene = load(ENTRY_ROOM_PATH) as PackedScene
-	for path: String in STANDARD_ROOM_PATHS:
+	if ResourceLoader.exists(expedition_config.entry_room_path):
+		generator.entry_room_scene = load(expedition_config.entry_room_path) as PackedScene
+	for path: String in expedition_config.standard_room_paths:
 		if ResourceLoader.exists(path):
 			var packed: PackedScene = load(path) as PackedScene
 			if packed != null:
 				generator.standard_room_scenes.append(packed)
-	for path: String in UNIQUE_ROOM_PATHS:
+	for path: String in expedition_config.unique_room_paths:
 		if ResourceLoader.exists(path):
 			var packed: PackedScene = load(path) as PackedScene
 			if packed != null:
 				generator.unique_faction_room_scenes.append(packed)
 
-	if sector_kind == "shallow":
-		generator.base_target_cells = 28
-		generator.size_variance = 0.25
-	elif sector_kind == "secret":
-		generator.base_target_cells = 28
-		generator.size_variance = 0.25
-	else:
-		generator.base_target_cells = 28
-		generator.size_variance = 0.25
+	generator.base_target_cells = expedition_config.base_target_cells
+	generator.size_variance = expedition_config.size_variance
+
 
 func get_entry_position() -> Vector3:
 	if _entry_room != null:
@@ -491,7 +455,7 @@ func _configure_rooms(floor_seed: int) -> void:
 	if _landmark:
 		rooms.erase(_landmark)
 		rooms.push_front(_landmark)
-	var needs_flats := biome_id in ["RESIDENTIAL","ABANDONED","OCCUPIED","QUIET_DEN"]
+	var needs_flats := biome_id in FLOOR_PROFILE.DATA.require_flats
 	for room: ModularRoom in rooms:
 		var cell: Vector2 = room.get_center_cell()
 		_room_rng.seed = int(hash([floor_seed, cell.x, cell.y]))
@@ -501,13 +465,7 @@ func _configure_rooms(floor_seed: int) -> void:
 		if room.has_meta("community_id"):
 			style = "gallery"
 		if room == _landmark:
-			match biome_id:
-				"BETONVOROT_BIOME": style = "ruins"
-				"FROST_CONDENSER_BIOME": style = "cold"
-				"LIFT_SHAFT_BIOME": style = "gallery"
-				"SANTEKH_BIOME": style = "service"
-				"GREENHOUSE": style = "mold"
-				"QUIET_DEN": style = "apartments"
+			style = str(FLOOR_PROFILE.DATA.landmark_styles.get(biome_id,style))
 		if room != _landmark and not room.has_meta("community_id") and room.grid_size == Vector2i.ONE:
 			if needs_flats and room.get_meta("route_role","") != "arrival":
 				style = "apartments"
@@ -522,10 +480,11 @@ func _configure_rooms(floor_seed: int) -> void:
 					style = "service" if style == "workshop" else "gallery"
 					break
 		room.set_meta("floor_biome", biome_id)
+		if room == _changed_room:
+			room.set_meta("changed_after_samosbor", true)
 		ROOM_LAYOUT.furnish(room, style, _room_rng, room == _landmark, floor_memory)
 		counts[style] = int(counts.get(style, 0)) + 1
 		if room == _changed_room:
-			room.set_meta("changed_after_samosbor", true)
 			ROOM_LAYOUT.alter(room)
 	generation_stats["room_styles"] = counts
 	generation_stats["altered_section"] = str(_changed_room.get_center_cell()) if _changed_room != null else ""
@@ -869,7 +828,7 @@ func _spawn_hidden_recruit(room: ModularRoom) -> void:
 			if existing is ResidentController and existing.data != null:
 				existing_names.append(existing.data.resident_name)
 		var valid_paths: Array[String] = []
-		for path: String in RECRUIT_DATA_POOL:
+		for path: String in expedition_config.recruit_data_pool:
 			if ResourceLoader.exists(path):
 				var data := load(path) as ResidentData
 				if data != null and not existing_names.has(data.resident_name):
@@ -883,8 +842,8 @@ func _spawn_hidden_recruit(room: ModularRoom) -> void:
 	_instantiate_recruit_npc(resident_packed, chosen_path, hide_marker.global_position)
 
 	# Парный спавн Дяди Миши Золотова и Нины Золотовой (считается за одну встречу по ТЗ v19.0)
-	if chosen_path.ends_with("zolotov_misha.tres") and ResourceLoader.exists(NINA_DATA_PATH):
-		_instantiate_recruit_npc(resident_packed, NINA_DATA_PATH, hide_marker.global_position + Vector3(1.4, 0.0, 0.6))
+	if chosen_path.ends_with("zolotov_misha.tres") and ResourceLoader.exists(expedition_config.nina_data_path):
+		_instantiate_recruit_npc(resident_packed, expedition_config.nina_data_path, hide_marker.global_position + Vector3(1.4, 0.0, 0.6))
 
 func _instantiate_recruit_npc(packed: PackedScene, data_path: String, world_pos: Vector3) -> void:
 	var npc: Node3D = packed.instantiate() as Node3D

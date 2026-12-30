@@ -212,6 +212,7 @@ func _build_apartment(origin: Vector3, row: int, profile: Dictionary, rooms: int
 			_fixture(module, Vector3(x + 0.62, 0.41, d - 1.20), Vector3(1.05, 0.82, 2.0), Color(0.41, 0.29, 0.18), "bunker_cot")
 			_fixture(module, Vector3(x + span - 0.42, 0.95, d - 0.35), Vector3(0.67, 1.9, 0.45), Color(0.38, 0.27, 0.17), "retro_closet")
 			DRESSING.prop(module,"retro_pillow",Vector3(_mx(x+0.62),0.89,d-0.49),Vector3(0.74,0.14,0.42))
+			preload("res://scripts/expedition/interior_parts.gd").part(module,Vector3(_mx(x+0.62),0.86,d-1.47),Vector3(1.02,0.08,1.28),Color("596b68") if variant else Color("905e4a"))
 			DRESSING.wall_prop(module,Vector3(_mx(center),1.93,d-0.09),Vector3.FORWARD,"bunker_clock",Vector3(0.33,0.33,0.09))
 		else:
 			var slot := ApartmentSlot.new()
@@ -227,6 +228,17 @@ func _build_apartment(origin: Vector3, row: int, profile: Dictionary, rooms: int
 			slot.position = Vector3(_mx(center), 0, (d + INNER_HALL) * 0.5)
 			_add_slot_shape(slot)
 			module.add_child(slot)
+			# Removable scenery leaves the whole floor available to the player.
+			var unpacked := Node3D.new()
+			unpacked.name = "Unpacked"
+			unpacked.position = Vector3((span/2-0.67)*(-1 if idx%2 else 1),0.016,slot.facility_size.y/2-0.56)
+			slot.add_child(unpacked)
+			DRESSING.prop(unpacked,"bunker_footlocker",Vector3(0,0.27,0),Vector3(0.97,0.54,0.65))
+			if decoration.randf()<0.5:
+				DRESSING.prop(unpacked,"retro_radio",Vector3(0,0.71,0),Vector3(0.54,0.34,0.29),0.0 if row>0 else PI)
+			else:
+				DRESSING.prop(unpacked,"bunker_papers",Vector3(0,0.56,0),Vector3(0.48,0.04,0.32),-0.21)
+			DRESSING.wall_prop(module,Vector3(_mx(center),1.96,d-0.09),Vector3.FORWARD,"bunker_vent",Vector3(0.52,0.34,0.08))
 			if primary == null:
 				primary = slot
 			convertible_index += 1

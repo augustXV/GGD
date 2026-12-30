@@ -1,28 +1,13 @@
 extends RefCounted
 
+const DATA := preload("res://data/biome_catalog_data.tres")
+
 const CREATURE := preload("res://scripts/npc/floor_creature.gd")
 const NEST := preload("res://scripts/expedition/worker_nest.gd")
 const KINDS := ["lift","lost","workers","woodlouse"]
 # One independent roll per floor, in percent. A nest contains two workers.
-const CHANCES := {
-	"RESIDENTIAL":[4,16,30,36],
-	"OCCUPIED":[2,10,25,24],
-	"ABANDONED":[10,40,40,48],
-	"INDUSTRIAL":[22,34,55,42],
-	"CONTAMINATED":[6,46,16,20],
-	"BETONVOROT_BIOME":[0,12,20,78],
-	"FROST_CONDENSER_BIOME":[8,36,15,14],
-	"LIFT_SHAFT_BIOME":[65,28,35,28],
-	"SANTEKH_BIOME":[10,15,44,35],
-	"GREENHOUSE":[0,18,12,10],
-	"QUIET_DEN":[0,0,14,18],
-}
-const STYLES := {
-	"lift":["service","workshop","gallery"],
-	"lost":["ruins","service","storage","cold","gallery","workshop"],
-	"workers":["storage","workshop","service","gallery"],
-	"woodlouse":["ruins","gallery","service","storage","workshop","apartments"],
-}
+static var CHANCES: Dictionary = DATA.fauna_chances
+static var STYLES: Dictionary = DATA.fauna_styles
 
 static func rolls(biome: String, floor_seed: int, archive: bool) -> Array[String]:
 	var rng := RandomNumberGenerator.new()

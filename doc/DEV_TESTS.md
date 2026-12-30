@@ -1,0 +1,68 @@
+# GGD — проверки разработки
+
+## Правило запуска
+
+**Quick — режим по умолчанию.** После обычной правки запускай Quick по затронутой подсистеме. **Full только перед релизом, после крупного межсистемного рефакторинга или по прямому запросу владельца на полную проверку.** Не запускай Full автоматически в конце каждой задачи.
+
+Из PowerShell в корне `D:\test_codex\GGD`:
+
+```powershell
+.\tools\run_dev_tests.ps1 -Subsystem generation
+.\tools\run_dev_tests.ps1 -Subsystem economy
+.\tools\run_dev_tests.ps1 -Subsystem base
+.\tools\run_dev_tests.ps1 -Subsystem npc
+.\tools\run_dev_tests.ps1 -Subsystem ui
+.\tools\run_dev_tests.ps1 -Subsystem graphics
+.\tools\run_dev_tests.ps1                            # Quick, все группы
+.\tools\run_dev_tests.ps1 -Mode Full                 # полная проверка
+.\tools\run_dev_tests.ps1 -Mode Full -Subsystem graphics
+.\tools\run_dev_tests.ps1 -Mode Full -NoGpu           # без GPU, не визуальная приёмка
+.\tools\run_dev_tests.ps1 -Subsystem ui -Test expedition_floor_selection_test
+.\tools\run_dev_tests.ps1 -Mode Full -List            # только список
+```
+
+`-Test` — точный ID из `tools/dev_tests.json`; в Quick можно явно выбрать тест Full, но GPU требует Full. `-Godot 'D:\path\godot_console.exe'` и `-Python 'D:\path\python.exe'` переопределяют найденные программы. Если Godot отсутствует в PATH, runner проверяет `D:\godot\Godot_v4.8-stable_win64_console.exe`; для проверки JSON/TRES используется установленный Python (на текущей машине `D:\python\python.exe`). Устанавливать зависимости для обычных проверок не нужно.
+
+## Результаты и изоляция
+
+После запуска в `.godot/dev-tests/<run-id>/` создаются уникальные `summary.txt`, `summary.json`, `progress.json` и отдельные журналы, профиль и артефакты каждого теста. Это временные результаты, их можно удалять после изучения. Не удаляй рабочий граф, игровые ассеты и три базовых JSON-эталона в `doc/`: `content-data-before.json`, `modular-before-headless.json`, `modular-before-gpu.json`.
+
+Профиль теста изолирован через APPDATA; изображения и WAV, использующие `tests/test_artifacts.gd`, уходят в отдельный каталог. Исторические кадры и прогресс игрока не перезаписываются runner. При таймауте останавливается только процесс конкретного теста и его дочерние процессы.
+
+| Статус | Значение |
+|---|---|
+| PASS | Тест успешен. |
+| PASS_WITH_WARNINGS | Успешен, но предупреждения/известные ошибки освобождения ресурсов сохранены в журнале. |
+| KNOWN_FAILURE | Воспроизведена конкретная ранее известная ошибка; это не успех. |
+| FAIL | Ошибка/падение или неуспешная проверка, включая GDScript/FAIL даже при exit 0 Godot. |
+| TIMEOUT | Тест не завершился в лимит. |
+
+Код runner: **0** — все выполненные проверки успешны; **1** — хотя бы один FAIL, KNOWN_FAILURE или TIMEOUT; **2** — неверная конфигурация/фильтр, отсутствующий инструмент или нет подходящих тестов. В PowerShell код доступен через `$LASTEXITCODE`. Пропущенные GPU проверки явно указаны в отчёте. `tools/dev_tests.json` определяет группы, параметры, таймауты и режимы каждого теста. Новые автоматические тесты регистрируй в этом манифесте; интерактивные галереи и профили не добавляй как регрессии без проверяемого результата и ограниченного времени.
+
+## Где менять проект
+
+| Задача | Путь |
+|---|---|
+| Биомы, комнаты и параметры этажа | `data/biome_catalog_data.tres`, `data/default_expedition_config.tres`, `scripts/resources/biome_catalog_data.gd` |
+| Планирование этажа | `scripts/expedition/expedition_planner.gd` |
+| 3D сборка, модули, сокеты, наполнение | `scripts/expedition/expedition_generator.gd`, `modular_room.gd`, `room_socket.gd` в той же папке, `scenes/expedition/rooms/` |
+| Экономика и база | `data/default_economy_config.tres`, `data/base_room_catalog_data.tres`, `data/base_event_catalog_data.tres`, `scripts/autoload/economy_manager.gd`, `base_event_manager.gd` |
+| NPC и диалоги | `data/residents/`, `data/dialogues.json`, `scripts/npc/` |
+| Интерфейс | `scripts/ui/`, `scenes/ui/` |
+| Валидация данных | `scripts/resources/content_validation.gd`, `tools/check_content_keys.py` |
+| Состав тестов | `tests/`, `tools/dev_tests.json` |
+
+Обычный **F5**: `scenes/main_test.tscn`. Отдельные сцены **F6**: `scenes/dev_sandbox.tscn` — песочница с выбором seed, этажа, биома, состава, ресурсов и события; `scenes/room_preview.tscn` — проверка отдельного модуля, seed и обстановки. Основной запуск не переключается. Из консоли:
+
+```powershell
+& 'D:\godot\Godot_v4.8-stable_win64_console.exe' --path . res://scenes/dev_sandbox.tscn
+& 'D:\godot\Godot_v4.8-stable_win64_console.exe' --path . res://scenes/room_preview.tscn
+```
+
+Граф связей: `.\tools\Graphify.cmd explain expedition_planner.gd`. Обновление установленным Python: `& 'D:\python\python.exe' -X utf8 tools/graphify_godot.py`.
+
+## Последняя техническая приёмка (исторические результаты)
+
+Quick all: 11/12 за 43,05 с (один известный дефект HUD); шесть отдельных фильтров Quick успешны. Исходный Full: 89/100 успешных за 18 мин 13 с; 2 известные ошибки (HUD: live ammo; активная экономика: дефицит), 7 нативных GPU-сбоев `0xc0000374`, 2 GPU timeout. Финальная версия манифеста содержит 101 запуск (61 headless, 40 GPU), дополнительный master mix GPU отдельно завершился нативным сбоем. Повтор modular generation на GPU прошёл, повтор room preview — headless успешно, GPU timeout. Причина нативных сбоев не установлена; GPU не считается зелёным. Все три прямые точки входа headless завершились с exit 0. Полный suite после изменения профиля изоляции и штатного аудиодрайвера не повторялся. Ручная визуальная приёмка не проводилась.
+
+Старые временные журналы и снимки были удалены по просьбе владельца. Эта инструкция восстановлена в сокращённом практическом виде; новые тесты после очистки не запускались.

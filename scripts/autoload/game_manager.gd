@@ -324,6 +324,10 @@ func trigger_game_over(reason: String) -> void:
 	game_over.emit(reason)
 
 func restart_game() -> void:
+	reset_run()
+	get_tree().change_scene_to_file("res://scenes/role_menu.tscn")
+
+func reset_run() -> void:
 	ExpeditionManager.abort_expedition()
 	ExpeditionManager.reset_floor_memory()
 	Armory.reset()
@@ -343,7 +347,6 @@ func restart_game() -> void:
 	get_tree().paused = false
 	liquidator = false
 	service_post = null
-	get_tree().change_scene_to_file("res://scenes/role_menu.tscn")
 
 func is_samosbor_active() -> bool:
 	return current_phase == Phase.SAMOSBOR

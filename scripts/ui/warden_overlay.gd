@@ -23,9 +23,9 @@ var events_button: Button
 var training_button: Button
 var rest_button: Button
 var squad_roster: Array[ResidentData] = []
-var leader_choice := OptionButton.new()
-var briefing := Label.new()
-var patrol := Button.new()
+@onready var leader_choice := OptionButton.new()
+@onready var briefing := Label.new()
+@onready var patrol := Button.new()
 var squad_checks: Dictionary = {}
 
 func _ready() -> void:

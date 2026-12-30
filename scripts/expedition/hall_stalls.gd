@@ -5,6 +5,7 @@ const PROP := preload("res://scripts/visual/prop_visual.gd")
 const FIND := preload("res://scripts/expedition/field_supplies.gd")
 const DRESSING := preload("res://scripts/building/room_dressing.gd")
 const TITLES := ["Санпропускник", "Буфет смены", "Узел связи", "Ремонтная артель", "Караульная"]
+const ACTIVITIES := ["clinic","canteen","dispatch","repair","guard"]
 const SUPPLIES := ["meds","food","parts","fuel","ammo"]
 const EQUIPMENT := ["bunker_cot","dining_table_extended","custom_console","custom_workbench","bunker_sandbags"]
 const BACK := ["bunker_cabinet","retro_fridge","bunker_locker","bunker_shelf","bunker_ammo_crate"]
@@ -47,7 +48,7 @@ static func build(parent: Node3D, at: Vector3, kind: int, address: String, memor
 		elif kind == 0:
 			PROP.mount(stall,"retro_pillow",Vector3(-4.55,0.79,z),Vector3(0.58,0.18,0.9))
 		elif kind == 3:
-			PROP.mount(stall,"custom_sewing",Vector3(-3.7,1.39,z),Vector3(1.1,0.68,0.72))
+			PROP.mount(stall,"custom_motor" if z<0 else "bunker_toolbox",Vector3(-3.7,1.34,z),Vector3(1.1,0.58,0.72))
 	match kind:
 		0:
 			P.wall(stall,Vector3(-1.8,1.1,-1.95),Vector3(0.16,2.2,3.55),"wall_glass_block")
@@ -81,4 +82,6 @@ static func _fixture(parent: Node3D, key: String, at: Vector3, size: Vector3) ->
 	var visual := PROP.facing(body,key,Vector3.ZERO,size,Vector3.LEFT) if key in ["custom_counter","custom_washer"] else PROP.mount(body,key,Vector3.ZERO,size)
 	if visual==null:
 		P.part(body,Vector3.ZERO,size,P.WOOD)
+	elif key=="bunker_shelf":
+		DRESSING.stock_shelf(body,size)
 
