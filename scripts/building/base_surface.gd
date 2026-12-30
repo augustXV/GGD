@@ -66,14 +66,17 @@ static func wall_material(kind: String, height: float) -> ShaderMaterial:
 		return wall_material_from(null, height, 0.0, true)
 	return wall_material_from(WallMaterialLibrary.get_material(kind, false), height)
 
-static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false) -> ShaderMaterial:
+static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false, greenhouse_band: bool = false) -> ShaderMaterial:
 	_prepare_pilot_shader()
 	var key: String = "%s:%.2f:%.2f:%s" % [source.get_instance_id() if source != null else 0, height, bottom, glass_blocks]
+	if greenhouse_band:
+		key += ":greenhouse"
 	if _walls.has(key):
 		return _walls[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = WALL_SHADER
 	mat.set_shader_parameter("glass_blocks", glass_blocks)
+	mat.set_shader_parameter("greenhouse_band",greenhouse_band)
 	if source != null:
 		if source.albedo_texture != null:
 			mat.set_shader_parameter("wall_texture", source.get_meta("authored_albedo", source.albedo_texture))

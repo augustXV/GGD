@@ -637,6 +637,23 @@
       ]
     },
     {
+      "id": "dev_greenhouse_test",
+      "file": "res://tests/dev_greenhouse_test.tscn",
+      "groups": ["generation", "graphics", "ui"],
+      "quick": false,
+      "headless": true,
+      "timeout": 180,
+      "gpu": ["1280x720"]
+    },
+    {
+      "id": "greenhouse_test",
+      "file": "res://tests/greenhouse_test.tscn",
+      "groups": ["generation"],
+      "quick": true,
+      "headless": true,
+      "timeout": 150
+    },
+    {
       "id": "modular_planner_test",
       "file": "res://tests/modular_planner_test.tscn",
       "groups": [

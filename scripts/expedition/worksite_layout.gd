@@ -478,6 +478,36 @@ func _build(parent: Node3D, pos: Vector2, yaw: float, kind: String, special: boo
 	# All templates face +Z. The front strip is reserved for player interaction.
 	if special:
 		site.set_meta("log_index",log_index)
+	var desk := _desk(kind,flip,torn)
+	var height: float = desk.height
+	var scraps: String = desk.scraps
+	if special:
+		var entry: Array = STORIES[kind].duplicate()
+		if (rng.seed + log_index) % 2 == 0:
+			entry[1] = OTHER_SHIFT[kind]
+		LOG.new().install(site,Vector3(-flip*0.36,height,0.02),entry,history,address+"/note"+str(log_index))
+		FIND.place(site,Vector3(-flip*1.82,0.04,0.98),STORIES[kind][2],address+"/supply"+str(log_index),history)
+		var light := OmniLight3D.new()
+		site.add_child(light)
+		light.position = Vector3(0,2.36,-0.62)
+		light.light_color = Color("a4cec6") if kind in ["clinic","freeze","filter"] else Color("ffca84")
+		light.light_energy = 1.28
+		light.omni_range = 6.2
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 26
+		_detail("bunker_lamp",Vector3(-flip*0.92,height,-0.42),Vector3(0.23,0.4,0.23))
+	elif kind in ["beds","canteen","freeze"]:
+		_detail("dining_plate",Vector3(-flip*0.48,height,-0.18),Vector3(0.32,0.048,0.32))
+		_detail("dining_mug",Vector3(-flip*0.81,height,-0.36),Vector3(0.16,0.18,0.16))
+	else:
+		_detail("bunker_papers",Vector3(-flip*0.52,height,-0.12),Vector3(0.46,0.033,0.34),rng.randf_range(-0.35,0.35))
+	if torn:
+		D.litter(site,Vector3(-0.63,0.005,0.75),scraps,rng,3)
+		P.scuff(site,Vector3(0.17,0.01,0.87),rng,3)
+	else:
+		_detail("bunker_mug" if scraps=="home" else "retro_can",Vector3(0,height,-0.51),Vector3(0.15,0.17,0.15))
+
+func _desk(kind: String, flip: int, torn: bool) -> Dictionary:
 	var desk := "custom_workbench"
 	var height := 0.94
 	var tool := "bunker_toolbox"
@@ -543,33 +573,7 @@ func _build(parent: Node3D, pos: Vector2, yaw: float, kind: String, special: boo
 				_detail("custom_debris",Vector3(1.75*flip,0.95,-0.92),Vector3(0.85,0.42,0.72))
 	_fixture(desk,0,-0.23,Vector3(2.26,height,0.97))
 	_detail(tool,Vector3(flip*0.59,height,-0.37),tool_size,rng.randf_range(-0.27,0.27))
-	if special:
-		var entry: Array = STORIES[kind].duplicate()
-		if (rng.seed + log_index) % 2 == 0:
-			entry[1] = OTHER_SHIFT[kind]
-		LOG.new().install(site,Vector3(-flip*0.36,height,0.02),entry,history,address+"/note"+str(log_index))
-		FIND.place(site,Vector3(-flip*1.82,0.04,0.98),STORIES[kind][2],address+"/supply"+str(log_index),history)
-		var light := OmniLight3D.new()
-		site.add_child(light)
-		light.position = Vector3(0,2.36,-0.62)
-		light.light_color = Color("a4cec6") if kind in ["clinic","freeze","filter"] else Color("ffca84")
-		light.light_energy = 1.28
-		light.omni_range = 6.2
-		light.distance_fade_enabled = true
-		light.distance_fade_begin = 26
-		_detail("bunker_lamp",Vector3(-flip*0.92,height,-0.42),Vector3(0.23,0.4,0.23))
-	elif kind in ["beds","canteen","freeze"]:
-		_detail("dining_plate",Vector3(-flip*0.48,height,-0.18),Vector3(0.32,0.048,0.32))
-		_detail("dining_mug",Vector3(-flip*0.81,height,-0.36),Vector3(0.16,0.18,0.16))
-	else:
-		_detail("bunker_papers",Vector3(-flip*0.52,height,-0.12),Vector3(0.46,0.033,0.34),rng.randf_range(-0.35,0.35))
-	if torn:
-		D.litter(site,Vector3(-0.63,0.005,0.75),scraps,rng,3)
-		P.scuff(site,Vector3(0.17,0.01,0.87),rng,3)
-	else:
-		_detail("bunker_mug" if scraps=="home" else "retro_can",Vector3(0,height,-0.51),Vector3(0.15,0.17,0.15))
-
-
+	return {"height":height,"scraps":scraps}
 
 # Secondary activities share the room's occupation but use different silhouettes.
 func _side_bay(kind: String, flip: int, torn: bool) -> void:
@@ -669,6 +673,9 @@ func _line_walls(room: ModularRoom, interior: Node3D, exterior: Array[Rect2]) ->
 				var depth := 0.49 if passage else 0.8
 				var center := anchor+normal*(depth*0.5+0.045)
 				var size := tangent*1.94+normal.abs()*depth
+				# At exterior corners check the whole unit, not just its wall anchor.
+				if room.get_meta("floor_biome","")=="GREENHOUSE" and absf(center.dot(tangent))+0.97>20.7:
+					continue
 				var clearance := 0.08 if passage else 0.88
 				var box := Rect2(center-size/2,size).expand(center+normal*(depth/2+clearance)).grow(0.13)
 				var free := true

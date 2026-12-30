@@ -23,6 +23,13 @@ var hum := AudioStreamPlayer3D.new()
 var starter := AudioStreamPlayer3D.new()
 var last_focus := Vector3.INF
 var rng := RandomNumberGenerator.new()
+var _greenhouse: ExpeditionSector
+var _view: Camera3D
+var _original: Environment
+var _fill: Environment
+var _ambient: float
+var _contrast: float
+var _strength := 0.0
 # Opt-in benchmark counters; normal play does not time the refresh loop.
 # Stable lamps change only on explicit state/power events or phase transitions.
 # The full-refresh switch is the original reference / conservative fallback.
@@ -86,6 +93,8 @@ func _refresh_fixtures() -> void:
 
 
 func install(site: ExpeditionSector, floor_seed: int) -> void:
+	if site.biome_id=="GREENHOUSE":
+		_greenhouse = site
 	changes = site.floor_memory.get_or_add("lamps",{})
 	dark_glass.albedo_color = Color("756e60")
 	var rooms := site._get_all_modular_rooms()
@@ -146,12 +155,12 @@ func _bind(room: ModularRoom, panel: TechPanel, queue: Array[ModularRoom]) -> vo
 	circuits.get_or_add(panel,[]).append(room)
 	queue.append(room)
 
-func _add(room: ModularRoom, pos: Vector3, kind: String) -> LAMP:
+func _add(room: ModularRoom, pos: Vector3, kind: String, phyto := false) -> LAMP:
 	var id := "%s/%s/%s" % [room.get_center_cell(),kind,room.to_local(pos).snapped(Vector3.ONE*0.1)]
 	var lamp := LAMP.new()
 	lamp.setup(room,pos,kind,id,self,rng)
 	# Fixtures are physical geometry, not part of the distance-limited light pool.
-	lamp.build_visual()
+	lamp.build_visual(phyto)
 	var cell := _cell(pos)
 	buckets.get_or_add(cell,[]).append(lamp)
 	fixtures.get_or_add(room,[]).append(lamp)
@@ -183,7 +192,7 @@ func _furnish(room: ModularRoom) -> void:
 	for old: OmniLight3D in room.find_children("*","OmniLight3D",true,false):
 		if old.is_in_group("hand_lights") or old.get_parent() is CharacterBody3D: continue
 		if old.omni_range<15 and not old.get_parent().has_meta("address"):
-			_add(room,old.global_position,"pendant" if factory else ("cage" if room.has_meta("flat_count") else "tube"))
+			_add(room,old.global_position,"pendant" if factory else ("cage" if room.has_meta("flat_count") else "tube"),old.has_meta("phytolamp"))
 		old.hide()
 	for anchor in room.get_meta("lamp_anchors",[]):
 		_add(room,room.to_global(anchor.at),anchor.kind)
@@ -199,7 +208,8 @@ func _furnish(room: ModularRoom) -> void:
 		_add(room,room.to_global(at),"alarm" if i==-3 else ("cage" if room.has_meta("flat_count") else "tube"))
 	for zone in room.get_meta("inner_zones",[]):
 		var point: Vector2 = (zone.start+Vector2(zone.side_cut,zone.cut))*0.5*zone.side
-		_add(room,room.to_global(Vector3(point.x,2.6,point.y)),"pendant" if factory else "tube")
+		var phyto: bool = zone.activity=="seed" and room.get_meta("floor_biome","")=="GREENHOUSE"
+		_add(room,room.to_global(Vector3(point.x,2.6,point.y)),"pendant" if factory else "tube",phyto)
 	if not room.has_meta("flat_count") and not room.has_meta("inner_zones"):
 		for x in [-12,12]:
 			for z in [-12,12]:
@@ -213,6 +223,8 @@ func switch(panel: TechPanel, powered: bool, stagger := true) -> void:
 			var block: Dictionary=ExpeditionManager.communities.get(room.get_meta("community_id"),{})
 			live=powered and not block.get("blackout",false) and block.get("utilities",{}).get("power",true)
 		room.is_lit = live
+		for material: ShaderMaterial in room.get_meta("greenhouse_circuit",[]):
+			material.set_shader_parameter("powered",live)
 		for lamp: LAMP in fixtures[room]:
 			lamp.fed = live
 			lamp.start_at = clock+0.12+fmod(lamp.phase,0.7)+index*0.08 if powered and stagger else 0.0
@@ -263,6 +275,46 @@ func aimed(camera: Camera3D, mouse: Vector2) -> Node3D:
 			chosen = lamp
 	return chosen
 
+func _exit_tree() -> void:
+	_restore_view()
+
+func _restore_view() -> void:
+	if is_instance_valid(_view) and _view.environment==_fill:
+		_view.environment = _original
+
+# Simulate reflected light only in the expedition camera. Never edit the base environment.
+func _update_fill(active: Array[LAMP]) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera!=_view:
+		_restore_view()
+		_view = camera
+		_fill = null
+		_strength = 0.0
+	if not camera:
+		return
+	if not _fill:
+		_original = camera.environment
+		var source := _original if _original else camera.get_world_3d().environment
+		if not source:
+			return
+		_fill = source.duplicate()
+		_ambient = source.ambient_light_energy
+		_contrast = source.adjustment_contrast
+		camera.environment = _fill
+	var pos := _greenhouse.to_local(listener)
+	var cell := Vector2i(roundi(pos.x/ExpeditionGenerator.CELL_SIZE),roundi(pos.z/ExpeditionGenerator.CELL_SIZE))
+	var target := 0.0
+	for lamp in active:
+		if not lamp.fed or lamp.kind=="alarm" or cell not in lamp.room.occupied_cells:
+			continue
+		var distance := listener.distance_to(lamp.global_position)
+		target = maxf(target,lamp.glow*(1.0-smoothstep(7.0,17.0,distance)))
+	var next := move_toward(_strength,target,0.22)
+	if not is_equal_approx(next,_strength):
+		_strength = next
+		_fill.ambient_light_energy = _ambient+1.55*_strength
+		_fill.adjustment_contrast = lerpf(_contrast,1.0,_strength)
+
 func _process(delta: float) -> void:
 	clock += delta
 	timer -= delta
@@ -290,6 +342,8 @@ func _process(delta: float) -> void:
 			buzzing = true
 			hum.global_position = lamp.global_position
 			if not hum.playing: hum.play()
+	if _greenhouse and ExpeditionManager.active_sector==_greenhouse:
+		_update_fill(active)
 	# Retain a light's shadow atlas entry when the order of nearby lamps changes.
 	for lamp in assigned.keys():
 		if not active.has(lamp):
@@ -308,7 +362,7 @@ func _process(delta: float) -> void:
 			light.show()
 		var at: Vector3 = lamp.global_position-Vector3.UP*0.12
 		if light.global_position != at: light.global_position = at
-		var energy: float = lamp.glow*1.85
+		var energy: float = lamp.glow*(3.25 if _greenhouse and lamp.kind!="alarm" else 1.85)
 		if not is_equal_approx(light.light_energy,energy): light.light_energy = energy
 	if not buzzing and hum.playing: hum.stop()
 

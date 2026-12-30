@@ -126,7 +126,11 @@ func rebuild() -> bool:
 	if room.grid_size != Vector2i.ONE:
 		chosen = "atrium"
 	if room.category != ModularRoom.RoomCategory.ENTRY_LIFT:
-		LAYOUT.furnish(room,chosen,rng)
+		var greenhouse_hall := chosen_biome=="GREENHOUSE" and room.grid_size!=Vector2i.ONE
+		if greenhouse_hall:
+			chosen = PROFILE.DATA.landmark_styles[chosen_biome]
+			room.set_meta("irrigation_distance",0)
+		LAYOUT.furnish(room,chosen,rng,greenhouse_hall)
 		preload("res://scripts/expedition/residential_art_pilot.gd").apply([room])
 	else:
 		chosen = "entry (authored geometry)"

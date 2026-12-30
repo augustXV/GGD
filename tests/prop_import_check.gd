@@ -10,10 +10,13 @@ func _run() -> void:
 	for file in directory.get_files():
 		if file.begins_with("custom_") and file.ends_with(".glb"):
 			data.append({"name":file.get_basename()})
+	for file in DirAccess.get_files_at(PROP.GREENHOUSE_ROOT):
+		if file.ends_with(".glb"):
+			data.append({"name":"greenhouse/" + file.get_basename()})
 	var failed := 0
 	for item in data:
 		var key: String = item.name
-		var packed := load("res://assets/props/" + key + ".glb") as PackedScene
+		var packed := load(PROP.model_path(key)) as PackedScene
 		if packed == null:
 			print("FAIL LOAD ",key)
 			failed += 1

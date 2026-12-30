@@ -2,6 +2,11 @@ extends Node
 const PLAN := preload("res://scripts/expedition/expedition_planner.gd")
 const CFG := preload("res://data/default_expedition_config.tres")
 const BIOMES := preload("res://data/biome_catalog_data.tres")
+
+class ReferencePlanner extends PLAN:
+	func _greenhouse(_entry: Dictionary, _standard: Array[Dictionary], _unique: Array[Dictionary], _target: int) -> bool:
+		return false
+
 var failures := 0
 func check(ok: bool, label: String) -> void:
 	if not ok:
@@ -14,6 +19,7 @@ func signature(p: Dictionary) -> String:
 	return var_to_str([rows,p.links,p.stats,p.rng_state]).sha256_text()
 func _ready() -> void:
 	var planner := PLAN.new()
+	var reference := ReferencePlanner.new()
 	var entry := load(CFG.entry_room_path) as PackedScene
 	var standard: Array[PackedScene] = []
 	var unique: Array[PackedScene] = []
@@ -58,6 +64,9 @@ func _ready() -> void:
 				check(false,"empty plan %s %d"%[biome,seed_value])
 				continue
 			check(signature(p) == signature(q),"determinism %s %d"%[biome,seed_value])
+			if biome=="GREENHOUSE" and p.metrics.planner=="rust":
+				var previous := reference.generate(entry,standard,unique,biome,seed_value,CFG.base_target_cells,CFG.size_variance,offset)
+				check(signature(p)==signature(previous) and p.sockets==previous.sockets,"Rust/GDScript parity %d"%seed_value)
 			var occupied := {}
 			var neighbours := []
 			for i in p.rooms.size():

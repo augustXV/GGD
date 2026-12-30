@@ -31,6 +31,7 @@ var visual: Node3D
 var glass: MeshInstance3D
 var on_material: StandardMaterial3D
 var dim_material: StandardMaterial3D
+var phyto_material: StandardMaterial3D
 static var trigger: BoxShape3D
 
 func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, network: Node, rng: RandomNumberGenerator) -> void:
@@ -144,17 +145,37 @@ func refresh(now: float, alarm: bool) -> void:
 		var show_glass := state not in ["broken","empty"]
 		if glass.visible != show_glass:
 			glass.visible = show_glass
+		if phyto_material:
+			if phyto_material.emission_energy_multiplier != glow:
+				phyto_material.emission_energy_multiplier = glow
+			return
 		var material: Material = on_material if glow>0.6 else (dim_material if glow>0.12 else grid.dark_glass)
 		if glass.material_override != material:
 			glass.material_override = material
 
-func build_visual() -> void:
+func build_visual(phyto := false) -> void:
 	visual = Node3D.new()
 	add_child(visual)
 	var size := Vector3(0.32,0.23,0.32)
 	match kind:
 		"tube":
 			P.part(visual,Vector3.UP*0.09,Vector3(1.55,0.11,0.33),METAL)
+			if room.grid_size==Vector2i.ONE and room.has_meta("greenhouse_circuit"):
+				for end in [-1,1]:
+					P.part(visual,Vector3(end*0.61,0.36,0),Vector3(0.024,0.44,0.024),METAL)
+					P.part(visual,Vector3(end*0.62,0.11,0),Vector3(0.085,0.13,0.36),P.STEEL)
+			if phyto:
+				var model := preload("res://scripts/visual/prop_visual.gd").mount(visual,"greenhouse/42_phytolamp",Vector3.ZERO,Vector3(1.296,0.621,0.24))
+				if model:
+					model.rotate_x(PI/2)
+					model.position = model.position.rotated(Vector3.RIGHT,PI/2) + Vector3.DOWN*0.09
+					glass = model.find_children("*","MeshInstance3D",true,false)[0]
+					phyto_material = glass.get_active_material(0).duplicate()
+					glass.material_override = phyto_material
+					tint = Color("e6a3ff")
+					display_name = "Фитолампа"
+					refresh(grid.clock,grid.surge)
+					return
 			size = Vector3(1.4,0.085,0.22)
 		"desk","floor":
 			var h := 1.48 if kind=="floor" else 0.38

@@ -1,14 +1,20 @@
 extends RefCounted
 
 const ROOT := "res://assets/props/"
+const GREENHOUSE_ROOT := "res://assets/biom/greenhouse/model/props/"
 const PBR := preload("res://scripts/building/period_pbr.gd")
 static var _models: Dictionary = {}
 static var _model_bounds: Dictionary = {}
 static var _worn_materials: Dictionary = {}
 
+static func model_path(key: String) -> String:
+	if key.begins_with("greenhouse/"):
+		return GREENHOUSE_ROOT + key.trim_prefix("greenhouse/") + ".glb"
+	return ROOT + key + ".glb"
+
 # Visual shell fitted to a pre-existing gameplay volume; does not create colliders.
 static func mount(parent: Node3D, key: String, center: Vector3, size: Vector3) -> Node3D:
-	return mount_path(parent, ROOT + key + ".glb", key, center, size)
+	return mount_path(parent, model_path(key), key, center, size)
 
 # The imported fronts face +Z. Fit in local axes before turning around the footprint centre.
 static func facing(parent: Node3D, key: String, center: Vector3, size: Vector3, front: Vector3) -> Node3D:

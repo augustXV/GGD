@@ -15,6 +15,7 @@ uniform float normal_strength = 0.3;
 uniform float rough_floor = 0.75;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool glass_blocks = false;
+uniform bool greenhouse_band = false;
 // Opt-in local finish, never changes alpha, emission, or shadow proxies.
 #ifdef RESIDENTIAL_PILOT
 instance uniform vec4 residential_palette = vec4(1.0, 1.0, 1.0, 0.0);
@@ -131,6 +132,18 @@ void fragment() {
 	// Cast glass blocks have a recessed centre, thick green edges and mortar.
 	// One mesh, no screen texture/refraction pass; physics and shadow proxy stay intact.
 	float glass_alpha = 1.0;
+	if (greenhouse_band && !glass_blocks && axis.y < 0.5) {
+		float h = local_pos.y + wall_height * 0.5 + wall_bottom;
+		float grain = dot(ALBEDO, vec3(0.30,0.59,0.11));
+		float pits = texture(wall_texture,uv*vec2(4.3,1.6)).r;
+		float band = 1.0 - smoothstep(1.17,1.20,h + 0.09 * grain + 0.06*pits);
+		vec3 plaster = vec3(0.35,0.26,0.215);
+		vec3 paint = mix(plaster, vec3(0.062,0.143,0.15), band);
+		float plinth = 0.39 + 0.61 * smoothstep(0.12,0.16,h);
+		float wear = 0.29+1.6*grain+0.78*pits;
+		ALBEDO = mix(ALBEDO, paint*wear, 0.88) * plinth;
+		ROUGHNESS = mix(ROUGHNESS,0.57,band);
+	}
 	if (glass_blocks) {
 		vec2 q = vec2(uv.x / 0.28, local_pos.y + wall_height * 0.5) / 0.24;
 		if (axis.y > 0.5) {
@@ -153,6 +166,13 @@ void fragment() {
 		ROUGHNESS = mix(0.21 + waves * 0.13, 0.92, mortar);
 		SPECULAR = mix(0.73, 0.23, mortar);
 		EMISSION = vec3(0.045, 0.072, 0.067) * bevel * (1.0 - mortar);
+		if (greenhouse_band) {
+			float frame = 1.0-smoothstep(0.045,0.077,abs(fract(q.x/8.0+0.5)-0.5)*1.92);
+			frame = max(frame,smoothstep(wall_height*0.5-0.16,wall_height*0.5-0.13,abs(local_pos.y)));
+			ALBEDO = mix(ALBEDO,vec3(0.096,0.082,0.076),frame);
+			glass_alpha = mix(glass_alpha,1.0,frame);
+			EMISSION += vec3(0.022,0.054,0.042)*(1.0-frame)*(1.0-mortar);
+		}
 	}
 
 	// The height of the wall projects an interval onto the floor behind it.

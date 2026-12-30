@@ -1,6 +1,7 @@
 extends RefCounted
 
 const WORKSITE := preload("res://scripts/expedition/worksite_layout.gd")
+const GREENHOUSE := preload("res://scripts/expedition/greenhouse_layout.gd")
 const INNER := preload("res://scripts/expedition/inner_rooms.gd")
 const SURFACE := preload("res://scripts/building/base_surface.gd")
 const RESIDENTIAL := preload("res://scripts/expedition/residential_layout.gd")
@@ -24,9 +25,9 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 	var address := str(room.get_meta("route_label","")) + "/site"
 	var variant := posmod(hash([rng.seed,address]),STALLS.TITLES.size())
 	var decor := DRESSING.rng_for(rng.seed,address)
-	var work := WORKSITE.new()
-	work.rng = decor
 	var biome: String = room.get_meta("floor_biome","")
+	var work: WORKSITE = GREENHOUSE.new(room) if biome=="GREENHOUSE" else WORKSITE.new()
+	work.rng = decor
 	var wall_kind := "wall_shared_concrete_panel"
 	var floor_kind := "hall"
 	if style == "gallery":
@@ -68,8 +69,10 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 			WallMaterialLibrary._paint_recursive(sockets, material)
 	var floor_node := room.get_node_or_null("Floor") as CSGBox3D
 	if floor_node != null:
-		floor_node.material = SURFACE.floor_material(floor_kind)
+		floor_node.material = GREENHOUSE.tile() if work is GREENHOUSE and floor_kind=="bath" else SURFACE.floor_material(floor_kind)
 	var ordinary: bool = room.grid_size==Vector2i.ONE and not landmark and not room.has_meta("community_id") and room.get_meta("floor_biome","")!="SANTEKH_BIOME" and style!="apartments"
+	if ordinary and work is GREENHOUSE and floor_node:
+		floor_node.material = work.wing_tile()
 	var plan := DRESSING.rng_for(rng.seed,address+"/plan")
 	if ordinary and style=="gallery":
 		if plan.randi_range(0,7)==0:
@@ -93,7 +96,9 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 				if landmark and central:
 					continue
 				var activity: String = STALLS.ACTIVITIES[stall]
-				if landmark:
+				if landmark and work is GREENHOUSE:
+					activity = ["seed","filter","beds","clinic"][corner]
+				elif landmark:
 					activity = WORKSITE.BIOMES[biome][0]
 				work.island(interior,Vector3(x,0,z),PI if z>21 else 0.0,activity,corner,not central)
 				if absf(x-21)>20:
@@ -112,9 +117,13 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 				PARTS.part(interior,Vector3(x,0.012,z-signf(z)*1.1),Vector3(5.8,0.012,0.09),Color("b89b58"))
 	elif ordinary and not room.has_meta("gallery_axis"):
 		var activities: Array = WORKSITE.THEMES.get(style,WORKSITE.THEMES.gallery)
-		if style!="storage" and WORKSITE.BIOMES.has(biome):
+		if work is GREENHOUSE:
+			activities = work.activities(style)
+		elif style!="storage" and WORKSITE.BIOMES.has(biome):
 			activities = [WORKSITE.BIOMES[biome][0]]+activities
 		var layout := INNER.new()
+		if work is GREENHOUSE and floor_node:
+			layout.wet_tile = floor_node.material
 		layout.build(room,interior,plan,style,wall_kind,activities)
 		if style=="gallery" and layout.zones.size()==3 and room.get_meta("route_role","")!="arrival":
 			STALLS.build(interior,Vector3(-12,0,-12),variant,address,memory)
@@ -220,11 +229,18 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 		center.name = "Landmark"
 		center.position = Vector3(float(room.grid_size.x - 1) * 21.0, 0, float(room.grid_size.y - 1) * 21.0)
 		interior.add_child(center)
-		_landmark(center, str(room.get_meta("floor_biome", "")))
+		if work is GREENHOUSE:
+			work.landmark(center,room.grid_size==Vector2i(2,2))
+			if floor_node and room.grid_size==Vector2i(2,2):
+				floor_node.material = GREENHOUSE.hall_tile()
+		else:
+			_landmark(center,biome)
 	if room.get_meta("floor_biome", "") == "SANTEKH_BIOME" and room.grid_size == Vector2i.ONE and not room.has_meta("flat_count"):
 		PARTS.plaque(interior,Vector3(3.42,1.8,6),Vector3.LEFT,"АРТЕЛЬ САНТЕХМОНТАЖ · ПОДАЧА",2.7)
 	if not room.has_meta("waiting_hall"):
 		work.populate(room,interior,style,rng.seed,address,memory,landmark)
+	if work is GREENHOUSE:
+		work.finish_rooms(room,interior,ordinary)
 	var light := OmniLight3D.new()
 	light.position = Vector3(float(room.grid_size.x - 1) * 21.0, 3.1, float(room.grid_size.y - 1) * 21.0)
 	light.omni_range = 22.0 if landmark else 18.0
@@ -310,10 +326,6 @@ static func _landmark(parent: Node3D, biome: String) -> void:
 				_box(parent, Vector3(8.0, 0.65, z), Vector3(9.0, 1.3, 0.2), "wall_shared_vent_rust", false)
 			for x: float in [3.5, 12.5]:
 				_box(parent, Vector3(x, 0.65, -8.0), Vector3(0.2, 1.3, 9.0), "wall_shared_vent_rust", false)
-		"GREENHOUSE":
-			for x: float in [-6.0, 6.0]:
-				for z: float in [-8.0, 13.0]:
-					_box(parent, Vector3(x, 0.5, z), Vector3(6.0, 1.0, 2.8), "wall_base_mushroom_tile", false, Color.TRANSPARENT, "custom_planter")
 		"QUIET_DEN":
 			for x: float in [-6.5, 6.5]:
 				_box(parent, Vector3(x, 0.4, -4.5), Vector3(3.6, 0.8, 1.4), "", false, Color(0.29, 0.36, 0.29), "retro_sofa")

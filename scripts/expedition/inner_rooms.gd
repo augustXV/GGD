@@ -8,6 +8,7 @@ const KEEP_FREE := [Vector2(8,-7),Vector2(-9.5,9.5),Vector2(-8,10),Vector2(10.5,
 
 var parent: Node3D
 var finish: String
+var wet_tile: ShaderMaterial
 var doors: Array[Rect2] = []
 var targets: Array[Vector3] = []
 var zones: Array[Dictionary] = []
@@ -37,7 +38,9 @@ func _floor(a: Vector2, b: Vector2, material: String) -> void:
 	var size := (a-b).abs()
 	parent.get_parent().get_meta("sight_rooms").append([parent,Rect2(a,b-a).abs()])
 	var tile := P.part(parent,Vector3(mid.x,-0.007,mid.y),Vector3(size.x,0.02,size.y),P.STEEL)
-	tile.material_override = SURFACE.floor_material(material)
+	tile.material_override = wet_tile if wet_tile else SURFACE.floor_material(material)
+	if wet_tile:
+		tile.set_instance_shader_parameter("wing_rect", Vector4(mid.x,mid.y,size.x*0.5,size.y*0.5))
 	tile.visibility_range_end = 0
 
 func _safe(outline: PackedVector2Array) -> bool:

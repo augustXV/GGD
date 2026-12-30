@@ -106,6 +106,9 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	nav_region.name = "NavigationRegion3D"
 	var nav_mesh := NavigationMesh.new()
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	if biome_id=="GREENHOUSE":
+		# Interaction volumes under lamps and around supplies are walkable.
+		nav_mesh.geometry_collision_mask &= ~PhysicsManager.TRIGGER_LAYER
 	nav_mesh.cell_size = 0.375
 	nav_mesh.cell_height = 0.25
 	# Simplify furniture contours to keep long lift-to-wing routes within the search budget.
@@ -317,7 +320,8 @@ func _enable_wall_fade() -> void:
 				if wall.is_queued_for_deletion():
 					continue
 				var bottom := maxf(0.0, room.to_local(wall.global_position).y - wall.size.y * 0.5)
-				wall.material = SURFACE.wall_material_from(wall.material as StandardMaterial3D, wall.size.y, bottom)
+				if not (wall.material is ShaderMaterial and wall.material.shader==SURFACE.WALL_SHADER):
+					wall.material = SURFACE.wall_material_from(wall.material as StandardMaterial3D, wall.size.y, bottom)
 				wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				SURFACE.attach_wall_shadow(wall, wall.size)
 
@@ -469,6 +473,7 @@ func _configure_rooms(floor_seed: int) -> void:
 	if rooms.is_empty():
 		return
 	var special := FLOOR_PROFILE.SPECIAL.has(biome_id)
+	var outlets: Dictionary[RoomSocket,int] = {}
 	if special:
 		for room: ModularRoom in rooms:
 			if room.grid_size != Vector2i.ONE:
@@ -476,6 +481,8 @@ func _configure_rooms(floor_seed: int) -> void:
 				break
 		if _landmark == null:
 			_landmark = rooms.back()
+		if biome_id == "GREENHOUSE":
+			outlets = ROOM_LAYOUT.GREENHOUSE.trace_irrigation(_landmark)
 	var change_day := int(floor_memory.get("change_day", 0))
 	if change_day > 0:
 		_changed_room = rooms[posmod(floor_seed + change_day, rooms.size())]
@@ -515,6 +522,8 @@ func _configure_rooms(floor_seed: int) -> void:
 		counts[style] = int(counts.get(style, 0)) + 1
 		if room == _changed_room:
 			ROOM_LAYOUT.alter(room)
+	if not outlets.is_empty():
+		ROOM_LAYOUT.GREENHOUSE.dress_outlets(outlets)
 	generation_stats["room_styles"] = counts
 	generation_stats["altered_section"] = str(_changed_room.get_center_cell()) if _changed_room != null else ""
 	generation_stats["landmark"] = str(FLOOR_PROFILE.TITLES.get(biome_id, "")) if _landmark != null else ""
@@ -546,6 +555,10 @@ func _add_anomaly(room: ModularRoom, location: Vector3, icy: bool = false) -> vo
 	shape.position.y = 1.0
 	shape.shape = box
 	area.add_child(shape)
+	if not icy and biome_id=="GREENHOUSE" and ROOM_LAYOUT.GREENHOUSE.spore_patch(room,area,location):
+		room.add_child(area)
+		area.global_position = location
+		return
 	var mesh_node := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(7, 0.05, 7)

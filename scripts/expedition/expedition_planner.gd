@@ -84,8 +84,43 @@ func generate(entry: PackedScene, standard: Array[PackedScene], unique: Array[Pa
 	var entry_spec := spec_for(entry)
 	if entry_spec.is_empty():
 		return {}
-	var entry_transform := Transform3D.IDENTITY
-	_register(entry_spec,entry_transform,0,_cells(entry_spec,entry_transform))
+	var native := _biome == "GREENHOUSE" and _greenhouse(entry_spec,ordinary_pool,unique_pool,target)
+	if not native:
+		_grow(entry_spec,ordinary_pool,unique_pool,target)
+	var route := _describe_routes()
+	var factions := _setup_faction_anchors()
+	var recruit := _try_spawn_single_recruit()
+	var stats := {"cells_count":_occupied.size(),"route_depth":route.depth,"route_loops":route.loops,"route_branches":route.branches,"rooms_count":_rooms.size(),"scale_multiplier":snappedf(mult,0.01),"unique_faction_hub":_unique_faction,"active_factions":factions,"has_recruit":recruit}
+	return {"rooms":_rooms,"sockets":_sockets,"links":_links,"stats":stats,"rng_state":_rng.state,"metrics":{"planner":"rust" if native else "gdscript","planning_usec":Time.get_ticks_usec()-begin,"candidate_attempts":_attempts,"candidate_instances":0,"filter_instances":0}}
+
+func _greenhouse(entry: Dictionary, standard: Array[Dictionary], unique: Array[Dictionary], target: int) -> bool:
+	const EXTENSION := "res://native/bin/greenhouse.gdextension"
+	if not ClassDB.class_exists("GreenhousePlanner") and FileAccess.file_exists(EXTENSION) and OS.has_feature("windows"):
+		GDExtensionManager.load_extension(EXTENSION)
+	if not ClassDB.class_exists("GreenhousePlanner"):
+		return false
+	var specs: Array[Dictionary] = [entry]
+	specs.append_array(standard)
+	specs.append_array(unique)
+	var rotations: Array[Transform3D] = []
+	for rot in 4:
+		rotations.append(Transform3D(Basis.from_euler(Vector3(0,float(rot)*PI*0.5,0)),Vector3.ZERO))
+	var planner: RefCounted = ClassDB.instantiate("GreenhousePlanner")
+	var saved_state := _rng.state
+	var result: Dictionary = planner.generate(specs,standard.size(),target,_growth_axis == Vector2i.RIGHT,_parent,rotations,_rng)
+	if result.is_empty():
+		_rng.state = saved_state
+		return false
+	for room in result.rooms:
+		var spec := specs[room.id]
+		_register(spec,room.transform,room.rotation,_cells(spec,room.transform))
+	for edge: Vector2i in result.links:
+		_link(edge.x,edge.y)
+	_attempts = result.attempts
+	return true
+
+func _grow(entry_spec: Dictionary, ordinary_pool: Array[Dictionary], unique_pool: Array[Dictionary], target: int) -> void:
+	_register(entry_spec,Transform3D.IDENTITY,0,_cells(entry_spec,Transform3D.IDENTITY))
 	var iterations := 0
 	var failed := 0
 	while _occupied.size() < target and iterations < 180 and failed < 40:
@@ -102,11 +137,6 @@ func generate(entry: PackedScene, standard: Array[PackedScene], unique: Array[Pa
 		else:
 			failed += 1
 	_connect_adjacent()
-	var route := _describe_routes()
-	var factions := _setup_faction_anchors()
-	var recruit := _try_spawn_single_recruit()
-	var stats := {"cells_count":_occupied.size(),"route_depth":route.depth,"route_loops":route.loops,"route_branches":route.branches,"rooms_count":_rooms.size(),"scale_multiplier":snappedf(mult,0.01),"unique_faction_hub":_unique_faction,"active_factions":factions,"has_recruit":recruit}
-	return {"rooms":_rooms,"sockets":_sockets,"links":_links,"stats":stats,"rng_state":_rng.state,"metrics":{"planning_usec":Time.get_ticks_usec()-begin,"candidate_attempts":_attempts,"candidate_instances":0,"filter_instances":0}}
 
 # Single accepted module for the room preview, using the same metadata and assembler.
 func single(scene: PackedScene, rot: int = 0) -> Dictionary:
