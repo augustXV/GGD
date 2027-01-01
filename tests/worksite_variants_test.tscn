@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/worksite_variants_test.gd" id="1"]
+[node name="WorksiteVariantsTest" type="Node"]
+script = ExtResource("1")

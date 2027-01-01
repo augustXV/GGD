@@ -48,7 +48,7 @@ func _ready() -> void:
 	hide()
 
 func _theme() -> Theme:
-	var t := Theme.new()
+	var t:=preload("res://scenes/ui/dispatch_theme.tres").duplicate() as Theme
 	t.default_font_size = 15
 	var colors := {"normal":"27302b","hover":"38463c","pressed":"55533e","focus":"303a31","disabled":"222825"}
 	for state in colors:
@@ -182,14 +182,16 @@ func _refresh(keep := true) -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var level_label := _text(heading,C.LEVELS[Armory.level],false,15)
 	level_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_button(heading,"ВЫХОД [Esc]",close)
+	_button(heading,"Закрыть  [Esc]",close)
 	var nav := _line(panel)
-	for i in PAGES.size(): _button(nav,("● " if i==page else "")+PAGES[i],_tab.bind(i))
+	for i in PAGES.size():
+		var tab:=_button(nav,PAGES[i],_tab.bind(i))
+		if i==page: tab.theme_type_variation="ActiveChoice"
 	var job := Armory.job
 	var status := "Свободных мастеров: %d" % Armory.workers().size()
 	if not job.is_empty():
 		status = "%s · осталось %d дн." % [job.artisan.data.resident_name if is_instance_valid(job.artisan) else "Нужен мастер",job.left]
-	_text(panel,("ПИТАНИЕ: НОРМА" if Armory.powered() else "ПИТАНИЕ: < 50%")+"   |   "+status+"   |   "+EconomyManager.format_bundle(EconomyManager.get_all()),true)
+	_text(panel,("ПИТАНИЕ: НОРМА" if Armory.powered() else "ПИТАНИЕ: < 50%")+"   |   "+status,true)
 	if page in [0,1]:
 		_bench()
 		return
@@ -321,8 +323,9 @@ func _bench() -> void:
 	panel.add_child(foot)
 	footer_label = _text(foot,"",true)
 	footer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cancel_button = _button(foot,"ОТМЕНА ПРИМЕРКИ",_cancel_preview)
+	cancel_button = _button(foot,"Отменить",_cancel_preview)
 	confirm_button = _button(foot,"ПОДТВЕРДИТЬ",_confirm_preview)
+	confirm_button.theme_type_variation="PrimaryAction"
 	_catalog()
 	_update_inspector()
 
@@ -456,7 +459,7 @@ func _update_inspector() -> void:
 		inspector.add_child(assign_select)
 		_button(inspector,"Передать",func(): Armory.assign(selected,"" if assign_select.selected==0 else people[assign_select.selected]); _refresh())
 		_button(inspector,"Подтвердить разборку" if confirming else "Разобрать",_strip)
-		footer_label.text = "ПРИМЕРКА НА ВЕРСТАКЕ   |   Замена: 1 деталь" if pending_spare else "ПАСПОРТ / просмотр изделия"
+		footer_label.text = "Замена · 1 деталь" if pending_spare else "Характеристики"
 		confirm_button.text = "УСТАНОВИТЬ"
 		confirm_button.disabled = pending_spare==0
 	else:

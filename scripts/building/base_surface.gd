@@ -5,9 +5,9 @@ const SURFACE_SHADER := preload("res://assets/textures/base_floor.gdshader")
 const WALL_SHADER := preload("res://assets/textures/base_wall.gdshader")
 static var _cache: Dictionary = {}
 static var _walls: Dictionary = {}
-const FADE_RADIUS := 6.0
-static var _max_top := 0.0
-static var _room_clip := Vector4.ZERO
+const FADE_RADIUS := WALL_VISUAL.CUT_RADIUS + 0.5
+static var _cut_meshes: Dictionary = {}
+static var _fade_bounds := Rect2()
 static var _fade_center := Vector3.INF
 static var _fade_camera := Vector3.INF
 static var _fade_range_sq := INF
@@ -61,14 +61,14 @@ static func prune_unused_wall_materials() -> int:
 	return removed
 
 
-static func wall_material(kind: String, height: float) -> ShaderMaterial:
+static func wall_material(kind: String, height: float, cutaway := false, across_x := false) -> ShaderMaterial:
 	if kind == "wall_glass_block":
 		return wall_material_from(null, height, 0.0, true)
-	return wall_material_from(WallMaterialLibrary.get_material(kind, false), height)
+	return wall_material_from(WallMaterialLibrary.get_material(kind, false), height, 0.0, false, cutaway, across_x)
 
-static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false, greenhouse_band: bool = false) -> ShaderMaterial:
+static func wall_material_from(source: StandardMaterial3D, height: float, bottom: float = 0.0, glass_blocks: bool = false, cutaway := false, across_x := false, greenhouse_band := false) -> ShaderMaterial:
 	_prepare_pilot_shader()
-	var key: String = "%s:%.2f:%.2f:%s" % [source.get_instance_id() if source != null else 0, height, bottom, glass_blocks]
+	var key: String = "%s:%.2f:%.2f:%s:%s:%s" % [source.get_instance_id() if source != null else 0, height, bottom, glass_blocks, cutaway, across_x]
 	if greenhouse_band:
 		key += ":greenhouse"
 	if _walls.has(key):
@@ -77,6 +77,7 @@ static func wall_material_from(source: StandardMaterial3D, height: float, bottom
 	mat.shader = WALL_SHADER
 	mat.set_shader_parameter("glass_blocks", glass_blocks)
 	mat.set_shader_parameter("greenhouse_band",greenhouse_band)
+	mat.set_shader_parameter("across_x",across_x)
 	if source != null:
 		if source.albedo_texture != null:
 			mat.set_shader_parameter("wall_texture", source.get_meta("authored_albedo", source.albedo_texture))
@@ -97,63 +98,86 @@ static func wall_material_from(source: StandardMaterial3D, height: float, bottom
 		mat.set_shader_parameter("tint", Color(0.43, 0.42, 0.37))
 	mat.set_shader_parameter("wall_height", height)
 	mat.set_shader_parameter("wall_bottom", bottom)
-	mat.set_shader_parameter("fade_inner", 3.8)
-	mat.set_shader_parameter("fade_radius", FADE_RADIUS)
-	mat.set_shader_parameter("min_opacity", 0.0)
-	mat.set_shader_parameter("room_clip",_room_clip)
-	_max_top = maxf(_max_top, height + bottom)
-	if _fade_center.is_finite():
-		mat.set_shader_parameter("fade_center", _fade_center)
-		mat.set_shader_parameter("fade_camera", _fade_camera)
-		_update_fade_range()
+	mat.set_shader_parameter("cutaway_enabled", cutaway and not glass_blocks and bottom < 0.08)
+	mat.set_shader_parameter("room_edges",_edges(_fade_bounds))
+	mat.set_shader_parameter("fade_center", _fade_center if _fade_center.is_finite() else Vector3(100000, 100000, 100000))
+	mat.set_shader_parameter("fade_camera", _fade_camera if _fade_camera.is_finite() else Vector3(0.57735, 0.57735, 0.57735))
 	_walls[key] = mat
 	return mat
 
+static func _edges(area: Rect2) -> Vector4:
+	return Vector4(area.position.x,area.position.y,area.end.x,area.end.y)
+
 static func update_wall_fade(center: Vector3, camera_direction: Vector3 = Vector3(0.57735, 0.57735, 0.57735), bounds := Rect2()) -> void:
-	var clip := Vector4(bounds.position.x,bounds.position.y,bounds.end.x,bounds.end.y)
-	var changed := clip != _room_clip
-	_room_clip = clip
 	var moved := center != _fade_center
 	var turned := camera_direction != _fade_camera
+	var changed := bounds != _fade_bounds
 	if not moved and not turned and not changed:
 		return
 	_fade_center = center
 	_fade_camera = camera_direction
-	if turned or changed or clip!=Vector4.ZERO:
-		_update_fade_range()
+	_fade_bounds = bounds
+	_fade_range_sq = FADE_RADIUS * FADE_RADIUS
+	if bounds.has_area():
+		var point := Vector2(center.x,center.z)
+		var extent := (bounds.position-point).abs().max((bounds.end-point).abs())
+		_fade_range_sq = (extent+Vector2.ONE).length_squared()
 	for mat: ShaderMaterial in _walls.values():
-		if changed: mat.set_shader_parameter("room_clip",clip)
+		if changed:
+			mat.set_shader_parameter("room_edges",_edges(bounds))
 		if moved:
 			mat.set_shader_parameter("fade_center", center)
 		if turned:
 			mat.set_shader_parameter("fade_camera", camera_direction)
 	load("res://scripts/building/wall_attachment.gd").refresh_near()
 
-static func _update_fade_range() -> void:
-	if _room_clip.z>_room_clip.x:
-		_fade_range_sq = Vector2(_room_clip.z-_room_clip.x+1,_room_clip.w-_room_clip.y+1).length_squared()
-		return
-	# Bound the shader's entire projected segment, including its rounded far end.
-	var reach := _max_top * Vector2(_fade_camera.x, _fade_camera.z).length() / maxf(_fade_camera.y, 0.2)
-	_fade_range_sq = (reach + FADE_RADIUS) * (reach + FADE_RADIUS)
-
 static func outside_fade(point: Vector3) -> bool:
+	if _fade_bounds.has_area():
+		return not _fade_bounds.grow(1.0).has_point(Vector2(point.x,point.z))
 	var offset := point - _fade_center
 	return offset.x * offset.x + offset.z * offset.z > _fade_range_sq
 
-static func wall_visual(size: Vector3, kind: String) -> MeshInstance3D:
+static func can_cut(size: Vector3, bottom := 0.0) -> bool:
+	return bottom < 0.08 and size.y >= 1.8 and minf(size.x, size.z) <= 0.605 and maxf(size.x, size.z) >= 0.8
+
+static func wall_visual(size: Vector3, kind: String, cutaway := true) -> MeshInstance3D:
 	var visual := WALL_VISUAL.new()
-	var mesh := _wall_box(size)
-	visual.mesh = mesh
-	visual.material_override = wall_material(kind, size.y)
+	var cut := cutaway and can_cut(size) and kind != "wall_glass_block"
+	visual.mesh = _cut_wall_box(size) if cut else _wall_box(size)
+	visual.material_override = wall_material(kind, size.y, cut, size.x<size.z)
 	if kind == "wall_glass_block":
 		visual.add_to_group("glass_block_visuals")
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	attach_wall_shadow(visual, size, mesh)
+	attach_wall_shadow(visual, size, _wall_box(size))
 	return visual
 
-# Transparency affects only camera visibility. An opaque, shadow-only surface
-# keeps the light occlusion identical to the full physical wall.
+# Keep the authored CSG collider; replace only its rendered surface.
+static func cutaway_csg(wall: CSGBox3D, material: ShaderMaterial) -> void:
+	var visual := WALL_VISUAL.new()
+	visual.name = "Cutaway_" + str(wall.name)
+	visual.mesh = _cut_wall_box(wall.size)
+	visual.material_override = material
+	visual.transform = wall.transform
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wall.get_parent().add_child(visual)
+	wall.set_meta("cutaway_visual", visual)
+	wall.visible = false
+	attach_wall_shadow(visual, wall.size, _wall_box(wall.size))
+
+static func _cut_wall_box(size: Vector3) -> BoxMesh:
+	if not _cut_meshes.has(size):
+		if _cut_meshes.size() >= 4096:
+			_cut_meshes.clear()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		if size.x >= size.z:
+			mesh.subdivide_width = mini(255, maxi(0, ceili(size.x / 0.45) - 1))
+		else:
+			mesh.subdivide_depth = mini(255, maxi(0, ceili(size.z / 0.45) - 1))
+		_cut_meshes[size] = mesh
+	return _cut_meshes[size]
+
+# The shadow proxy preserves the physical wall's light occlusion.
 static func attach_wall_shadow(wall: Node3D, size: Vector3, existing_mesh: BoxMesh = null) -> MeshInstance3D:
 	var previous := wall.get_node_or_null("WallShadowCaster") as MeshInstance3D
 	if previous != null:

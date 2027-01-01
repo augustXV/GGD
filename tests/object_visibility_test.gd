@@ -20,6 +20,19 @@ func verify_geometry(scope: Node, name_: String) -> void:
 			limited += 1
 	check(count>100 and limited==0,"%s: %d meshes, %d artificial distance limits" % [name_,count,limited])
 
+func fixture_visibility(lamps: Array) -> bool:
+	for lamp in lamps:
+		if not is_instance_valid(lamp) or not is_instance_valid(lamp.visual):
+			return false
+		var authored_visible: bool = lamp.kind in ["wall","floor","desk"] or lamp.phyto_material!=null
+		if lamp.visual.is_visible_in_tree()!=authored_visible:
+			return false
+		if authored_visible and not is_instance_valid(lamp.glass):
+			return false
+		if not authored_visible and lamp.glass!=null:
+			return false
+	return true
+
 func render_probe() -> void:
 	if DisplayServer.get_name()=="headless": return
 	var viewport := SubViewport.new()
@@ -77,20 +90,14 @@ func _run() -> void:
 	while sector.nav_region.is_baking(): await get_tree().process_frame
 	verify_geometry(sector,"Expedition")
 	var lamps := get_tree().get_nodes_in_group("raid_lamps")
-	var visible_lamps := 0
-	for lamp in lamps:
-		if is_instance_valid(lamp.visual) and lamp.visual.is_visible_in_tree(): visible_lamps+=1
-	check(lamps.size()>100 and visible_lamps==lamps.size(),"All physical lamp bodies exist, including distant ones (%d/%d)" % [visible_lamps,lamps.size()])
+	check(lamps.size()>100 and fixture_visibility(lamps),"Every fixture retains its authored visibility, including distant ones")
 	var actor := ExpeditionManager.squad_manager.get_active_leader()
 	var old := actor.global_position
 	actor.set_physics_process(false)
 	var rooms := sector._get_non_entry_rooms()
 	actor.global_position = rooms.back().global_position + Vector3.UP*0.2
 	for i in 35: await get_tree().physics_frame
-	var remaining := 0
-	for lamp in lamps:
-		if is_instance_valid(lamp.visual) and lamp.visual.is_visible_in_tree():remaining+=1
-	check(remaining==lamps.size(),"Moving across the floor does not delete or hide lamp bodies")
+	check(fixture_visibility(lamps),"Moving does not hide visible fixtures or reveal intentional ceiling cutaways")
 	actor.global_position = old
 	print("OBJECT VISIBILITY RESULT: ",failures)
 	get_tree().quit(failures)

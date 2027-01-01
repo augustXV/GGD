@@ -55,24 +55,16 @@ func _run() -> void:
 	if is_instance_valid(plug):
 		_check(_hit(player, plug.global_position - plug.global_basis.z, plug.global_position + plug.global_basis.z), "Sealed socket still collides")
 	var probe := preload("res://scripts/building/base_wall_visual.gd")
-	var bounds := Rect2(wall.global_position.x-2,wall.global_position.z-4,4,4)
-	SURFACE.update_wall_fade(focus, Vector3.ONE.normalized(),bounds)
-	_check(probe.wall_opacity(wall,wall.global_position,Vector2.ZERO)<0.1,"Occupied front wall is cut")
-	_check(probe.wall_opacity(wall,wall.global_position+Vector3.RIGHT*2.6,Vector2.ZERO)>0.99,"Next room stays opaque on same wall")
-	var sample_zone := Rect2()
-	for module in sector.sight_rooms:
-		if module.has_meta("flat_count"):
-			sample_zone = sector.sight_rooms[module][0]
-			break
-	_check(sample_zone.has_area(),"Found a residential sight zone")
-	if sample_zone.has_area():
-		var c := sample_zone.get_center()
-		var center := Vector3(c.x,player.global_position.y,c.y)
-		_check(sector._sight_bounds(center).is_equal_approx(sample_zone),"Cutaway follows the flat room")
-		SURFACE.update_wall_fade(center,Vector3.ONE.normalized(),sample_zone)
-		var clip: Vector4 = wall.material.get_shader_parameter("room_clip")
-		_check(clip==Vector4(sample_zone.position.x,sample_zone.position.y,sample_zone.end.x,sample_zone.end.y),"Only current room reaches shader")
-		SURFACE.update_wall_fade(focus,direction,sector._sight_bounds(focus))
+	var toward := Vector3(1, 0, 1).normalized()
+	var sample_focus := wall.global_position - toward * 1.2
+	sample_focus.y = wall.global_position.y - wall.size.y * 0.5 + 0.4
+	SURFACE.update_wall_fade(sample_focus, Vector3.ONE.normalized())
+	_check(is_instance_valid(wall.get_meta("cutaway_visual", null)) and not wall.visible, "Structural wall has a separate cutaway visual")
+	_check(probe.wall_opacity(wall, wall.global_position, Vector2.ZERO) < 0.1, "Occluding upper wall is cut")
+	_check(probe.wall_opacity(wall, wall.global_position + Vector3.RIGHT * 3.0, Vector2.ZERO) > 0.99, "Adjacent wall stays intact")
+	SURFACE.update_wall_fade(sample_focus + Vector3.UP * 4, Vector3.ONE.normalized())
+	_check(probe.wall_opacity(wall, wall.global_position, Vector2.ZERO) > 0.99, "Other floors stay intact")
+	SURFACE.update_wall_fade(focus, direction)
 	var faults := get_tree().get_nodes_in_group("room_faults")
 	_check(not faults.is_empty(),"Seed has active faults")
 	if not faults.is_empty():

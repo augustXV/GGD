@@ -55,7 +55,6 @@ func geometry_signature(room: ModularRoom) -> String:
 
 func check_zone(room: ModularRoom, zone: Dictionary, blocked: Array[String]) -> void:
 	var groups := [0,0]
-	var storage: bool = room.get_meta("room_style")=="storage"
 	for item: Node3D in room.get_node("FunctionalInterior").get_children():
 		if item.is_in_group("passage_furniture") or not (item.is_in_group("room_equipment") or item.is_in_group("raid_worksites")):
 			continue
@@ -64,7 +63,7 @@ func check_zone(room: ModularRoom, zone: Dictionary, blocked: Array[String]) -> 
 			continue
 		var annex: bool = p.x>zone.side_cut or p.y>zone.cut
 		groups[int(annex)] += 1
-		if item.get_meta("activity")!=("sort" if storage or annex else zone.activity):
+		if item.get_meta("activity")!=(zone.profile.annex if annex else zone.activity):
 			blocked.append("mixed furnishings "+str(room.get_center_cell()))
 	var space: float = (zone.side_cut-zone.start.x)*(zone.cut-zone.start.y)-zone.step.x*zone.step.y
 	if groups[0]==0 or groups[0]>maxi(2,ceili(space/24.0)) or ((zone.cut<20 or zone.side_cut<20) and groups[1]==0):
@@ -98,9 +97,12 @@ func _run() -> void:
 	var annexes := 0
 	var waiting_halls := 0
 	var links := 0
+	var joins := {"direct": 0, "vestibule": 0, "corridor": 0, "long": 0}
 	var corridors := 0
 	var furnished := 0
 	var equipment := 0
+	var wings:=0
+	var groups:=0
 	var patrols := 0
 	var first_shape := ""
 	var same_shape := ""
@@ -158,6 +160,15 @@ func _run() -> void:
 		var unreachable: Array[String] = []
 		var flats := 0
 		var blocked: Array[String] = []
+		groups+=int(stats.get("patrol_groups",0))
+		for bounds:Rect2 in sector.wing_bounds:
+			wings+=1
+			var owner_room:ModularRoom=sector.wing_bounds[bounds]
+			var center:=Vector3(bounds.get_center().x,owner_room.global_position.y,bounds.get_center().y)
+			if sector._room_at(center)!=owner_room or not reaches(nav_map,owner_room.global_position,center,1.5):
+				blocked.append("wing "+str(bounds))
+			for bridge:Rect2 in sector.passages:
+				if bridge.intersects(bounds): blocked.append("overlap "+str(bounds))
 		links += int(stats.get("shifted_links",0))
 		patrols += int(stats.get("indoor_patrols",0))
 		for module in rooms:
@@ -186,16 +197,27 @@ func _run() -> void:
 			for site: Dictionary in module.get_meta("patrol_sites",[]):
 				if not reaches(nav_map,module.global_position,module.to_global(site.position),0.95):
 					blocked.append("enemy "+str(module.get_center_cell())+" "+str(site.position))
-			for gate in module.get_sockets():
-				if gate.has_meta("passage"):
-					var peer := gate.connected_to
-					var span := peer.global_position-gate.global_position
-					var mid := gate.global_position+span*0.5
-					mid.y = module.global_position.y
-					if span.length()<8 or absf(span.dot(gate.global_basis.x))>0.05 or not reaches(nav_map,module.global_position,mid,1.1) or not reaches(nav_map,mid,module.global_position,1.1):
-						blocked.append("passage "+str(module.get_center_cell()))
-				elif gate.has_meta("offset") and (gate.global_position.distance_to(gate.connected_to.global_position)>0.05 or not reaches(nav_map,module.global_position,gate.global_position,1.25)):
-					blocked.append("offset "+str(module.get_center_cell()))
+			for gate: RoomSocket in module.get_sockets():
+				var peer := gate.connected_to
+				if not gate.is_connected or peer == null or gate.get_instance_id() > peer.get_instance_id():
+					continue
+				var span := peer.global_position - gate.global_position
+				var length := span.length()
+				var kind := "direct" if length < 2.0 else ("vestibule" if length < 6.0 else ("long" if length > 13.0 else "corridor"))
+				joins[kind] += 1
+				var aligned := absf(span.dot(gate.global_basis.x)) <= 0.05 and absf(span.y) <= 0.05
+				var opposed := gate.get_outward_direction().dot(peer.get_outward_direction()) < -0.99
+				var forward := gate.global_position - gate.get_outward_direction() * 0.4
+				var back := peer.global_position - peer.get_outward_direction() * 0.4
+				forward.y = module.global_position.y
+				back.y = module.global_position.y
+				var mid := (forward + back) * 0.5
+				var traversable := reaches(nav_map, forward, back, 1.1) and reaches(nav_map, back, forward, 1.1)
+				if length >= 2.0:
+					traversable = traversable and reaches(nav_map, forward, mid, 1.1) and reaches(nav_map, mid, back, 1.1) and reaches(nav_map, back, mid, 1.1) and reaches(nav_map, mid, forward, 1.1)
+				var valid_span := (length < 2.0 and (not gate.has_meta("offset") or length <= 0.05)) or (length >= 2.0 and gate.has_meta("passage") and span.normalized().dot(gate.get_outward_direction()) > 0.99)
+				if peer.connected_to != gate or not aligned or not opposed or not traversable or not valid_span:
+					blocked.append("connection %s %s %.2f" % [module.get_center_cell(), kind, length])
 			for zone: Dictionary in module.get_meta("inner_zones",[]):
 				check_zone(module,zone,blocked)
 				suites += 1
@@ -250,8 +272,8 @@ func _run() -> void:
 				var access: Vector3 = stall.to_global(point)
 				if not reaches(nav_map,sector.get_entry_position(),access,1.1):
 					unreachable.append("stall " + str(stall.get_meta("site")))
-		if not reaches(nav_map, sector.get_entry_position(), sector.get_exit_position()):
-			unreachable.append("exit")
+		if not reaches(nav_map, sector.get_entry_position(), sector.get_exit_position()) or not reaches(nav_map, sector.get_exit_position(), sector.get_entry_position()):
+			unreachable.append("exit/return")
 		if i == 0 or i == 11:
 			for code in sector.service.posts:
 				var post: Node3D = sector.service.posts[code]
@@ -260,6 +282,8 @@ func _run() -> void:
 		check(unreachable.is_empty(), "Physical navigation to rooms, loot, posts and lift: " + str(unreachable))
 		sector.queue_free()
 		await wait_frames(10)
+	check(joins.direct > 0 and joins.vestibule > 0 and joins.corridor > 0 and joins.long > 0, "All connection types: %s" % joins)
+	check(wings>0 and groups>0,"Side wings %d and patrol groups %d"%[wings,groups])
 	check(suites>stepped and stepped>0 and annexes>0 and waiting_halls>0 and waiting_halls*10<suites,"Interior rooms %d, L-shaped %d, back rooms %d, waiting halls %d" % [suites,stepped,annexes,waiting_halls])
 	check(furnished>0,"Furnished corridors with 2.4m clearance %d/%d" % [furnished,corridors])
 	check(links>0 and corridors>0 and equipment>suites and patrols>0,"Offset joins %d, corridors %d, equipment %d, indoor patrols %d" % [links,corridors,equipment,patrols])

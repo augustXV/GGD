@@ -46,6 +46,7 @@ func _create_card(index: int) -> Dictionary:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(portrait)
+
 	var hp := ProgressBar.new()
 	hp.custom_minimum_size = Vector2(0, 4)
 	hp.show_percentage = false

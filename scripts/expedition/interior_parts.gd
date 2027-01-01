@@ -74,10 +74,10 @@ static func wall_size(at: Vector3, size: Vector3, finish: String) -> Vector3:
 	size[axis] = minf(size[axis],maxf(0.085,snappedf(size[axis]*ratio,0.005)))
 	return size
 
-static func wall(parent: Node3D, at: Vector3, size: Vector3, finish := "wall_base_apartment_wallpaper") -> void:
+static func wall(parent: Node3D, at: Vector3, size: Vector3, finish := "wall_base_apartment_wallpaper", cutaway := true) -> void:
 	size = wall_size(at,size,finish)
 	var body := solid(parent, at, size)
-	body.add_child(SURFACE.wall_visual(size, finish))
+	body.add_child(SURFACE.wall_visual(size, finish, cutaway))
 
 static func label(parent: Node3D, at: Vector3, text: String, distance := 10.0) -> Label3D:
 	var sign := Label3D.new()

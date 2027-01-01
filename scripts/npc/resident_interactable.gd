@@ -39,7 +39,7 @@ func refresh_quest_marker() -> void:
 func get_prompt_text() -> String:
 	if resident and resident.has_meta("service_follower"):
 		return "[Space] "+resident.data.resident_name+(" · ждать" if resident.get_meta("recruit_accepted",false) else " · за мной")
-	if resident and resident.has_meta("conscript"): return "[SPACE] Состав звена · "+resident.data.resident_name
+	if resident and resident.has_meta("conscript"): return "[SPACE] Карточка · "+resident.data.resident_name
 	if resident != null and resident.data != null:
 		if bool(resident.get_meta("recruitable", false)):
 			if resident.data.default_dialogue_id=="demid_intro":
@@ -60,7 +60,8 @@ func interact(_actor: Node3D) -> void:
 		_notify_prompt_updated()
 		return
 	if resident and resident.has_meta("conscript"):
-		GameManager.service_post.use("lift")
+		if is_instance_valid(GameManager.service_post):
+			GameManager.service_post.open_person(resident)
 		return
 	if resident != null:
 		if bool(resident.get_meta("recruitable", false)):

@@ -39,7 +39,8 @@ static func make(parent: Node3D, kind: String, pos: Vector3, key: String, memory
 	parent.add_child(item)
 	if history_.has(key):
 		var sector := FloorLayout.get_floor_of(parent)
-		item.global_transform = sector.global_transform * history_[key].pose
+		# The room can still move while the floor is assembled.
+		item.set_deferred("global_transform", sector.global_transform * history_[key].pose)
 	return item
 
 func _ready() -> void:
@@ -179,4 +180,3 @@ static func draw(parent: Node3D, data: Dictionary) -> void:
 			if kind == "desk":
 				P.part(parent,Vector3(0.53,0.39,0),Vector3(0.52,0.69,0.77),wood)
 				P.part(parent,Vector3(-0.3,0.85,0),Vector3(0.37,0.022,0.29),P.IVORY).rotation.y = 0.27
-

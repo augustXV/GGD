@@ -5,6 +5,9 @@ const ITEMS := preload("res://scripts/expedition/household_item.gd")
 const DRAWER := preload("res://scripts/expedition/flat_drawer.gd")
 const FIND := preload("res://scripts/expedition/field_supplies.gd")
 const DRESSING := preload("res://scripts/building/room_dressing.gd")
+const FURNISH := preload("res://scripts/expedition/apartment_furnishing.gd")
+const PLAN := preload("res://scripts/expedition/apartment_plan.gd")
+const HISTORY := preload("res://scripts/expedition/interior_history.gd")
 const PAPER := "wall_base_apartment_wallpaper"
 const STORIES := ["Обжито", "Спешный отъезд", "Разграблено", "Последняя оборона", "Прорыв трубы", "Ночлег утильщиков", "Нападение мутантов"]
 const EDGE := 18.2
@@ -70,7 +73,7 @@ func build(module: ModularRoom, parent: Node3D, random: RandomNumberGenerator, s
 		var divider := rng.randf_range(8.64, 9.05)
 		if split:
 			var passage := routes.randf()
-			_flat(level, 0.0, divider, "standard")
+			_flat(level, 0.0, divider, "standard", passage >= 0.4)
 			_flat(level, divider, 17.8 - divider, "sealed" if passage < 0.16 else ("linked" if passage < 0.4 else "standard"))
 		else:
 			_flat(level, 0.0, 17.8, ["standard","walkthrough","loop"][routes.randi_range(0,2)])
@@ -152,6 +155,11 @@ func _landing(bay: Node3D, rise: float, index: int) -> void:
 		for side in [-1,1]:
 			P.part(alternate, Vector3(2.08*side,0.005,0), Vector3(0.11,0.01,4.05), Color("c39b50"))
 	P.mailboxes(bay, Vector3(2.35, 1.33, LANDING - 0.22), index)
+	var lights:Array=room.get_meta("lamp_anchors",[])
+	var light_at:=room.to_local(bay.to_global(Vector3(2.35,2.14,LANDING-0.25)))
+	var normal:=room.global_basis.inverse()*bay.global_basis*Vector3.FORWARD
+	lights.append({"at":light_at,"kind":"wall","yaw":atan2(normal.x,normal.z)})
+	room.set_meta("lamp_anchors",lights)
 	var panel := preload("res://scripts/building/wall_attachment.gd").mount(bay, Vector3(2, 0.54, LANDING - 0.115), Vector3.FORWARD, 1.08)
 	if panel != null:
 		P.part(panel, Vector3.ZERO, Vector3(3.65, 1.08, 0.032), Color("405d54"))
@@ -195,6 +203,7 @@ func _surface(flat: Node3D, title: String, rect: Rect2, kind: String) -> void:
 	if kind == "parquet":
 		finish = ["parquet", "parquet", "boards", "living"][posmod(hash([serial, flats, flat.get_meta("wear", 1)]),4)]
 	tile.material_override = P.SURFACE.floor_material(finish)
+	HISTORY.tint(tile,rect.size,flat.get_meta("wear"),flat.get_meta("address"),1.0 if kind=="hall" else (2.0 if kind=="parquet" else 3.0))
 	tile.visibility_range_end = 0.0
 	tile.add_to_group("structural_floor_visuals")
 	tile.set_meta("audio_surface",kind)
@@ -206,7 +215,7 @@ func _surface(flat: Node3D, title: String, rect: Rect2, kind: String) -> void:
 	anchors.append({"at":room.to_local(tile.global_position+Vector3.UP*2.45),"kind":fixture_kind})
 	room.set_meta("lamp_anchors",anchors)
 
-func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
+func _flat(level: Node3D, x0: float, width: float, route: String, allow_plan := true) -> void:
 	flats += 1
 	var flat := Node3D.new()
 	flat.name = "Flat%d" % flats
@@ -218,9 +227,16 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	var wear := rng.randi_range(1, 2) if event in [0, 1, 5] else rng.randi_range(2, 4)
 	var decor := DRESSING.rng_for(rng.seed,address)
 	flat.set_meta("incident", STORIES[event])
+	flat.set_meta("trace_event",HISTORY.EVENTS[event])
 	flat.set_meta("wear", wear)
 	flat.set_meta("address",address)
 	flat.set_meta("route",route)
+	flat.set_meta("plan_id","legacy")
+	if allow_plan and route == "standard":
+		var layout := PLAN.choose(width,rng.seed,address,memory)
+		if not layout.is_empty():
+			_build_plan(flat,width,layout,address,event,wear)
+			return
 	var breach := route in ["sealed","linked"]
 	var wall := PAPER
 	# The vestibule connects to services on either side, then to the shared inner hall.
@@ -241,6 +257,9 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 	_v(flat, kitchen, 0, cross, cross/2, PAPER)
 	_h(flat,cross,0,wet,-1,PAPER)
 	_h(flat,cross,kitchen,width,-1,PAPER)
+	var patrol:Array=room.get_meta("patrol_sites",[])
+	patrol.append({"position":room.to_local(flat.to_global(Vector3(hall,0.12,cross+1.27))),"activity":"beds","incident":flat.get_meta("trace_event")})
+	room.set_meta("patrol_sites",patrol)
 	_surface(flat,"Прихожая",Rect2(wet,0,2.64,cross),"hall")
 	_surface(flat,"Санузел",Rect2(0,0,wet,cross),"bath")
 	_surface(flat,"Кухня",Rect2(kitchen,0,width-kitchen,cross),"kitchen")
@@ -361,3 +380,87 @@ func _flat(level: Node3D, x0: float, width: float, route: String) -> void:
 		DRESSING.prop(flat,"dining_mug",Vector3(edge-0.48,1.03,0.38),Vector3(0.13,0.12,0.13))
 	var fixtures: Array = room.get_meta("lamp_anchors")
 	fixtures.append({"at":room.to_local(flat.to_global(Vector3(divider+0.4,1.5,9.28))),"kind":"floor"})
+
+func _build_plan(flat: Node3D, width: float, layout: Dictionary, address: String, event: int, wear: int) -> void:
+	var plan: Dictionary = layout.plan
+	flat.set_meta("plan_id",plan.id)
+	HISTORY.traces(flat,Vector3(layout.entry,0.037,1.25),1.0,HISTORY.EVENTS[event],wear,rng.seed,"residential")
+	flat.set_meta("plan_mirrored",layout.flip)
+	flat.set_meta("plan_altered",layout.altered)
+	_v(flat,0,0,10,-1,PAPER)
+	_h(flat,0,0,width,layout.entry,PAPER)
+	for wall in layout.walls:
+		if wall[0]:
+			_v(flat,wall[1],wall[2],wall[3],-1,PAPER)
+		else:
+			_h(flat,wall[1],wall[2],wall[3],-1,PAPER)
+	for key in layout.floors:
+		_surface(flat,plan.rooms[key][0],layout.floors[key],plan.rooms[key][1])
+	var sign_x: float = layout.entry + (2.25 if layout.entry < width/2 else -2.25)
+	P.plaque(flat,Vector3(sign_x,1.9,-0.1),Vector3.FORWARD,"Кв. "+address,1.8)
+	var center: Vector2 = layout.floors[plan.patrol].get_center()
+	var patrol: Array = room.get_meta("patrol_sites",[])
+	patrol.append({"position":room.to_local(flat.to_global(Vector3(center.x,0.12,center.y))),"activity":"beds","incident":flat.get_meta("trace_event")})
+	room.set_meta("patrol_sites",patrol)
+	for prop in FURNISH.arrange(layout,width,address,rng.seed,memory):
+		var at := Vector3(prop[1],0,prop[2])
+		var direction: String = prop[3]
+		var yaw: float = {"N":PI,"S":0.0,"W":-PI/2,"E":PI/2}[direction]
+		var kind: String = prop[0]
+		if ITEMS.SIZES.has(kind):
+			var key: String = address+"/"+prop[4]
+			var item := ITEMS.make(flat,kind,at,key,memory,wear)
+			if item != null and not memory.furniture.has(key):
+				item.rotation.y = yaw - (PI if kind in ["sofa","armchair","desk","radio"] else 0.0)
+		elif kind == "closet":
+			var cabinet := DRAWER.new()
+			cabinet.position = at
+			cabinet.rotation.y = yaw-PI
+			cabinet.configure(memory,address,event)
+			flat.add_child(cabinet)
+			_model(cabinet,"retro_closet",Vector3(0,0.95,0),Vector3(0.98,1.9,0.78),P.WOOD)
+		else:
+			var anchor := Node3D.new()
+			anchor.position = at
+			anchor.rotation.y = yaw
+			flat.add_child(anchor)
+			_fixture(anchor,kind,address,event)
+
+func _fixture(anchor: Node3D, kind: String, address: String, event: int) -> void:
+	var size: Vector3
+	var model: String
+	var color := P.IVORY
+	match kind:
+		"bed":
+			size = Vector3(1.18,0.78,2.32)
+			model = "bunker_cot"
+			color = P.WOOD
+			_model(anchor,"retro_pillow",Vector3(0,0.86,-0.72),Vector3(0.8,0.16,0.44),P.IVORY)
+			P.part(anchor,Vector3(0,0.82,0.34),Vector3(1.14,0.08,1.42),Color("516c61") if event%2 else Color("83453c"))
+		"counter":
+			anchor.rotation.y += PI/2
+			size = Vector3(0.81,0.96,2.53)
+			color = P.WOOD
+			model = "custom_counter"
+			_model(anchor,"retro_sink",Vector3(0,0.97,-0.67),Vector3(0.55,0.16,0.77),P.STEEL)
+			if event != 2:
+				FIND.place(anchor,Vector3(-0.22,0.98,0.28),"meds" if event==4 else "food",address+"/kitchen",memory)
+		"tv":
+			anchor.rotation.y -= PI/2
+			size = Vector3(0.72,0.64,1.32)
+			model = "bunker_footlocker"
+			color = P.WOOD
+			if event != 2:
+				_model(anchor,"retro_tv",Vector3(0,0.99,0),Vector3(0.58,0.7,0.94),P.WOOD)
+		"tub":
+			size = Vector3(0.83,0.62,1.77)
+			model = "custom_bathtub"
+		"toilet":
+			size = Vector3(0.56,0.92,0.81)
+			model = "retro_toilet"
+		_:
+			push_warning("Unknown apartment fixture: "+kind)
+			return
+	var pos := Vector3.UP*size.y*0.5
+	_model(anchor,model,pos,size,color)
+	P.solid(anchor,pos,size)

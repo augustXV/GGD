@@ -65,8 +65,9 @@ func verify_mounts(scope: Node, minimum: int) -> void:
 		var mat: ShaderMaterial = (wall.material if wall is CSGBox3D else wall.material_override) as ShaderMaterial
 		var bottom: float = wall.global_position.y - float(mat.get_shader_parameter("wall_height"))*0.5
 		var dir := Vector3(1,0.7,1).normalized()
-		SURFACE.update_wall_fade(Vector3(sample.x,bottom+0.4,sample.z),dir)
-		check(mount.opacity_at(sample) < 0.02,"Decor fades with wall")
+		var toward := Vector3(dir.x,0,dir.z).normalized()
+		SURFACE.update_wall_fade(Vector3(sample.x,bottom+0.4,sample.z)-toward*1.2,dir)
+		check((mount.opacity_at(sample) < 0.02) == bool(mat.get_shader_parameter("cutaway_enabled")),"Decor follows wall")
 		SURFACE.update_wall_fade(sample+Vector3(60,0,60),dir)
 		check(mount.opacity_at(sample) > 0.98,"Decor restored with wall")
 		break

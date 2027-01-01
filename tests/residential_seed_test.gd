@@ -1,6 +1,7 @@
 extends Node
 
 const LAYOUT := preload("res://scripts/expedition/residential_layout.gd")
+const CATALOG := preload("res://scripts/expedition/apartment_catalog.gd")
 
 func _ready() -> void:
 	call_deferred("_run")
@@ -24,10 +25,28 @@ func _run() -> void:
 		var n := int(room.get_meta("flat_count"))
 		var targets: Array = room.get_meta("walk_targets")
 		var variants := []
+		var expected_targets := 4
 		for flat in get_tree().get_nodes_in_group("expedition_flats"):
 			var route: String = flat.get_meta("route")
 			routes[route] = int(routes.get(route,0)) + 1
 			variants.append(route)
+			var id: String = flat.get_meta("plan_id")
+			if id == "legacy":
+				var siblings := 0
+				for child in flat.get_parent().get_children():
+					if child.is_in_group("expedition_flats"):
+						siblings += 1
+				expected_targets += 6 + int(siblings == 1)
+			else:
+				var count := 0
+				for plan in CATALOG.PLANS:
+					if plan.id == id:
+						count = plan.rooms.size()
+						break
+				if count == 0:
+					print("FAIL: unknown plan ",id," seed ",value)
+					failures += 1
+				expected_targets += count
 			if route in ["linked","sealed"] and flat.position.x < 8:
 				print("FAIL: missing neighboring apartment ",value)
 				failures += 1
@@ -39,7 +58,7 @@ func _run() -> void:
 			failures += 1
 		decor_signatures.append(hash(decor))
 		var signature := hash([targets,variants])
-		if n < 4 or n > 6 or targets.size() != 4 + 6*n + (8-n) or signatures.has(signature):
+		if n < 4 or n > 6 or targets.size() != expected_targets or signatures.has(signature):
 			print("FAIL: seed ",value," flats ",n," targets ",targets.size())
 			failures += 1
 		signatures[signature] = value
@@ -53,4 +72,3 @@ func _run() -> void:
 	print("ROUTES: ",routes)
 	print("SEEDS: ",signatures.size()," distinct, ",distribution," digest ",hash(signatures.keys())," failures ",failures)
 	get_tree().quit(failures)
-

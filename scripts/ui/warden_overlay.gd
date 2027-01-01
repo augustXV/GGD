@@ -28,13 +28,19 @@ var squad_roster: Array[ResidentData] = []
 @onready var patrol := Button.new()
 var squad_checks: Dictionary = {}
 
+var expanded:=false
+var more: Button
+var reports: Button
+
 func _ready() -> void:
+	more = Button.new()
+	reports = Button.new()
 	add_to_group("warden_overlay")
 	panel.visible = false
 	events_overlay = preload("res://scripts/ui/base_event_overlay.gd").new()
 	add_child(events_overlay)
 	events_button = Button.new()
-	events_button.text = "Дела блока / политика"
+	events_button.text = "Дела блока"
 	var footer := $Root/CardPanel/Margin/VBox
 	footer.add_child(events_button)
 	footer.move_child(events_button, finish_day_btn.get_index())
@@ -42,7 +48,7 @@ func _ready() -> void:
 	district_overlay = preload("res://scripts/ui/district_overlay.gd").new()
 	add_child(district_overlay)
 	var district_button := Button.new()
-	district_button.text = "Районные сети и договоры"
+	district_button.text = "Сети и договоры"
 	footer.add_child(district_button)
 	footer.move_child(district_button, finish_day_btn.get_index())
 	district_button.pressed.connect(func():
@@ -62,11 +68,40 @@ func _ready() -> void:
 	close_btn.pressed.connect(close)
 	finish_day_btn.pressed.connect(_finish_day)
 	cover_btn.pressed.connect(_close_illicit_still)
+	reports.text="Сводка"
+	reports.toggle_mode=true
+	reports.toggled.connect(func(on:bool):
+		footer.get_node("Forecast").visible=on
+		footer.get_node("DailyReport").visible=on
+		reports.theme_type_variation="ActiveChoice" if on else &"")
+	footer.get_node("Forecast").hide()
+	footer.get_node("DailyReport").hide()
+	footer.add_child(reports)
+	more.text="Опыт и связи"
+	more.toggle_mode=true
+	more.toggled.connect(func(on:bool):
+		expanded=on
+		_show_details(selected_resident))
+	details_box.add_child(more)
+	var actions:=HFlowContainer.new()
+	footer.add_child(actions)
+	for b in [events_button,district_button,reports,finish_day_btn,close_btn]:
+		b.reparent(actions)
+		b.custom_minimum_size.y=38
+	launch_btn.text="Выбрать этаж  →"
+	launch_btn.theme_type_variation="PrimaryAction"
+	for column_name in ["Left","CenterScroll/Center","Right"]:
+		var section_label:=Label.new()
+		section_label.text={"Left":"ЖИЛЬЦЫ","CenterScroll/Center":"СМЕНА","Right":"ВЫЛАЗКА"}[column_name]
+		section_label.modulate=Color("edc081")
+		var box:=footer.get_node("Columns/"+column_name)
+		box.add_child(section_label)
+		box.move_child(section_label,0)
 	var column := launch_btn.get_parent()
 	leader_choice.fit_to_longest_item = false
 	briefing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	briefing.add_theme_font_size_override("font_size", 13)
-	patrol.text = "Обход крыла · B — закончить"
+	patrol.text = "Обход крыла  [B]"
 	patrol.pressed.connect(_start_patrol)
 	for control in [leader_choice, briefing, patrol]:
 		column.add_child(control)
@@ -102,14 +137,15 @@ func _toggle_rest() -> void:
 		_refresh()
 
 func _refresh() -> void:
-	events_button.text = "Дела блока (%d) / политика" % BaseEventManager.active_events.size()
+	events_button.text = "Дела блока (%d)" % BaseEventManager.active_events.size()
 	_refresh_incident()
 	$Root/CardPanel/Margin/VBox/Forecast.text = GameManager.base_forecast()
 	$Root/CardPanel/Margin/VBox/DailyReport.text = (GameManager.last_day_report + " " + ExpeditionManager.last_raid_report).strip_edges()
 	finish_day_btn.disabled = GameManager.current_phase != GameManager.Phase.DAY or ExpeditionManager.is_expedition_active
-	floor_lbl.text = "ДОСКА НАРЯДОВ ЭТАЖА " + GameManager.current_floor_id
-	day_lbl.text = "ДЕНЬ: %d  [ФАЗА: %s]" % [GameManager.current_day, GameManager.get_phase_name()]
-	quota_lbl.text = "КВОТА ПАРТИИ: %d / %d ОЧКОВ\nМодули: %s" % [EconomyManager.quota_progress, EconomyManager.quota_target, EconomyManager.module_summary()]
+	floor_lbl.text = "ЭТАЖ " + GameManager.current_floor_id
+	day_lbl.text = "День %d   ·   %s" % [GameManager.current_day, GameManager.get_phase_name()]
+	quota_lbl.text = "Квота   %d / %d" % [EconomyManager.quota_progress, EconomyManager.quota_target]
+	$Root/CardPanel/Margin/VBox/Forecast.text+="\nМодули · "+EconomyManager.module_summary()
 
 	for child: Node in residents_box.get_children():
 		residents_box.remove_child(child)
@@ -121,7 +157,11 @@ func _refresh() -> void:
 			continue
 		var btn := Button.new()
 		var work: String = BaseEventManager.role_name(resident.data.work_specialty)
-		btn.text = "%s  [%s]" % [resident.data.resident_name, work]
+		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		btn.set_meta("resident_id",resident.get_instance_id())
+		if not is_instance_valid(selected_resident): selected_resident=resident
+		btn.text = "%s   ·   %s" % [resident.data.resident_name, work]
 		if resident.has_meta("neighbor_contract"):
 			btn.text += " · на смене у соседей"
 		elif resident.has_meta("guest_worker"):
@@ -152,16 +192,19 @@ func _select_resident(resident_id: int) -> void:
 	_show_details(selected_resident)
 
 func _show_details(resident: ResidentController) -> void:
+	for b in residents_box.get_children():
+		b.theme_type_variation="ActiveChoice" if is_instance_valid(resident) and b.get_meta("resident_id",0)==resident.get_instance_id() else &""
 	for child: Node in details_box.get_children():
 		if child is OptionButton:
 			details_box.remove_child(child)
 			child.queue_free()
 	training_button.visible = is_instance_valid(resident) and resident.data != null
 	rest_button.visible = training_button.visible
+	more.visible=training_button.visible
 	if not is_instance_valid(resident) or resident.data == null:
 		details_lbl.text = "Выберите жильца из картотеки."
 		return
-	details_lbl.text = "ИМЯ: %s\nЧЕРТА: %s\nСытость: %d%%\nРассудок: %d%%\nФон: %d%%\nСМЕНА: %s" % [
+	details_lbl.text = "%s   ·   %s\nСытость: %d%%\nРассудок: %d%%\nФон: %d%%\nСмена: %s" % [
 		resident.data.resident_name,
 		resident.data.role_title,
 		resident.hunger,
@@ -170,20 +213,21 @@ func _show_details(resident: ResidentController) -> void:
 		BaseEventManager.role_name(resident.data.work_specialty),
 	]
 	details_lbl.text += "\nЗанятость: " + resident.work_status()
-	training_button.text = "Прекратить обучение" if BaseEventManager.is_training_busy(resident) else "Обучить текущему наряду"
+	training_button.text = "Прекратить обучение" if BaseEventManager.is_training_busy(resident) else "Обучить работе"
 	rest_button.text = "Вернуть в смену" if resident.rest_requested else "Назначить отдых"
 	var skills: PackedStringArray = []
 	for role: String in resident.learned_skills:
 		skills.append("%s %d/2" % [BaseEventManager.role_name(role), resident.skill_level(role)])
-	details_lbl.text += "\nУсталость: %d%%\nОпыт: %s" % [resident.fatigue, ", ".join(skills) if not skills.is_empty() else "нет"]
+	details_lbl.text += "\nУсталость: %d%%" % resident.fatigue
+	if expanded: details_lbl.text+="\nОпыт: "+(", ".join(skills) if not skills.is_empty() else "нет")
 	var links: PackedStringArray = []
 	for peer: String in resident.relationships:
 		var value: int = int(resident.relationships[peer])
 		if value != 0:
 			links.append("%s %s" % [peer, "друг" if value >= 4 else ("соперник" if value <= -4 else ("симпатия" if value > 0 else "напряжение"))])
-	if not links.is_empty():
+	if expanded and not links.is_empty():
 		details_lbl.text += "\nСвязи: " + ", ".join(links)
-	if not resident.recent_social_events.is_empty():
+	if expanded and not resident.recent_social_events.is_empty():
 		details_lbl.text += "\n\nПоследние события:\n" + "\n".join(resident.recent_social_events)
 	if resident.has_meta("neighbor_contract") or resident.has_meta("guest_worker"):
 		training_button.visible = false
@@ -208,12 +252,14 @@ func _show_details(resident: ResidentController) -> void:
 		option.selected = work_types.size() - 1
 	option.item_selected.connect(_set_work_specialty.bind(resident.get_instance_id(), work_types))
 	details_box.add_child(option)
+	details_box.move_child(option,details_lbl.get_index()+1)
+	option.tooltip_text="Назначить работу"
 
 func _set_work_specialty(index: int, resident_id: int, work_types: Array[String]) -> void:
 	var resident := instance_from_id(resident_id) as ResidentController
 	if is_instance_valid(resident) and resident.data != null and index >= 0 and index < work_types.size():
 		resident.set_work_specialty(work_types[index])
-		_show_details(resident)
+		_refresh()
 
 func _refresh_squad_list() -> void:
 	for child: Node in squad_box.get_children():
@@ -232,6 +278,8 @@ func _refresh_squad_list() -> void:
 			squad_roster.erase(resident.data)
 			check.disabled = true
 		check.text = resident.data.resident_name + " · " + resident.data.role_title
+		check.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if check.disabled: check.text+=" · занят"
 		check.set_pressed_no_signal(squad_roster.has(resident.data))
 		check.toggled.connect(_on_squad_check_toggled.bind(resident.data, check.get_instance_id()))
 		squad_checks[resident.data] = check
@@ -254,7 +302,9 @@ func _update_briefing() -> void:
 		if data.field_skill != "none":
 			tools.append("тестер" if data.field_skill == "electric" else "ключ")
 	var count := leader_choice.item_count
-	briefing.text = "Груз до %d · Инструменты: %s\nУходят с постов: %s" % [ExpeditionManager.capacity_for(count), ", ".join(tools) if tools else "нет", ", ".join(posts) if posts else "нет"]
+	briefing.text="Отряд %d/3   ·   Груз %d"%[count,ExpeditionManager.capacity_for(count)] if count else "Выберите хотя бы одного бойца"
+	if tools: briefing.text+="\nС собой · "+", ".join(tools)
+	if posts: briefing.text+="\nБез смены · "+", ".join(posts)
 	launch_btn.disabled = count == 0 or ExpeditionManager.is_expedition_active
 	patrol.disabled = launch_btn.disabled
 	patrol.visible = get_tree().get_nodes_in_group("apartment_slots").size() > 6
@@ -302,5 +352,5 @@ func _launch_squad() -> void:
 	close()
 	var overlay := get_tree().get_first_node_in_group("expedition_overlay") as ExpeditionOverlay
 	if overlay != null:
-		overlay.open_elevator(squad_roster.duplicate(), warden_check.button_pressed, false)
+		overlay.open_elevator(squad_roster.duplicate(), warden_check.button_pressed, false,open)
 		overlay.initial_leader = leader_choice.selected

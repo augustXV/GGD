@@ -376,7 +376,7 @@ func _refresh() -> void:
 func _physics_process(delta: float) -> void:
 	if _rebake and not sector.nav_region.is_baking():
 		_rebake = false
-		sector.nav_region.bake_navigation_mesh(true)
+		preload("res://scripts/expedition/navigation_baker.gd").bake(sector.nav_region)
 	if panel == null:
 		return
 	if holder != null and not _holding():

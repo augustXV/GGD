@@ -107,6 +107,7 @@ func offer(kind: String,number: String,c: Dictionary={},detail: String="",priori
 	if kind=="survey": source="Разведка"
 	var key := kind+"/"+number+"/"+str(c.get("id",""))+"/"+site
 	offers.append({"kind":kind,"number":number,"block":c.get("id",""),"id":key,"site":site,
+		"route_plan":preload("res://scripts/expedition/service_route.gd").plan(kind,c),
 		"title":TITLES[kind]+" · "+number+" · "+source+(" · "+detail if detail else ""),"priority":priority})
 
 func refresh(post) -> void:
@@ -157,9 +158,6 @@ func refresh(post) -> void:
 				active=order
 				return
 	active={}
-	if not offers.is_empty():
-		var initial=offers.filter(func(o): return o.kind=="survey" and o.number==post.sites[0].floor_number)
-		choose(post,initial[0] if not initial.is_empty() and history.is_empty() else offers[0])
 
 func choose(post,order: Dictionary) -> void:
 	if grade>0 or ExpeditionManager.is_expedition_active or order not in offers: return
@@ -177,6 +175,11 @@ func start(post) -> void:
 func finish(post) -> void:
 	if field==null: return
 	var result: Dictionary=field.resolve(post)
+	if result.grade>=2 and is_instance_valid(ExpeditionManager.squad_manager):
+		for member in ExpeditionManager.squad_manager.members:
+			if is_instance_valid(member) and member.current_hp>0 and member.resident_data:
+				var data:ResidentData=member.resident_data
+				data.set_meta("combat_runs",int(data.get_meta("combat_runs",0))+1)
 	field=null
 	grade=result.grade
 	outcome=result.text
@@ -193,17 +196,35 @@ func finish(post) -> void:
 func report(post) -> void:
 	if grade==0: return
 	var c := ExpeditionManager.get_community(active.block)
-	var reward := {"ammo":3}
+	var reward := {"ammo":2}
 	if grade==1:
 		evidence[active.id]=true
 	else:
 		evidence.erase(active.id)
+		ExpeditionManager.get_floor_state(active.number).get("service_routes",{}).erase(active.id)
 		post.credit+=1
-		reward={"parts":3,"fuel":1,"meds":1,"ammo":6 if grade==3 else 3}
+		reward={"ammo":2}
+		if active.kind!="survey":
+			reward.ammo=4 if active.kind in ["clear","team","boss"] else 2
+			if grade==3: reward.ammo+=2
+			if post.supply_open():
+				reward.fuel=1
+				if active.kind in ["search","seal","isolate"]: reward.meds=1
+				else: reward.parts=2
 		if not c.is_empty() and active.kind!="draft" and not (active.kind=="cargo" and grade==2):
 			ExpeditionManager.adjust_community_trust(c.id,5 if grade==3 else 2)
+	var before:=EconomyManager.get_all()
 	EconomyManager.add_bundle(reward)
-	post.notice=["","Разведданные","Выполнено","С поощрением"][grade]+" · "+outcome+" · "+EconomyManager.format_bundle(reward)
+	var received:={}
+	var full:=false
+	for key in reward:
+		var count:int=EconomyManager.get_amount(key)-before[key]
+		if count>0: received[key]=count
+		if count<reward[key]: full=true
+	post.notice=["","Разведданные","Выполнено","С поощрением"][grade]+" · "+outcome
+	if grade>=2: post.notice+=" · +1 талон"
+	if not received.is_empty(): post.notice+=" · "+EconomyManager.format_bundle(received)
+	if full: post.notice+=" · Лимит склада"
 	log_event(active.title+" — "+post.notice)
 	if grade>=2: active={}
 	grade=0

@@ -55,6 +55,10 @@ static func refresh_near() -> void:
 	var center := SURFACE._fade_center
 	var first := _cell_at(center - Vector3(radius, 0, radius))
 	var last := _cell_at(center + Vector3(radius, 0, radius))
+	if SURFACE._fade_bounds.has_area():
+		var area := SURFACE._fade_bounds.grow(1.0)
+		first = _cell_at(Vector3(area.position.x,0,area.position.y))
+		last = _cell_at(Vector3(area.end.x,0,area.end.y))
 	var current: Dictionary = {}
 	for x in range(first.x, last.x + 1):
 		for z in range(first.y, last.y + 1):
@@ -79,7 +83,7 @@ static func mount(parent: Node3D, at: Vector3, normal: Vector3, height: float, a
 		var wall := item as GeometryInstance3D
 		var size := Vector3.ZERO
 		if wall is CSGBox3D:
-			if wall.size.y < 1.5 or wall.is_queued_for_deletion():
+			if wall.has_meta("cutaway_visual") or wall.size.y < 1.5 or wall.is_queued_for_deletion():
 				continue
 			size = wall.size
 		elif wall is MeshInstance3D and wall.is_in_group("base_wall_visuals"):

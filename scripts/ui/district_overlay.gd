@@ -23,7 +23,7 @@ func _ready() -> void:
 	var outer := VBoxContainer.new()
 	panel.add_child(outer)
 	var title := Label.new()
-	title.text = "Связь с соседями · районное хозяйство"
+	title.text = "Сети и договоры"
 	title.add_theme_font_size_override("font_size", 21)
 	outer.add_child(title)
 	var scroll := ScrollContainer.new()
@@ -35,7 +35,7 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 	var close := Button.new()
-	close.text = "Вернуться к Доске нарядов"
+	close.text = "← К управлению блоком"
 	close.pressed.connect(func():
 		root.hide()
 		if back.is_valid(): back.call())
@@ -79,7 +79,7 @@ func _refresh() -> void:
 	_label("Родной блок", true)
 	_label(net.summary())
 	if GameManager.household_powered():
-		_label("Оплаченное обслуживание районной сети: дом и грибницы работают без расхода аварийного топлива.")
+		_label("Сеть оплачена · резервное топливо не расходуется.")
 	if not outcome.is_empty():
 		_label(outcome)
 	for service: String in net.SERVICES:
@@ -91,7 +91,7 @@ func _refresh() -> void:
 	if not net.raw_supply("home", "power"):
 		_button("Подключить местный резерв (1 топливо / цикл)", func():
 			outcome = "Резерв работает." if net.reserve_power() else "Резерв уже включён или нет топлива.")
-	_button("Перекрыть транзит тепла (соседи останутся без подачи)" if net.heat_transit_open else "Восстановить транзит тепла", func():
+	_button("Отключить отопление соседям" if net.heat_transit_open else "Восстановить транзит тепла", func():
 		net.set_heat_transit(not net.heat_transit_open, world))
 	if net.redirected_to != "":
 		_button("Согласовать общий поток воды", func(): net.redirect_water("", world))
@@ -112,7 +112,7 @@ func _refresh() -> void:
 		if not c.known:
 			continue
 		if not net.home_system_available("comms"):
-			_label("%s · этаж №%s · связь потеряна; состояние нужно проверить лично." % [c.title, c.floor_number], true)
+			_label("%s · этаж №%s · нет связи · нужен осмотр" % [c.title, c.floor_number], true)
 			continue
 		_label("%s · этаж №%s · %s" % [c.title, c.floor_number, {"active": "живой блок", "quarantine": "карантин", "ruined": "погибший", "abandoned": "опустел"}.get(c.status, c.status)], true)
 		_label("Последняя весть: " + str(c.last_report) + "\n" + social.describe(id))

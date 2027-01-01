@@ -2,7 +2,7 @@ class_name ExpeditionExit
 extends InteractableBase
 
 func get_prompt_text() -> String:
-	return "[SPACE] Эвакуироваться в жилой блок"
+	return "[SPACE] Вернуться на пост" if GameManager.liquidator else "[SPACE] Эвакуироваться в жилой блок"
 
 var _spawn_time_msec: int = 0
 var _confirm_until := 0

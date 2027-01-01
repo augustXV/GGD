@@ -1,0 +1,239 @@
+extends RefCounted
+
+# Integer [left, front, right, back] boundaries in percent. Door offsets
+# run from low to high along the shared edge, before mirroring.
+const PLANS := [{
+	"id":"book", "title":"Книжка", "size":"compact", "weight":20,
+	"entry":"hall", "offset":50,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,30,35],
+		"hall":["Прихожая","hall",30,0,60,35],
+		"kitchen":["Кухня","kitchen",60,0,100,35],
+		"living":["Гостиная","parquet",38,35,100,100],
+		"bed":["Спальня","parquet",0,35,38,78],
+		"store":["Кладовая","hall",0,78,38,100],
+	},
+	"doors":[["hall","bath",57],["hall","kitchen",53],["hall","living",50],
+		["living","bed",46],["bed","store",69]],
+	"widen":["living","bed"],
+	"patrol":"living",
+	# Kind, x%, z%, facing (N = towards entrance), persistent key.
+	"props":[["tub",7,17,"S"],["toilet",21,6,"S"],["counter",94,17,"W"],
+		["fridge",70,6,"S","cold"],["stool",70,30,"S","stool"],
+		["bed",9,55,"S"],["closet",9,94,"N"],["radio",32,96,"N","radio"],
+		["sofa",69,93,"N","seat"],["tv",78,40,"S"],["desk",93,69,"W","desk"]]
+},
+{
+	"id":"i510",
+	"title":"1-510 · однушка",
+	"size":"compact",
+	"weight":13,
+	"entry":"hall",
+	"offset":48,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,28,42],
+		"hall":["Прихожая","hall",28,0,60,42],
+		"kitchen":["Кухня","kitchen",60,0,100,42],
+		"living":["Гостиная","parquet",0,42,100,100]
+	},
+	"doors":[["hall","bath",54],["hall","kitchen",48],["hall","living",53]],
+	"widen":["hall","living"],
+	"patrol":"living",
+	"props":[
+		["tub",5,22,"S"],
+		["toilet",20,6,"S"],
+		["counter",94,23,"W"],
+		["fridge",69,7,"S","cold"],
+		["table",78,34,"N","table"],
+		["bed",9,79,"E"],
+		["sofa",39,94,"N","seat"],
+		["desk",91,57,"W","desk"]
+	]
+},
+{
+	"id":"vulyha_niche",
+	"title":"Башня Вулыха · ниша",
+	"size":"compact",
+	"weight":7,
+	"entry":"hall",
+	"offset":48,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,28,37],
+		"hall":["Прихожая","hall",28,0,62,37],
+		"kitchen":["Кухня","kitchen",62,0,100,37],
+		"living":["Гостиная","parquet",0,37,68,100],
+		"niche":["Ниша","parquet",68,37,100,75],
+		"store":["Кладовая","hall",68,75,100,100]
+	},
+	"doors":[["hall","bath",52],["hall","kitchen",50],["hall","living",45],["living","store",57]],
+	"open":[["living","niche"]],
+	"widen":["hall","living"],
+	"patrol":"living",
+	"props":[
+		["tub",5,21,"S"],
+		["toilet",21,6,"S"],
+		["counter",94,19,"W"],
+		["fridge",70,6,"S","cold"],
+		["sofa",25,94,"N","seat"],
+		["desk",59,83,"W","desk"],
+		["bed",94,56,"W"],
+		["closet",86,94,"N"]
+	]
+},
+{
+	"id":"tram",
+	"title":"Трамвайчик",
+	"size":"compact",
+	"weight":15,
+	"entry":"hall",
+	"offset":48,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,30,36],
+		"hall":["Прихожая","hall",30,0,65,36],
+		"kitchen":["Кухня","kitchen",65,0,100,36],
+		"living":["Гостиная","parquet",0,36,100,68],
+		"bed":["Спальня","parquet",0,68,100,100]
+	},
+	"doors":[["hall","bath",52],["hall","kitchen",48],["hall","living",50],["living","bed",80]],
+	"widen":["living","bed"],
+	"patrol":"living",
+	"props":[
+		["tub",5,19,"S"],
+		["toilet",22,6,"S"],
+		["counter",94,19,"W"],
+		["fridge",73,6,"S","cold"],
+		["sofa",11,63,"N","seat"],
+		["table",58,61,"N","table"],
+		["bed",9,85,"E"],
+		["desk",88,93,"N","desk"],
+		["closet",62,94,"N"]
+	]
+},
+{
+	"id":"butterfly",
+	"title":"Бабочка",
+	"size":"compact",
+	"weight":10,
+	"entry":"hall",
+	"offset":50,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,30,33],
+		"hall":["Прихожая","hall",30,0,70,33],
+		"kitchen":["Кухня","kitchen",70,0,100,33],
+		"living":["Гостиная","parquet",0,33,40,100],
+		"corridor":["Коридор","hall",40,33,60,68],
+		"store":["Кладовая","hall",40,68,60,100],
+		"bed":["Спальня","parquet",60,33,100,100]
+	},
+	"doors":[["hall","bath",50],["hall","kitchen",50],["hall","corridor",50],["corridor","living",48],["corridor","bed",52],["corridor","store",50]],
+	"widen":["corridor","living"],
+	"patrol":"living",
+	"props":[
+		["tub",5,19,"S"],
+		["toilet",22,6,"S"],
+		["counter",96,17,"W"],
+		["fridge",76,6,"S","cold"],
+		["sofa",6,84,"E","seat"],
+		["table",28,49,"W","table"],
+		["bed",94,80,"W"],
+		["desk",69,44,"S","desk"],
+		["closet",51,94,"N"]
+	]
+},
+{
+	"id":"p44_linear",
+	"title":"П-44 · линейка",
+	"size":"compact",
+	"weight":15,
+	"entry":"hall",
+	"offset":50,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,28,42],
+		"hall":["Прихожая","hall",28,0,73,42],
+		"kitchen":["Кухня","kitchen",73,0,100,42],
+		"corridor":["Коридор","hall",0,42,100,58],"living":["Гостиная","parquet",0,58,50,100],
+		"bed":["Спальня","parquet",50,58,100,100]
+	},
+	"doors":[["hall","bath",50],["hall","kitchen",75],["hall","corridor",50],["corridor","living",48],["corridor","bed",48]],
+	"widen":["hall","corridor"],
+	"patrol":"living",
+	"props":[
+		["tub",5,20,"S"],
+		["toilet",18,6,"S"],
+		["counter",96,20,"W"],
+		["fridge",80,6,"S","cold"],
+		["sofa",6,87,"E","seat"],
+		["table",39,68,"W","table"],
+		["bed",94,81,"W"],
+		["desk",62,67,"S","desk"],
+		["closet",70,94,"N"]
+	]
+},
+{
+	"id":"khr_three",
+	"title":"Хрущёвка · проходная трёшка",
+	"size":"wide",
+	"weight":10,
+	"entry":"hall",
+	"offset":48,
+	"rooms":{
+		"bath":["Санузел","bath",0,0,25,32],
+		"hall":["Прихожая","hall",25,0,75,32],
+		"kitchen":["Кухня","kitchen",75,0,100,32],
+		"living":["Гостиная","parquet",0,32,55,70],
+		"bed":["Спальня","parquet",0,70,55,100],
+		"bed2":["Спальня","parquet",55,32,100,100]
+	},
+	"doors":[["hall","bath",50],["hall","kitchen",50],["hall","living",50],["living","bed",55],["hall","bed2",55]],
+	"widen":["living","bed"],
+	"patrol":"living",
+	"props":[
+		["tub",4,18,"S"],
+		["toilet",19,6,"S"],
+		["counter",96,17,"W"],
+		["fridge",80,6,"S","cold"],
+		["table",86,25,"N","table"],
+		["sofa",12,64,"N","seat"],
+		["desk",46,43,"W","desk"],
+		["bed",8,88,"E"],
+		["bed",94,86,"W"],
+		["closet",46,95,"N"],
+		["armchair",76,39,"S","chair"]
+	]
+},
+{
+	"id":"p3_turn",
+	"title":"П-3 · поворотная трёшка",
+	"size":"wide",
+	"weight":5,
+	"entry":"hall",
+	"offset":50,
+	"rooms":{
+		"kitchen":["Кухня","kitchen",0,0,28,36],
+		"hall":["Прихожая","hall",28,0,56,28],
+		"bath":["Ванная","bath",56,0,78,28],
+		"wc":["Туалет","bath",78,0,100,28],
+		"corridor_a":["Коридор","hall",28,28,56,55],
+		"corridor_b":["Коридор","hall",56,28,100,55],
+		"living":["Гостиная","parquet",0,36,28,100],
+		"bed":["Спальня","parquet",28,55,66,100],
+		"bed2":["Спальня","parquet",66,55,100,100]
+	},
+	"doors":[["hall","kitchen",50],["hall","bath",50],["hall","corridor_a",50],["corridor_a","living",50],["corridor_a","bed",50],["corridor_a","corridor_b",50],["corridor_b","wc",50],["corridor_b","bed2",50]],
+	"widen":["hall","corridor_a"],
+	"patrol":"living",
+	"props":[
+		["counter",3,19,"E"],
+		["fridge",20,6,"S","cold"],
+		["table",17,30,"N","table"],
+		["tub",76,14,"W"],
+		["toilet",90,8,"S"],
+		["sofa",6,88,"E","seat"],
+		["desk",25,49,"W","desk"],
+		["bed",63,85,"W"],
+		["bed",94,85,"W"],
+		["closet",44,94,"N"],
+		["armchair",18,64,"S","chair"]
+	]
+}
+]

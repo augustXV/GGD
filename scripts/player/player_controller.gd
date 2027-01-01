@@ -14,6 +14,8 @@ enum AttackResult { READY, RANGED, MELEE, BLOCKED, NOT_OWNER, COOLDOWN, BUSY, UN
 const WEAPON_CONFIG_PATH := "res://data/default_weapon_config.tres"
 const STEP_INTERVAL: float = 0.35
 const SPRINT_STEP_INTERVAL: float = 0.22
+# Rendering layer 20 isolates the carrier from their own flashlight shadows.
+const FLASHLIGHT_OWNER_LAYER := 1 << 19
 
 @export var config: PlayerConfig
 @export var weapon_config: WeaponConfig
@@ -415,7 +417,7 @@ func _handle_contamination(delta: float) -> void:
 # A single actor interval is ticked in _physics_process, irrespective of its current
 # controller. A leader switch must never create a second independent attack clock.
 func attack_block_reason(source: AttackSource) -> AttackResult:
-	if not _can_act() or is_carrying_heavy:
+	if not _can_act() or is_carrying_heavy or has_meta("weapon_pinned"):
 		return AttackResult.BLOCKED
 	var ai := get_node_or_null("SquadMateAI") as SquadMateAI
 	if source == AttackSource.PLAYER:
@@ -594,19 +596,52 @@ func _refresh_interaction() -> void:
 	var candidates: Array = []
 	candidates.append_array(interaction_zone.get_overlapping_bodies())
 	candidates.append_array(interaction_zone.get_overlapping_areas())
+	# The hatch switch is embedded in the jamb. Aim at the reachable part
+	# of the doorway instead, including when the door collider is disabled.
+	var post := GameManager.service_post
+	var hatch: Node3D
+	var hatch_point := origin
+	if GameManager.liquidator and is_instance_valid(post) and not ExpeditionManager.is_expedition_active:
+		hatch = post.get_node_or_null("hatch")
+		if hatch:
+			var door: StaticBody3D = post.door
+			var local := door.to_local(origin)
+			var half_width := (door.get_child(0).shape as BoxShape3D).size.x * 0.5
+			if absf(local.x) <= half_width and absf(local.z) <= 1.5 and absf(local.y) < 2.0:
+				hatch_point = door.to_global(Vector3(local.x * 0.94, local.y, 0))
+				if hatch not in candidates:
+					candidates.append(hatch)
+			else:
+				hatch = null
+	# The cabin is wider than the forward interaction box. Keep it usable from its sides.
+	var site:=ExpeditionManager.active_sector
+	if GameManager.liquidator and is_instance_valid(site) and is_instance_valid(site._entry_room):
+		var lift:=site._entry_room.get_node_or_null("ElevatorExit") as Node3D
+		if lift and global_position.distance_squared_to(lift.global_position)<=6.25 and lift not in candidates:
+			candidates.append(lift)
+		var assignment=GameManager.service_post.orders.field
+		if assignment!=null:
+			for panel in assignment.controls:
+				if panel.visible and panel.code not in ["seal","cut","replace"] and global_position.distance_squared_to(panel.global_position)<2.25 and panel not in candidates:
+					candidates.append(panel)
+		if assignment!=null and is_instance_valid(assignment.escort):
+			var person: ResidentController=assignment.escort
+			if person.interactable.collision_layer!=0 and global_position.distance_squared_to(person.global_position)<2.56 and person.interactable not in candidates:
+				candidates.append(person.interactable)
 	for node: Node3D in candidates:
 		if not node.has_method("interact") or not node.has_method("get_prompt_text") or node.is_queued_for_deletion():
 			continue
 		if node is HeavyCargo and (node.carrier_front or not node.visible):
 			continue
-		var offset := node.global_position - origin
+		var offset := (hatch_point if node == hatch else node.global_position) - origin
 		offset.y = 0
 		var cost := offset.length() - forward.dot(offset.normalized()) * 1.4
 		if node.is_in_group("raid_lamps"):
-			# Doors and supplies remain easy to reach under a ceiling fixture.
+			# Only aim directly at a damaged fixture to repair it.
 			var cam := get_viewport().get_camera_3d()
 			var pointed := cam and cam.unproject_position(node.global_position).distance_to(get_viewport().get_mouse_position()) < 16.0
-			cost += -3.0 if pointed else 1.25
+			if not pointed or node.collision_layer==0: continue
+			cost-=3.0
 		if node is LootContainer and node.is_looted:
 			cost += 10.0
 		if cost >= score:
@@ -616,7 +651,7 @@ func _refresh_interaction() -> void:
 			end.y = node.global_position.y + 0.25
 		var ray := PhysicsRayQueryParameters3D.create(origin,end,PhysicsManager.WORLD_LAYER,[get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-		if not hit.is_empty() and hit.collider != node:
+		if not hit.is_empty() and hit.collider != node and not (node == hatch and hit.collider == post.door):
 			continue
 		score = cost
 		best = node
@@ -664,5 +699,9 @@ func _setup_warden_visual() -> void:
 		# Keep the source inside the player's collision radius (0.31m).
 		flashlight.position = Vector3(-0.08, 1.40 - visual_pivot.position.y, -0.22)
 		flashlight.shadow_enabled = true
-		flashlight.shadow_bias = 0.035
-		flashlight.shadow_normal_bias = 0.20
+		flashlight.shadow_bias = 0.025
+		flashlight.shadow_normal_bias = 0.08
+		flashlight.shadow_caster_mask = 0xffffffff ^ FLASHLIGHT_OWNER_LAYER
+		for geometry: GeometryInstance3D in visual_pivot.find_children("*", "GeometryInstance3D", true, false):
+			if geometry.layers != 0:
+				geometry.layers = FLASHLIGHT_OWNER_LAYER

@@ -122,21 +122,14 @@ func _run() -> void:
 			rich_loot = true
 	_check(rich_loot, "Marked floor contains higher-value loot")
 	await _finish_raid()
+	var fuel_before := EconomyManager.get_amount("fuel")
+	var floor_before := GameManager.current_floor_id
+	var destination_before := ExpeditionManager.current_destination
+	var profile_before := ExpeditionManager.current_profile
 	overlay.open_secret()
-	_check(overlay.profiles_box.get_child_count() == 1 and overlay.panel.visible, "Secret service vent remains a separate option")
-	var fuel: int = EconomyManager.get_amount("fuel")
-	(overlay.profiles_box.get_child(0) as Button).pressed.emit()
-	_check(ExpeditionManager.is_expedition_active and ExpeditionManager.current_profile == "secret" and EconomyManager.get_amount("fuel") == fuel, "Secret trip still free and launches")
-	if ExpeditionManager.is_expedition_active:
-		var item: String = str(BaseEventManager.CATALOG.ITEMS.keys()[0])
-		var stock_before: int = int(BaseEventManager.request_stock.get(item, 0))
-		_check(BaseEventManager.collect_item(item) and BaseEventManager.carried_items.has(item), "Specific loot can be collected during secret raid")
-		for i in range(8):
-			await get_tree().physics_frame
-		while is_instance_valid(ExpeditionManager.active_sector) and ExpeditionManager.active_sector.nav_region.is_baking():
-			await get_tree().process_frame
-		ExpeditionManager.abort_expedition()
-		_check(BaseEventManager.carried_items.is_empty() and int(BaseEventManager.request_stock.get(item, 0)) == stock_before, "Abort loses undelivered request items immediately")
+	_check(not overlay.panel.visible, "Legacy secret entry does not open a menu")
+	_check(not ExpeditionManager.start_destination("secret") and not ExpeditionManager.start_expedition("secret"), "Secret route is rejected")
+	_check(not ExpeditionManager.is_expedition_active and EconomyManager.get_amount("fuel") == fuel_before and GameManager.current_floor_id == floor_before and ExpeditionManager.current_destination == destination_before and ExpeditionManager.current_profile == profile_before, "Rejected route has no side effects")
 	var original_number := GameManager.current_floor_id
 	var marked_bath := false
 	for base in range(51000,51064):

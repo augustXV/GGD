@@ -2,6 +2,7 @@ extends RefCounted
 
 const P := preload("res://scripts/expedition/interior_parts.gd")
 var order: Dictionary
+var route:=preload("res://scripts/expedition/service_route.gd").new()
 var sector: ExpeditionSector
 var block: Dictionary
 var memory: Dictionary
@@ -57,6 +58,7 @@ func install(data: Dictionary,site: ExpeditionSector) -> void:
 		goal=room.to_global(Vector3(-14.4,0.05,-3.1))
 		gate=room.find_child("HermeticGate",true,false) as StaticBody3D
 	var far:=anchor(rooms.back() if room!=rooms.back() else rooms[0])
+	route.target=far if order.kind in ["team","search"] else goal
 	var start:=anchor(site._entry_room)
 	hint=str(room.get_meta("route_label","Отсек"))
 	match order.kind:
@@ -91,7 +93,7 @@ func install(data: Dictionary,site: ExpeditionSector) -> void:
 			else:
 				person(block.missing.name,far)
 		"escort":
-			person("Ремонтник",start)
+			person("Ремонтник",site.get_exit_position()+site._entry_room.global_basis.x*2.5)
 			panel("master","Запустить станцию",goal)
 		"isolate":
 			panel("cut","Закрыть общую ветку",start)
@@ -150,9 +152,16 @@ func use(code: String,actor: Node3D) -> void:
 				say("Нужно деталей: %d"%cost)
 				return
 		"master":
-			if not is_instance_valid(escort) or escort.global_position.distance_to(actor.global_position)>5:
+			if not is_instance_valid(escort):
+				say("Ремонтник потерян. Возвращайтесь к лифту")
+				return
+			if not escort.get_meta("recruit_accepted",false) or escort.global_position.distance_to(actor.global_position)>5:
 				say("Подведите мастера к щиту")
 				return
+			# The technician stays to operate the station, not to evacuate with the squad.
+			escort.set_meta("recruit_accepted",false)
+			escort.interactable.collision_layer=0
+			escort.interactable.set_deferred("monitorable",false)
 		"evac":
 			if not evacuees.is_empty(): return
 			if gate:
@@ -175,10 +184,13 @@ func use(code: String,actor: Node3D) -> void:
 		gate.show()
 		gate.get_node("GateRoute").enabled=false
 	action=code
+	if code in ["master","repair"] and is_instance_valid(route.breaker): route.breaker.set_power(true)
 	for node in controls:
 		node.hide()
 		node.collision_layer=0
-	say("Действие выполнено. Возвращайтесь к лифту.")
+	if code=="master": say("Мастер остаётся на станции. Возвращайтесь к лифту.")
+	elif code=="replace": say("Резерв подключён. Заберите генератор [C].")
+	else: say("Действие выполнено. Возвращайтесь к лифту.")
 
 func waiting_inside() -> int:
 	var count:=0
@@ -186,7 +198,22 @@ func waiting_inside() -> int:
 		if is_instance_valid(npc) and npc.has_meta("exit_gate"): count+=1
 	return count
 
+func bearing(leader: PlayerController, at: Vector3) -> String:
+	var camera:=leader.get_viewport().get_camera_3d()
+	if not camera: return ""
+	at.y=leader.global_position.y
+	var v:=camera.unproject_position(at)-camera.unproject_position(leader.global_position)
+	return ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(v.angle()*4/PI),8)]+" "
+
 func update(leader: PlayerController) -> void:
+	route.tick(self,leader)
+	if order.kind=="escort" and action=="" and not is_instance_valid(escort):
+		for control in controls:
+			if is_instance_valid(control) and control.visible:
+				control.hide()
+				control.collision_layer=0
+		hint=bearing(leader,sector.get_exit_position())+"Ремонтник потерян · к лифту"
+		return
 	if not evacuees.is_empty():
 		var waiting:=waiting_inside()
 		if waiting>0: hint="Выходят из блока: %d"%waiting
@@ -203,7 +230,7 @@ func update(leader: PlayerController) -> void:
 		if order.kind=="boss" and (memory.get("archive_end",false) or memory.get("bath_end",false)): found=true
 		if order.kind=="network" and GameManager.district.site_live(order.site): found=true
 	if is_instance_valid(cargo) and (cargo.carrier_front or cargo.global_position.distance_to(sector.get_exit_position())<7):
-		hint="Груз к лифту"+(" · нужен журнал" if order.kind=="team" and not found else "")
+		hint=bearing(leader,sector.get_exit_position())+"Груз к лифту"+(" · нужен журнал" if order.kind=="team" and not found else "")
 		if order.kind!="team" or found: return
 	if is_instance_valid(cargo) and not cargo.carrier_front and action!="":
 		hint="Заберите груз · %d м"%ceili(leader.global_position.distance_to(cargo.global_position))
@@ -212,21 +239,38 @@ func update(leader: PlayerController) -> void:
 		hint="Доведите до лифта · спутник в %d м"%ceili(leader.global_position.distance_to(escort.global_position))
 		return
 	if action!="" or (found and order.kind in ["boss","network"]) or (order.kind=="clear" and cleared()):
-		hint="Возвращайтесь к лифту"
+		hint=bearing(leader,sector.get_exit_position())+"Возвращайтесь к лифту"
 		return
-	var nearest:=INF
-	for node in controls:
-		if node.visible: nearest=minf(nearest,leader.global_position.distance_to(node.global_position))
 	if is_instance_valid(escort) and not escort.get_meta("recruit_accepted",false):
-		nearest=leader.global_position.distance_to(escort.global_position)
+		hint=direction_to(leader,escort,escort.data.resident_name)
+		if leader._current_target==escort.interactable: hint+="  [Пробел] За мной"
+		elif leader.global_position.distance_to(escort.global_position)<2.2: hint+="  · Повернитесь к нему"
+		return
 	if is_instance_valid(cargo) and not cargo.carrier_front and (found or order.kind=="cargo"):
-		nearest=leader.global_position.distance_to(cargo.global_position)
-	if order.kind=="clear" and not cleared():
-		nearest=INF
-		for enemy in threats:
-			if is_instance_valid(enemy) and enemy.current_hp>0:
-				nearest=minf(nearest,leader.global_position.distance_to(enemy.global_position))
-	if nearest<INF: hint="До цели · %d м"%ceili(nearest)
+		var what: String={"cargo":"Генератор","team":"Ящик звена","search":"Носилки"}[order.kind]
+		hint=direction_to(leader,cargo,what)
+		var distance:=leader.global_position.distance_to(cargo.global_position)
+		if distance<2.2: hint+="  [C] Поднять"
+		if order.kind=="cargo" and distance<4.5 and action=="": hint+="  ·  Резерв у щита за 4 детали"
+		return
+	if order.kind=="clear":
+		if found: hint="Зачистите очаг"
+		else: hint=direction_to(leader,controls[0],"Проверить следы")
+		return
+	var nearest: Node3D
+	for node in controls:
+		if not node.visible: continue
+		if not nearest or leader.global_position.distance_squared_to(node.global_position)<leader.global_position.distance_squared_to(nearest.global_position):
+			nearest=node
+	if nearest:
+		hint=direction_to(leader,nearest,nearest.get("display_name"))
+		if order.kind=="escort":
+			var gap:=leader.global_position.distance_to(escort.global_position)
+			hint+=" · мастер в %d м"%ceili(gap)
+			if gap>5 and leader.global_position.distance_to(nearest.global_position)<3: hint+=" · подождите"
+
+func direction_to(leader: PlayerController,node: Node3D,title: String) -> String:
+	return bearing(leader,node.global_position)+title+" · %d м"%ceili(leader.global_position.distance_to(node.global_position))
 
 func cleared() -> bool:
 	for enemy in threats:
@@ -271,6 +315,7 @@ func resolve(post) -> Dictionary:
 				block.erase("missing")
 				return result("Специалист вернулся в блок",3)
 		"escort":
+			if action=="" and not is_instance_valid(escort): return result("Ремонтник потерян. Станция не запущена",0)
 			if action=="master":
 				block.systems=95
 				block.stock.parts+=5

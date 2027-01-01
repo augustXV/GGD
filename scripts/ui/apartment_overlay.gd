@@ -17,15 +17,16 @@ func _ready() -> void:
 
 func open_for(slot: ApartmentSlot) -> void:
 	_slot = slot
-	title_lbl.text = "Назначение квартиры — %s" % slot.display_name
+	title_lbl.text = "%s" % slot.display_name
 	for child: Node in profiles_box.get_children():
 		child.queue_free()
 	if not slot.room_can_build():
 		var upgrade_btn := Button.new()
 		var module_id: String = slot.upgrade_module_id()
-		upgrade_btn.text = "Улучшение: %s + %s" % [EconomyManager.format_bundle(slot.upgrade_cost()), EconomyManager.MODULE_LABELS.get(module_id, module_id)]
+		upgrade_btn.text = "Улучшить   ·   %s + %s" % [EconomyManager.format_bundle(slot.upgrade_cost()), EconomyManager.MODULE_LABELS.get(module_id, module_id)]
 		upgrade_btn.disabled = not slot.can_upgrade() or not EconomyManager.has_resources(slot.upgrade_cost()) or not EconomyManager.has_module(module_id)
 		upgrade_btn.custom_minimum_size.y = 44
+		upgrade_btn.theme_type_variation="PrimaryAction"
 		upgrade_btn.pressed.connect(_request_upgrade)
 		profiles_box.add_child(upgrade_btn)
 		var info := Label.new()

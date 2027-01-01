@@ -1,0 +1,179 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="StyleBoxFlat" id="window"]
+bg_color = Color(0.090, 0.137, 0.133, 1)
+border_color = Color(0.227, 0.306, 0.282, 1)
+content_margin_left = 0.0
+border_width_left = 1
+content_margin_top = 0.0
+border_width_top = 1
+content_margin_right = 0.0
+border_width_right = 1
+content_margin_bottom = 0.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.153, 0.216, 0.208, 1)
+border_color = Color(0.263, 0.333, 0.302, 1)
+content_margin_left = 11.0
+border_width_left = 1
+content_margin_top = 7.0
+border_width_top = 1
+content_margin_right = 11.0
+border_width_right = 1
+content_margin_bottom = 7.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.208, 0.298, 0.275, 1)
+border_color = Color(0.659, 0.725, 0.635, 1)
+content_margin_left = 11.0
+border_width_left = 1
+content_margin_top = 7.0
+border_width_top = 1
+content_margin_right = 11.0
+border_width_right = 1
+content_margin_bottom = 7.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="down"]
+bg_color = Color(0.114, 0.180, 0.165, 1)
+border_color = Color(0.910, 0.714, 0.396, 1)
+content_margin_left = 11.0
+border_width_left = 1
+content_margin_top = 7.0
+border_width_top = 1
+content_margin_right = 11.0
+border_width_right = 1
+content_margin_bottom = 7.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="muted"]
+bg_color = Color(0.110, 0.161, 0.153, 1)
+border_color = Color(0.188, 0.247, 0.227, 1)
+content_margin_left = 11.0
+border_width_left = 1
+content_margin_top = 7.0
+border_width_top = 1
+content_margin_right = 11.0
+border_width_right = 1
+content_margin_bottom = 7.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+bg_color = Color(0.000, 0.000, 0.000, 0.000)
+border_color = Color(0.937, 0.800, 0.545, 1)
+content_margin_left = 0.0
+border_width_left = 2
+content_margin_top = 0.0
+border_width_top = 2
+content_margin_right = 0.0
+border_width_right = 2
+content_margin_bottom = 0.0
+border_width_bottom = 2
+
+[sub_resource type="StyleBoxFlat" id="gold"]
+bg_color = Color(0.918, 0.729, 0.420, 1)
+border_color = Color(0.918, 0.729, 0.420, 1)
+content_margin_left = 14.0
+border_width_left = 1
+content_margin_top = 10.0
+border_width_top = 1
+content_margin_right = 14.0
+border_width_right = 1
+content_margin_bottom = 10.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="lit"]
+bg_color = Color(0.973, 0.851, 0.624, 1)
+border_color = Color(0.973, 0.851, 0.624, 1)
+content_margin_left = 14.0
+border_width_left = 1
+content_margin_top = 10.0
+border_width_top = 1
+content_margin_right = 14.0
+border_width_right = 1
+content_margin_bottom = 10.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="chosen"]
+bg_color = Color(0.196, 0.294, 0.251, 1)
+border_color = Color(0.937, 0.737, 0.443, 1)
+content_margin_left = 11.0
+border_width_left = 4
+content_margin_top = 7.0
+border_width_top = 0
+content_margin_right = 11.0
+border_width_right = 0
+content_margin_bottom = 7.0
+border_width_bottom = 0
+
+[sub_resource type="StyleBoxFlat" id="field"]
+bg_color = Color(0.063, 0.110, 0.106, 1)
+border_color = Color(0.255, 0.333, 0.310, 1)
+content_margin_left = 9.0
+border_width_left = 1
+content_margin_top = 6.0
+border_width_top = 1
+content_margin_right = 9.0
+border_width_right = 1
+content_margin_bottom = 6.0
+border_width_bottom = 1
+
+[sub_resource type="StyleBoxFlat" id="bar"]
+bg_color = Color(0.220, 0.298, 0.271, 1)
+border_color = Color(0.220, 0.298, 0.271, 1)
+content_margin_left = 4.0
+border_width_left = 0
+content_margin_top = 4.0
+border_width_top = 0
+content_margin_right = 4.0
+border_width_right = 0
+content_margin_bottom = 4.0
+border_width_bottom = 0
+
+[resource]
+default_font_size = 15
+Label/colors/font_color = Color(0.933, 0.906, 0.847, 1)
+PanelContainer/styles/panel = SubResource("window")
+Panel/styles/panel = SubResource("window")
+VBoxContainer/constants/separation = 7
+HBoxContainer/constants/separation = 8
+Button/styles/normal = SubResource("normal")
+Button/colors/font_color = Color(0.957, 0.929, 0.863, 1)
+Button/styles/hover = SubResource("hover")
+Button/colors/font_hover_color = Color(0.957, 0.929, 0.863, 1)
+Button/styles/pressed = SubResource("down")
+Button/colors/font_pressed_color = Color(0.957, 0.929, 0.863, 1)
+Button/styles/disabled = SubResource("muted")
+Button/colors/font_disabled_color = Color(0.537, 0.600, 0.565, 1)
+Button/styles/focus = SubResource("focus")
+Button/colors/font_focus_color = Color(0.957, 0.929, 0.863, 1)
+PrimaryAction/base_type = &"Button"
+PrimaryAction/styles/normal = SubResource("gold")
+PrimaryAction/colors/font_color = Color(0.082, 0.125, 0.114, 1)
+PrimaryAction/styles/hover = SubResource("lit")
+PrimaryAction/colors/font_hover_color = Color(0.082, 0.125, 0.114, 1)
+PrimaryAction/styles/pressed = SubResource("lit")
+PrimaryAction/colors/font_pressed_color = Color(0.082, 0.125, 0.114, 1)
+PrimaryAction/styles/disabled = SubResource("muted")
+PrimaryAction/colors/font_disabled_color = Color(0.537, 0.600, 0.565, 1)
+PrimaryAction/styles/focus = SubResource("focus")
+PrimaryAction/colors/font_focus_color = Color(0.082, 0.125, 0.114, 1)
+ActiveChoice/base_type = &"Button"
+ActiveChoice/styles/normal = SubResource("chosen")
+ActiveChoice/colors/font_color = Color(1.000, 0.875, 0.647, 1)
+ActiveChoice/styles/hover = SubResource("hover")
+ActiveChoice/colors/font_hover_color = Color(1.000, 0.875, 0.647, 1)
+ActiveChoice/styles/pressed = SubResource("down")
+ActiveChoice/colors/font_pressed_color = Color(1.000, 0.875, 0.647, 1)
+ActiveChoice/styles/disabled = SubResource("muted")
+ActiveChoice/colors/font_disabled_color = Color(0.537, 0.600, 0.565, 1)
+ActiveChoice/styles/focus = SubResource("focus")
+ActiveChoice/colors/font_focus_color = Color(1.000, 0.875, 0.647, 1)
+LineEdit/styles/normal = SubResource("field")
+LineEdit/styles/focus = SubResource("focus")
+ProgressBar/styles/fill = SubResource("chosen")
+ProgressBar/styles/background = SubResource("field")
+VScrollBar/styles/grabber = SubResource("bar")
+VScrollBar/styles/grabber_highlight = SubResource("hover")

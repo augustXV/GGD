@@ -3,7 +3,6 @@ extends Node
 
 const SYSTEM_PANEL_SCENE_PATH := "res://scenes/interactables/system_panel.tscn"
 const TRASH_CHUTE_SCENE_PATH := "res://scenes/apartments/trash_chute.tscn"
-const VENT_SCENE_PATH := "res://scenes/interactables/secret_vent_entry.tscn"
 
 var _rng := RandomNumberGenerator.new()
 
@@ -31,18 +30,6 @@ func _generate() -> void:
 		var tech_slot: ApartmentSlot = slots[_rng.randi_range(0, slots.size() - 1)]
 		_setup_technical_room(tech_slot, floor_node)
 
-	var vent_floor: BuildingFloor = floors[_rng.randi_range(0, floors.size() - 1)]
-	var free_slots: Array[ApartmentSlot] = []
-	for slot: ApartmentSlot in _slots_on_floor(vent_floor):
-		if slot.built_type == "":
-			free_slots.append(slot)
-	if not free_slots.is_empty():
-		var vent_slot: ApartmentSlot = free_slots[_rng.randi_range(0, free_slots.size() - 1)]
-		vent_slot.mark_occupied("vent_rubble")
-		var vent: SecretVentEntry = load(VENT_SCENE_PATH).instantiate() as SecretVentEntry
-		vent_slot.add_child(vent)
-		vent.position = Vector3(2.0, 0.0, 2.0)
-		EconomyManager.status_message.emit("Где-то в блоке завален секретный вентиляционный лаз...")
 
 func _slots_on_floor(floor_node: BuildingFloor) -> Array[ApartmentSlot]:
 	var slots: Array[ApartmentSlot] = []

@@ -97,8 +97,10 @@ func _test() -> void:
 		var sector := ExpeditionManager.active_sector
 		var metrics := sector.generator.build_metrics
 		check(ExpeditionManager.current_biome == "GREENHOUSE", "real GREENHOUSE")
-		check(metrics.planner == "rust", "real Rust planner")
-		check(status.text.contains("rust"), "backend shown in DEV")
+		var native_expected := FileAccess.file_exists("res://native/bin/greenhouse.gdextension") and OS.has_feature("windows")
+		var expected_backend := "rust" if native_expected else "gdscript"
+		check(metrics.planner == expected_backend, "available greenhouse planner")
+		check(status.text.to_lower().contains(expected_backend), "backend shown in DEV")
 		check(sector.lighting.greenhouse_atmosphere_pilot == default_b and _pilot_materials(sector,default_b,2)>0,"F6 default floor shader mode")
 		check(sector.get_meta("infection_art_enabled",false)==default_infection and (_infection_visuals(sector)>0)==default_infection and _clean_stage_zero(sector),"F6 reset keeps infection selection and stage 0")
 		check(get_tree().get_nodes_in_group("greenhouse_ambience_pilot").size()==int(ambience_pilot),"F6 reset has bounded single ambience controller or none")

@@ -41,7 +41,7 @@ func _ready() -> void:
 	close_button.text = "Закрыть  [I]"
 	close_button.pressed.connect(close)
 	head.add_child(close_button)
-	info.text = "СБОР И ПЕРЕНОСКА  /  ОБЩИЙ РЮКЗАК"
+	info.text = "РЮКЗАК ОТРЯДА"
 	info.add_theme_color_override("font_color", Color("#b9ab89"))
 	info.add_theme_font_size_override("font_size", 13)
 	body.add_child(info)
@@ -144,7 +144,7 @@ func refresh() -> void:
 	_resize_panel.call_deferred()
 	
 func _refresh_consumables() -> void:
-	consumables.text = "Расходники отдельно   •   Патроны %d   Химия %d" % [EconomyManager.get_amount("ammo"), EconomyManager.get_amount("meds")]
+	consumables.text = "Патроны %d   Химия %d" % [EconomyManager.get_amount("ammo"), EconomyManager.get_amount("meds")]
 
 func _add_cell(entry: Dictionary, index: int) -> void:
 	var cell := Button.new()
@@ -178,9 +178,9 @@ func _select(entry: Dictionary) -> void:
 		cell.button.set_pressed_no_signal(cell.slot == entry.get("slot", -1))
 	drop.disabled = entry.is_empty() or entry.kind == "reserved" or not is_instance_valid(ExpeditionManager.active_sector)
 	if entry.is_empty():
-		detail.text = "Выберите предмет. Выложенный груз можно подобрать снова до ухода с этажа."
+		detail.text = "Выберите предмет"
 	else:
-		detail.text = "%s · %d яч.\n%s" % [entry.label, entry.cells, "Место занято при эвакуации или переноске." if entry.kind == "reserved" else "Груз попадёт на склад после возвращения."]
+		detail.text = "%s · %d яч.\n%s" % [entry.label, entry.cells, "Место занято при эвакуации или переноске." if entry.kind == "reserved" else "На склад после эвакуации"]
 
 func _drop_selected() -> void:
 	if drop.disabled or selected.is_empty():

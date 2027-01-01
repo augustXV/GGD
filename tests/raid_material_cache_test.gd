@@ -52,7 +52,7 @@ func verify_live_shader() -> void:
 	var source := StandardMaterial3D.new()
 	source.albedo_color = Color(0.13,0.27,0.53)
 	var id := source.get_instance_id()
-	var key := "%s:%.2f:%.2f:%s" % [id,2.71,0.12,false]
+	var key := "%s:%.2f:%.2f:%s:%s:%s" % [id,2.71,0.12,false,false,false]
 	var probe := MeshInstance3D.new()
 	probe.mesh = BoxMesh.new()
 	probe.material_override = SURFACE.wall_material_from(source,2.71,0.12)

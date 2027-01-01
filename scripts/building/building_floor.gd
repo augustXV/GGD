@@ -103,9 +103,9 @@ func _apply_wall_height(node: Node) -> void:
 		_apply_wall_height(child)
 
 func _paint_wall(node: Node, kind: String) -> void:
-	if procedural_base and node is CSGBox3D:
+	if node is CSGBox3D:
 		var wall := node as CSGBox3D
-		var visual := preload("res://scripts/building/base_surface.gd").wall_visual(wall.size, kind)
+		var visual := preload("res://scripts/building/base_surface.gd").wall_visual(wall.size, kind, true)
 		visual.position += wall.position
 		visual.rotation = wall.rotation
 		add_child(visual)
@@ -124,13 +124,26 @@ func _paint_base_walls() -> void:
 			_paint_wall(child, "wall_base_apartment_wallpaper")
 
 func _process(_delta: float) -> void:
-	if not procedural_base or is_instance_valid(ExpeditionManager.active_sector):
+	if is_instance_valid(ExpeditionManager.active_sector):
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if is_instance_valid(player):
 		var camera: Camera3D = get_viewport().get_camera_3d()
 		var direction: Vector3 = camera.global_basis.z if is_instance_valid(camera) else Vector3(1, 1, 1)
-		preload("res://scripts/building/base_surface.gd").update_wall_fade(player.global_position, direction.normalized())
+		var bounds := Rect2()
+		if procedural_base and rogue_builder != null:
+			var point := Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z)
+			for area: Rect2 in rogue_builder.sight_rects:
+				if area.has_point(point):
+					bounds = area
+					break
+			if not bounds.has_area():
+				for area: Rect2 in generated_regions:
+					if minf(area.size.x,area.size.y)>1.1 and area.grow(0.38).has_point(point):
+						bounds = area.grow(0.38)
+						break
+			bounds.position += Vector2(global_position.x,global_position.z)
+		preload("res://scripts/building/base_surface.gd").update_wall_fade(player.global_position, direction.normalized(),bounds)
 
 func _on_base_cycle_wear(_day: int) -> void:
 	if not systems_enabled or GameManager.is_game_over:

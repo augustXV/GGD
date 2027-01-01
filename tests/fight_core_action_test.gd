@@ -55,6 +55,14 @@ func _set_target(actor: PlayerController, enemy: Node3D) -> void:
 	enemy.position = Vector3(0,0.05,0)
 	_aim(actor,enemy.global_position)
 
+# The frozen fixture does not tick the AI's recognition or turning state.
+func _wait_ai_action(ai: SquadMateAI, actor: PlayerController, enemy: Node3D, initial: int, gun: Dictionary) -> void:
+	for i in 120:
+		ai.awareness.track(actor,enemy,1.0/Engine.physics_ticks_per_second)
+		ai._process_tactical_aim_and_combat(enemy,null)
+		if int(gun.shots)>initial: return
+		await frames(1)
+
 func _run() -> void:
 	lab = LAB.instantiate()
 	add_child(lab)
@@ -86,7 +94,9 @@ func _run() -> void:
 	await frames(2)
 	actor._physics_process(actor._attack_cooldown+0.001)
 	first_before = _shots()
-	ai._process_tactical_aim_and_combat(enemy,null)
+	var ai_gun := Armory.weapon(actor)
+	var ai_shots: int = ai_gun.shots
+	await _wait_ai_action(ai,actor,enemy,ai_shots,ai_gun)
 	before = _shots()
 	check(before==first_before+1,"Initial AI action executed")
 	mgr.select_leader(1)

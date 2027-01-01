@@ -54,7 +54,6 @@ func _ready() -> void:
 		player.volume_db = -55.0
 		add_child(player)
 		_ambience.append(player)
-	_set_ambience("ambient")
 	_last_phase = GameManager.current_phase
 	GameManager.phase_changed.connect(_on_phase_changed)
 	get_tree().node_added.connect(_wire_ui)
@@ -62,21 +61,25 @@ func _ready() -> void:
 	DialogueManager.dialogue_closed.connect(func() -> void: play_sfx("ui_cancel",-12.0))
 
 func _wire_ui(node: Node) -> void:
-	if node is BaseButton and not node.pressed.is_connected(_ui_pressed):
+	if node is BaseButton and not node.has_meta("post_desk_audio") and not node.pressed.is_connected(_ui_pressed):
 		node.pressed.connect(_ui_pressed)
 
 func _ui_pressed() -> void:
 	play_sfx("ui_select",-8.0)
 
 func _exit_tree() -> void:
-	if _siren_player != null:
+	if _siren_fade != null and _siren_fade.is_valid(): _siren_fade.kill()
+	_stop_ambience()
+	if is_instance_valid(_siren_player):
 		_siren_player.stop()
-	for player in _ambience:
-		player.stop()
+		_siren_player.stream = null
 	for player in _pool:
 		player.stop()
+		player.stream = null
 	for player in _world_pool:
 		player.stop()
+		player.stream = null
+	_streams.clear()
 
 func _load_bank() -> void:
 	for id: String in CATALOG.CUES:
@@ -245,6 +248,9 @@ func _process(delta: float) -> void:
 		var camera := get_viewport().get_camera_3d()
 		if camera!=null:
 			_listener.global_basis=camera.global_basis.orthonormalized()
+	if not is_instance_valid(actor):
+		_stop_ambience()
+		return
 	var raid := ExpeditionManager.is_expedition_active and is_instance_valid(ExpeditionManager.active_sector)
 	var wanted := "samosbor_ambient" if GameManager.current_phase==GameManager.Phase.SAMOSBOR else ("raid_ambient" if raid else "ambient")
 	_set_ambience(wanted)
@@ -260,6 +266,15 @@ func _process(delta: float) -> void:
 		var angle := _rng.randf_range(0,TAU)
 		var point := actor.global_position+Vector3(cos(angle),0.3,sin(angle))*_rng.randf_range(6.0,12.0)
 		play_at("drip" if _rng.randf()<0.42 else "pipe_knock",point,-13.0,20.0)
+
+func _stop_ambience() -> void:
+	if _ambient_key.is_empty(): return
+	if _ambient_fade != null and _ambient_fade.is_valid(): _ambient_fade.kill()
+	for player in _ambience:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	_ambient_key = ""
 
 func _set_ambience(id: String) -> void:
 	if id==_ambient_key or _ambience.size()!=2:

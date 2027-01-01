@@ -17,6 +17,7 @@ const VESTIBULE: float = 3.2
 const SURFACE := preload("res://scripts/building/base_surface.gd")
 const GATE := preload("res://scripts/interactables/base_expansion_gate.gd")
 const DRESSING := preload("res://scripts/building/room_dressing.gd")
+var sight_rects: Array[Rect2] = []
 var _regions: Array[Rect2] = []
 var _rng := RandomNumberGenerator.new()
 var _index: int = 0
@@ -301,6 +302,8 @@ func _fixture(parent: Node3D, pos: Vector3, size: Vector3, color: Color, key: St
 	parent.add_child(visual)
 
 func _add_room(parent: Node3D, origin: Vector3, row: int, rect: Rect2, mat_name: String) -> void:
+	var corner := Vector2(_mirror_width-rect.end.x if _mirror_width>0 else rect.position.x,rect.position.y)
+	sight_rects.append(Rect2(Vector2(origin.x,origin.z)+corner*row,rect.size*row).abs())
 	var inset := rect.grow(-INSET)
 	if inset.size.x > 0.1 and inset.size.y > 0.1:
 		_add_nav(origin, row, inset)
@@ -366,7 +369,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, mat_name: String) -> void
 	body.add_child(shape)
 	var visual: MeshInstance3D
 	if size.y >= 0.45:
-		visual = SURFACE.wall_visual(size, mat_name)
+		visual = SURFACE.wall_visual(size, mat_name, true)
 	else:
 		visual = MeshInstance3D.new()
 		var mesh := BoxMesh.new()

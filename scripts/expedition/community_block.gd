@@ -154,7 +154,7 @@ static func _wall(parent: Node3D, pos: Vector3, size: Vector3, kind: String = "w
 	var shape := CollisionShape3D.new()
 	shape.shape = box
 	body.add_child(shape)
-	body.add_child(SURFACE.wall_visual(size, kind))
+	body.add_child(SURFACE.wall_visual(size, kind, true))
 	parent.add_child(body)
 	return body
 

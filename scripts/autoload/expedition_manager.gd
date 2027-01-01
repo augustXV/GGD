@@ -300,6 +300,7 @@ func get_secret_profile() -> Dictionary:
 	}
 
 func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_roster: Array[ResidentData] = [], include_warden: bool = true, destination_number: String = "", destination_title: String = "", auto_fill_roster: bool = true, seed_override: int = 0) -> bool:
+	if profile_id == "secret": return false
 	if GameManager.liquidator:
 		include_warden = true
 		auto_fill_roster = false
@@ -410,7 +411,7 @@ func start_expedition(profile_id: String, biome_id: String = "DEFAULT", squad_ro
 	_teleport_squad_after_physics_ready(sector, player, roster, include_warden)
 
 	expedition_started.emit(display_title)
-	EconomyManager.status_message.emit("Вылазка: %s. Возвращайтесь к лифту, когда будете готовы." % display_title)
+	EconomyManager.status_message.emit(display_title if GameManager.liquidator else "Вылазка: %s. Возвращайтесь к лифту, когда будете готовы." % display_title)
 	AudioManager.play_sfx("lift_travel",-4.0)
 	_transitioning_raid = false
 	return true
@@ -472,8 +473,11 @@ func evacuate() -> void:
 	if not patrol:
 		expedition_ended.emit()
 		AudioManager.play_sfx("lift_arrival",-4.0)
-	EconomyManager.status_message.emit("Эвакуация завершена. Вы в жилом блоке." if furniture_stock.is_empty() else "Мебель на складе · [J] Расставить в свободной комнате")
 	_transitioning_raid = false
+	if GameManager.liquidator:
+		EconomyManager.status_message.emit("Вы на посту · [J] Передать рапорт" if GameManager.service_post.inspected else "Вы на посту · [J] Журнал службы")
+		return
+	EconomyManager.status_message.emit("Эвакуация завершена. Вы в жилом блоке." if furniture_stock.is_empty() else "Мебель на складе · [J] Расставить в свободной комнате")
 
 
 func adjust_raid_sanity(amount: int) -> void:

@@ -15,10 +15,12 @@ var _links: Array[Vector2i] = []
 var _biome := "DEFAULT"
 var _parent := Transform3D.IDENTITY
 var _parent_inverse := Transform3D.IDENTITY
+var _districts: Array[Vector2i] = []
 var _growth_axis := Vector2i.RIGHT
 var _unique_faction := ""
 var _has_unique := false
 var _attempts := 0
+var _needs_loop := true
 
 # SceneState is the authored metadata. It allocates no room, wall, marker or collision node.
 func spec_for(scene: PackedScene) -> Dictionary:
@@ -67,6 +69,7 @@ func generate(entry: PackedScene, standard: Array[PackedScene], unique: Array[Pa
 	_occupied = {}
 	_links = []
 	_attempts = 0
+	_needs_loop = true
 	_has_unique = false
 	_unique_faction = ""
 	_biome = biome
@@ -78,9 +81,18 @@ func generate(entry: PackedScene, standard: Array[PackedScene], unique: Array[Pa
 		_rng.seed = seed_value
 	else:
 		_rng.randomize()
-	var mult := _rng.randf_range(1.0-size_variance,1.0+size_variance)
+	# Geometry uses the floor seed, independently of travel cost or danger.
+	var shape := RandomNumberGenerator.new()
+	shape.seed = hash([_rng.seed,"districts"])
+	var mult := 1.0+shape.randf_range(-1.0,1.0)*size_variance
 	var target := maxi(10,roundi(float(base_target_cells)*mult))
 	_growth_axis = Vector2i.RIGHT if _rng.randf() < 0.5 else Vector2i.DOWN
+	var side := Vector2i(_growth_axis.y,_growth_axis.x)
+	var reach := clampi(roundi(sqrt(float(target))*0.65),2,5)
+	_districts.clear()
+	for sign_axis: int in [-1,1]:
+		_districts.append(_growth_axis * (sign_axis * reach) + side * shape.randi_range(-2,2))
+	_districts.append(side * (reach if shape.randf()<0.5 else -reach) + _growth_axis * shape.randi_range(-1,1))
 	var entry_spec := spec_for(entry)
 	if entry_spec.is_empty():
 		return {}
@@ -90,7 +102,7 @@ func generate(entry: PackedScene, standard: Array[PackedScene], unique: Array[Pa
 	var route := _describe_routes()
 	var factions := _setup_faction_anchors()
 	var recruit := _try_spawn_single_recruit()
-	var stats := {"cells_count":_occupied.size(),"route_depth":route.depth,"route_loops":route.loops,"route_branches":route.branches,"rooms_count":_rooms.size(),"scale_multiplier":snappedf(mult,0.01),"unique_faction_hub":_unique_faction,"active_factions":factions,"has_recruit":recruit}
+	var stats := {"target_cells":target,"district_centers":_districts.duplicate(),"cells_count":_occupied.size(),"route_depth":route.depth,"route_loops":route.loops,"route_branches":route.branches,"rooms_count":_rooms.size(),"scale_multiplier":snappedf(mult,0.01),"unique_faction_hub":_unique_faction,"active_factions":factions,"has_recruit":recruit}
 	return {"rooms":_rooms,"sockets":_sockets,"links":_links,"stats":stats,"rng_state":_rng.state,"metrics":{"planner":"rust" if native else "gdscript","planning_usec":Time.get_ticks_usec()-begin,"candidate_attempts":_attempts,"candidate_instances":0,"filter_instances":0}}
 
 func _greenhouse(entry: Dictionary, standard: Array[Dictionary], unique: Array[Dictionary], target: int) -> bool:
@@ -237,8 +249,24 @@ func _pick_growth(sockets: Array[int]) -> int:
 		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 			if _occupied.has(cell+d):
 				neighbours += 1
-		var across := absi(cell.y if _growth_axis.x != 0 else cell.x)
-		scores[index] = float(neighbours)*1.7-maxf(0.0,float(across-2))*1.2+_rng.randf_range(0.0,3.8)
+		# Reach separated groups first, then fill locally. Keep some unbuilt
+		# frontage for wings and avoid closing every gap into a solid rectangle.
+		var nearest := INF
+		var attraction := -INF
+		for hub in _districts:
+			var distance := Vector2(cell-hub).length()
+			nearest = minf(nearest,distance)
+			attraction = maxf(attraction, -distance * (0.9 if _occupied.has(hub) else 1.5) + (0.0 if _occupied.has(hub) else 3.5))
+		var density := 0.95 if nearest <= 1.6 else -1.15
+		# Once there is a possible shortcut, spend the rest of the area on branches.
+		if _needs_loop and neighbours>1:
+			attraction += 6.0
+		var exits := 0
+		for id in _rooms[socket.room].sockets:
+			if _sockets[id].peer != -1:
+				exits += 1
+		var junction_cost := 2.2 if exits >= 3 else 0.0
+		scores[index] = attraction + density * (neighbours-1) - junction_cost + _rng.randf_range(0.0,3.5)
 		candidates.append(index)
 	if candidates.is_empty():
 		return sockets[_rng.randi_range(0,sockets.size()-1)]
@@ -276,12 +304,32 @@ func _attempt(target: int, spec: Dictionary, remaining: int) -> bool:
 				var first := _sockets.size()
 				_register(spec,transform,rot,cells)
 				_link(target,first+i)
+				if _needs_loop:
+					for id in range(first,_sockets.size()):
+						if _sockets[id].peer != -1: continue
+						for other in first:
+							if _sockets[other].peer != -1: continue
+							var endpoint: Transform3D = _sockets[other].world
+							if endpoint.origin.distance_to(_sockets[id].world.origin) <= SOCKET_MATCH_TOLERANCE and _compatible(_sockets[id],_sockets[other].type,endpoint):
+								_needs_loop = false
+								break
+						if not _needs_loop: break
 				return true
 	return false
 
 func _connect_adjacent() -> void:
 	var open := _open_sockets()
 	var shortcuts := 0
+	# Reserve one remote leaf, provided a shortcut elsewhere is available.
+	var leaf := -1
+	for index in range(_rooms.size()-1,1,-1):
+		var links := 0
+		for id in _rooms[index].sockets:
+			if _sockets[id].peer != -1: links += 1
+		if links==1:
+			leaf = index
+			break
+	var fallback := Vector2i(-1,-1)
 	for i in open.size():
 		var a := open[i]
 		if _sockets[a].peer != -1:
@@ -292,12 +340,20 @@ func _connect_adjacent() -> void:
 				continue
 			if (_sockets[a].world as Transform3D).origin.distance_to((_sockets[b].world as Transform3D).origin) > SOCKET_MATCH_TOLERANCE or not _compatible(_sockets[a],_sockets[b].type,_sockets[b].world):
 				continue
-			var chance := 0.38 if _sockets[a].type == RoomSocket.SocketType.BREACH else 0.48
+			if _sockets[a].room==leaf or _sockets[b].room==leaf:
+				fallback = Vector2i(a,b)
+				continue
+			# Keep shortcuts local and leave terminal branches intact.
+			if shortcuts >= maxi(1, floori(_rooms.size()/5.0)):
+				return
+			var chance := 0.35 if _sockets[a].type == RoomSocket.SocketType.BREACH else 0.46
 			if shortcuts > 0 and _rng.randf() > chance:
 				continue
 			shortcuts += 1
 			_link(a,b)
 			break
+	if shortcuts==0 and fallback.x>=0:
+		_link(fallback.x,fallback.y)
 
 func _describe_routes() -> Dictionary:
 	var depths := {0:0}
@@ -329,7 +385,12 @@ func _describe_routes() -> Dictionary:
 			branches += 1
 		elif neighbours.size() >= 3:
 			role = "junction"
-		_rooms[index].meta = {"route_depth":depth,"route_role":role,"route_label":"%02d"%(index+1)}
+		var cell: Vector2i = _rooms[index].cells[0]
+		var district := 0
+		for i in range(1,_districts.size()):
+			if cell.distance_squared_to(_districts[i]) < cell.distance_squared_to(_districts[district]):
+				district = i
+		_rooms[index].meta = {"district":district,"route_depth":depth,"route_role":role,"route_label":"%02d"%(index+1)}
 	return {"depth":max_depth,"loops":edges/2-depths.size()+1,"branches":branches}
 
 func _center(index: int) -> Vector2:

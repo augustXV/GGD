@@ -24,7 +24,9 @@ func snapshot(grid: LIGHTING, lamps: Array, actor: Node3D, fixture: LAMP, camera
 	var aimed := grid.aimed(camera,camera.unproject_position(fixture.global_position))
 	var values := []
 	for lamp: LAMP in lamps:
-		values.append([lamp.key,lamp.state,lamp.fed,lamp.start_at,lamp.glow,lamp.glass.visible,lamp.glass.material_override.get_instance_id()])
+		var glass_visible := is_instance_valid(lamp.glass) and lamp.glass.visible
+		var material_id := lamp.glass.material_override.get_instance_id() if is_instance_valid(lamp.glass) and lamp.glass.material_override else 0
+		values.append([lamp.key,lamp.state,lamp.fed,lamp.start_at,lamp.glow,glass_visible,material_id])
 	var slots := []
 	for light: OmniLight3D in grid.pool:
 		var lamp_key := ""

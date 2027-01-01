@@ -30,7 +30,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 	var title := Label.new()
-	title.text = "ДЕЛА ЖИЛОГО БЛОКА"
+	title.text = "Дела блока"
 	title.add_theme_font_size_override("font_size", 23)
 	box.add_child(title)
 	summary = Label.new()
@@ -57,7 +57,7 @@ func _ready() -> void:
 	event_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(event_list)
 	var close := Button.new()
-	close.text = "Вернуться к Доске нарядов"
+	close.text = "← К управлению блоком"
 	close.pressed.connect(_close)
 	box.add_child(close)
 	root.hide()
@@ -76,7 +76,7 @@ func _close() -> void:
 func _refresh() -> void:
 	if not is_instance_valid(root) or not root.visible:
 		return
-	summary.text = "Партия: %d/100  |  Жильцы: %d/100  |  Соседи: %d/100\nОсобые находки: %s\n%s" % [BaseEventManager.party_trust, BaseEventManager.resident_trust, BaseEventManager.neighbor_trust, BaseEventManager.stock_text(), BaseEventManager.return_report if not BaseEventManager.return_report.is_empty() else "Возвращений ещё не было."]
+	summary.text = "Партия: %d/100  |  Жильцы: %d/100  |  Соседи: %d/100\nОсобые находки: %s\n%s" % [BaseEventManager.party_trust, BaseEventManager.resident_trust, BaseEventManager.neighbor_trust, BaseEventManager.stock_text(), BaseEventManager.return_report if not BaseEventManager.return_report.is_empty() else ""]
 	for i in range(policy.item_count):
 		if policy.get_item_metadata(i) == BaseEventManager.ration_policy:
 			policy.select(i)

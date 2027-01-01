@@ -15,8 +15,8 @@ static func build(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4182
 	for s in [-1,1]:
-		P.wall(root,Vector3(42*s,2,0),Vector3(0.45,4,84),"wall_shared_concrete_panel")
-		P.wall(root,Vector3(0,2,42*s),Vector3(84,4,0.45),"wall_shared_concrete_panel")
+		P.wall(root,Vector3(42*s,2,0),Vector3(0.45,4,84),"wall_shared_concrete_panel",true)
+		P.wall(root,Vector3(0,2,42*s),Vector3(84,4,0.45),"wall_shared_concrete_panel",true)
 		for z in [-30,-18,-6,6,18,30]:
 			for x in [10,26]:
 				var column := P.solid(root,Vector3(s*x,1.75,z),Vector3(2,3.5,2))

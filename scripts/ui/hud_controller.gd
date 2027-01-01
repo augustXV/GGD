@@ -51,7 +51,7 @@ func _ready() -> void:
 	_action.offset_bottom = -22
 	_action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_action.add_theme_font_size_override("font_size",16)
-	_action.add_theme_color_override("font_color",Color("e5d4ae"))
+	_action.theme_type_variation="ActiveChoice"
 	_action.pressed.connect(_use_action)
 	$Root.add_child(_action)
 	_bind_player(player)
@@ -95,6 +95,7 @@ func _bind_player(actor: PlayerController) -> void:
 	_feedback_text = ""
 	_feedback_left = 0.0
 	_recovering = false
+	_refresh_weapon()
 	_show_action("")
 	if is_instance_valid(player):
 		player.interaction_prompt_changed.connect(_show_action)
@@ -104,7 +105,7 @@ func _bind_player(actor: PlayerController) -> void:
 			_show_action(player._current_target.get_prompt_text())
 
 func _show_action(prompt: String) -> void:
-	_action.text = prompt
+	_action.text = prompt.replace("[SPACE]", "[Пробел]").replace("[Space]", "[Пробел]")
 	_action.visible = not prompt.is_empty()
 
 func _use_action() -> void:

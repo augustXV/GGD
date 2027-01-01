@@ -315,6 +315,8 @@ func service(actor: PlayerController, patch: bool) -> void:
 		warn(actor,gun,"Полевой ремонт · "+damaged.title)
 	elif gun.jam or gun.used>0:
 		gun.wait = gun.stats.reload
+		var ai:=actor.get_node_or_null("SquadMateAI") as SquadMateAI
+		if ai and not ai.is_leader: gun.wait*=1.28-ai.awareness.handling*0.4
 		gun.jam = false
 		gun.used = 0
 		warn(actor,gun,"Перезаряжаю.")

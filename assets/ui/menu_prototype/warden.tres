@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/menu_prototype/role_document.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu_prototype/portrait_warden.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu_prototype/cover_warden.png" id="3"]
+
+[resource]
+script = ExtResource("1")
+role_id = "warden"
+title = "УПРАВДОМ"
+credential_title = "УПРАВДОМА"
+number = "4276"
+department = "ЖИЛИЩНОЕ УПРАВЛЕНИЕ"
+stamp_word = "УТВЕРЖДЕНО"
+subtitle = "Управление жилым блоком"
+summary = "В вашем ведении — жилой\nблок. Распределяйте работу,\nобеспечивайте жильцов и\nпринимайте решения о судьбе\nсекции."
+portrait = ExtResource("2")
+cover = ExtResource("3")

@@ -83,8 +83,8 @@ static func hall(root: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 418
 	for side: int in [-1,1]:
-		P.wall(root,Vector3(42*side,2,0),Vector3(0.35,4,84),"wall_shared_concrete_panel")
-		P.wall(root,Vector3(0,2,42*side),Vector3(84,4,0.35),"wall_shared_concrete_panel")
+		P.wall(root,Vector3(42*side,2,0),Vector3(0.35,4,84),"wall_shared_concrete_panel",true)
+		P.wall(root,Vector3(0,2,42*side),Vector3(84,4,0.35),"wall_shared_concrete_panel",true)
 		for row in range(-32,33,8):
 			for x in [15,25,35]:
 				var pos := Vector3(side*x,0,row)

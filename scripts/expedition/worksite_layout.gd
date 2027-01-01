@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PROGRAM := preload("res://scripts/expedition/worksite_plan.gd")
 const P := preload("res://scripts/expedition/interior_parts.gd")
 const PROP := preload("res://scripts/visual/prop_visual.gd")
 const D := preload("res://scripts/building/room_dressing.gd")
@@ -65,10 +66,12 @@ var address: String
 var areas: Array[Dictionary] = []
 
 # A full work bay costs two places. Rows and wall units share the rest of the room.
-func _add_area(side: Vector2, start: Vector2, end: Vector2, notch: Vector2, kind: String) -> void:
+func _add_area(side: Vector2, start: Vector2, end: Vector2, notch: Vector2, kind: String, profile: Dictionary, annex := false) -> void:
 	var space := Rect2(start,end-start).get_area()-notch.x*notch.y
 	areas.append({"side":side,"start":start,"end":end,"notch":start+notch,"kind":kind,
-		"left":maxi(2,ceili(space/24.0)), "bays":0})
+		"incident":profile.get("incident","shift"),"pattern":profile.annex_pattern if annex else profile.pattern,
+		"equipment":[kind] if annex else profile.equipment,
+		"left":maxi(2,ceili(space/float(profile.spacing))), "bays":0})
 
 func _area_at(pos: Vector2) -> Dictionary:
 	for area in areas:
@@ -139,11 +142,14 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 	for door: Rect2 in room.get_meta("inner_doors",[]):
 		reserved.append(door)
 	for zone: Dictionary in room.get_meta("inner_zones",[]):
-		_add_area(zone.side,zone.start,Vector2(zone.side_cut,zone.cut),zone.step,zone.activity)
+		zone.profile["incident"] = zone.get("incident","shift")
+		_add_area(zone.side,zone.start,Vector2(zone.side_cut,zone.cut),zone.step,zone.activity,zone.profile)
 		if zone.cut<20:
-			_add_area(zone.side,Vector2(zone.start.x,15.25 if zone.corridor else zone.cut),Vector2.ONE*20.7,Vector2.ZERO,"sort")
+			_add_area(zone.side,Vector2(zone.start.x,15.25 if zone.corridor else zone.cut),Vector2.ONE*20.7,Vector2.ZERO,zone.profile.annex,zone.profile,true)
 		if zone.side_cut<20:
-			_add_area(zone.side,Vector2(zone.side_cut,zone.start.y),Vector2.ONE*20.7,Vector2.ZERO,"sort")
+			_add_area(zone.side,Vector2(zone.side_cut,zone.start.y),Vector2.ONE*20.7,Vector2.ZERO,zone.profile.annex,zone.profile,true)
+	for area in areas:
+		reserved.append_array(PROGRAM.aisles(area,room.get_meta("inner_targets",[])))
 	var biome: String = room.get_meta("floor_biome","")
 	var kinds: Array = THEMES.get(style,THEMES.gallery)
 	var primary: String = kinds[0]
@@ -255,21 +261,21 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 				FIND.place(interior,drop+Vector3.UP*0.04,STORIES[site.get_meta("activity")][2],address+"/row",history)
 				find_placed = true
 	var nests: Array[Dictionary] = []
-	for zone: Dictionary in room.get_meta("inner_zones",[]):
+	for zone in areas:
 		# Test the actual furnished room, not a navigation mesh from the previous bake.
 		var best := Vector2.ZERO
 		var score := -1.0
-		for x in range(int(zone.start.x)+2,int(zone.side_cut)):
-			for z in range(int(zone.start.y)+2,int(zone.cut)):
-				if x<zone.start.x+zone.step.x+1 and z<zone.start.y+zone.step.y+1:
+		for x in range(int(zone.start.x)+2,int(zone.end.x)):
+			for z in range(int(zone.start.y)+2,int(zone.end.y)):
+				if x<zone.notch.x+1 and z<zone.notch.y+1:
 					continue
 				var point: Vector2 = Vector2(x,z)*zone.side
-				var distance := point.distance_to(zone.entry)
-				if distance>score and _fits(point,Vector2(1.65,1.65),Rect2()):
+				var distance := point.distance_to(zone.start*zone.side)
+				if distance>score and _fits(point,Vector2(1.05,1.05),Rect2()):
 					best = point
 					score = distance
 		if score>0:
-			nests.append({"position":Vector3(best.x,0.1,best.y),"activity":zone.activity})
+			nests.append({"position":Vector3(best.x,0.1,best.y),"activity":zone.kind,"incident":zone.incident})
 	if not nests.is_empty():
 		room.set_meta("patrol_sites",nests)
 		for nest in nests:
@@ -280,6 +286,7 @@ func populate(room: ModularRoom, interior: Node3D, style: String, seed_value: in
 
 # Parallel rows follow the long dimension of each room, stopping at doors and work areas.
 func _rows(parent: Node3D, area: Dictionary) -> int:
+	if area.left<=0: return 0
 	var start: Vector2 = area.start
 	var end: Vector2 = area.end
 	var kind: String = area.kind
@@ -289,31 +296,30 @@ func _rows(parent: Node3D, area: Dictionary) -> int:
 	var normal := Vector2.DOWN if across else Vector2.RIGHT
 	var length := span.dot(along)
 	var width := span.dot(normal)
-	var rows := maxi(1,floori(width/3.65))
-	var columns := maxi(1,floori(length/3.75))
 	var limit := maxi(1,area.left-1)
 	var count := 0
 	var footprint := along*2.25+normal*1.36
-	for row in rows:
-		for column in columns:
-			var center := start+along*length*(column+0.5)/columns+normal*width*(row+0.5)/rows
-			for offset: Vector2 in [Vector2.ZERO,Vector2(0.8,0),Vector2(-0.8,0),Vector2(0,0.76),Vector2(0,-0.76)]:
-				var local := center+along*offset.x+normal*offset.y
-				if (local-start).dot(normal)<0.83 or (end-local).dot(normal)<0.83:
-					continue
-				if local.dot(along)-start.dot(along)<1.35 or end.dot(along)-local.dot(along)<1.35:
-					continue
-				if local.x<area.notch.x+footprint.x/2 and local.y<area.notch.y+footprint.y/2:
-					continue
-				var pos: Vector2 = local*area.side
-				if not _fits(pos,footprint,Rect2()):
-					continue
-				_reserve(pos,footprint+Vector2.ONE*0.55)
-				island(parent,Vector3(pos.x,0,pos.y),(0.0 if across else PI/2)+PI*(row%2),kind,count,false)
-				count += 1
-				if count>=limit:
-					return count
-				break
+	for station: Vector3 in PROGRAM.stations(length,width,area.pattern):
+		var center := start+along*station.x+normal*station.y
+		for offset: Vector2 in [Vector2.ZERO,Vector2(0.8,0),Vector2(-0.8,0),Vector2(0,0.76),Vector2(0,-0.76)]:
+			var local := center+along*offset.x+normal*offset.y
+			if (local-start).dot(normal)<0.83 or (end-local).dot(normal)<0.83:
+				continue
+			if local.dot(along)-start.dot(along)<1.35 or end.dot(along)-local.dot(along)<1.35:
+				continue
+			if local.x<area.notch.x+footprint.x/2 and local.y<area.notch.y+footprint.y/2:
+				continue
+			var pos: Vector2 = local*area.side
+			if not _fits(pos,footprint,Rect2()):
+				continue
+			_reserve(pos,footprint+Vector2.ONE*0.55)
+			var front: Vector2 = normal*area.side*station.z
+			var equipment: String = area.equipment[count%area.equipment.size()]
+			island(parent,Vector3(pos.x,0,pos.y),atan2(front.x,front.y),equipment,count,false)
+			count += 1
+			if count>=limit:
+				return count
+			break
 	if count==0:
 		# A compact unit can fit between door approaches. Wall fittings follow separately.
 		for i in range(1,int(length)):
@@ -415,6 +421,7 @@ func _equipment(kind: String, index: int) -> void:
 				P.part(site,Vector3(0,0.016,side*0.65),Vector3(2.23,0.012,0.06),Color("bd964d"))
 		_:
 			var dining := kind=="canteen"
+			if not dining: site.set_meta("reading_light",Vector3(-0.74,1.235,-0.34))
 			# One walk-around volume, so the navmesh cannot climb a stool onto the desk.
 			P.solid(site,Vector3(0,0.415,0.025),Vector3(2.1,0.83,1.26))
 			PROP.mount(site,"dining_table_extended" if dining else "custom_desk",Vector3(0,0.415,-0.2),Vector3(2.1,0.83,0.81))
@@ -572,6 +579,8 @@ func _desk(kind: String, flip: int, torn: bool) -> Dictionary:
 			if concrete:
 				_detail("custom_debris",Vector3(1.75*flip,0.95,-0.92),Vector3(0.85,0.42,0.72))
 	_fixture(desk,0,-0.23,Vector3(2.26,height,0.97))
+	if kind in ["repair","dispatch","sew","clinic","guard","valves"] or int(site.get_meta("log_index",-1))%3==0:
+		site.set_meta("reading_light",Vector3(-flip*0.84,height+0.405,-0.47))
 	_detail(tool,Vector3(flip*0.59,height,-0.37),tool_size,rng.randf_range(-0.27,0.27))
 	return {"height":height,"scraps":scraps}
 

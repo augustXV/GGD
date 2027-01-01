@@ -10,6 +10,16 @@ const FIND := preload("res://scripts/expedition/field_supplies.gd")
 const PARTS := preload("res://scripts/expedition/interior_parts.gd")
 const PROFILE := preload("res://scripts/expedition/expedition_floor_profile.gd")
 const DRESSING := preload("res://scripts/building/room_dressing.gd")
+const BLOCK_NAMES:={
+	"apartments":["Семейное общежитие","Жилое крыло","Секция малосемейных квартир"],
+	"storage":["Вещевой склад","Сортировка посылок","Кладовые жильцов"],
+	"gallery":["Бытовой комбинат","Приёмная ЖЭКа","Блок обслуживания"],
+	"service":["Слесарный участок","Узел водоснабжения","Техобслуживание"],
+	"workshop":["Дом быта","Ремонтные мастерские","Швейный участок"],
+	"ruins":["Бывший медпункт","Отселённое крыло","Брошенные койки"],
+	"cold":["Зал разморозки","Остывший медпункт","Холодный склад"],
+	"mold":["Заражённый санпункт","Фильтровальная"]
+}
 static var _object_materials: Dictionary = {}
 
 # Keep the 42m socket grid; partitions change only the content inside a module.
@@ -46,6 +56,9 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 	elif style == "cold":
 		wall_kind = "wall_base_medbay_mint"
 		floor_kind = "cold"
+	# A consistent finish across the section, with distinct neighbouring entrances.
+	if style=="gallery" and posmod(hash([rng.seed,address,"finish"]),3)==0:
+		wall_kind = "wall_shared_concrete_panel"
 	var walls: Node = room.get_node_or_null("Walls")
 	if walls != null:
 		# Keep the inside face flush with fixtures. Socket lengths never change.
@@ -237,6 +250,11 @@ static func furnish(room: ModularRoom, style: String, rng: RandomNumberGenerator
 			_landmark(center,biome)
 	if room.get_meta("floor_biome", "") == "SANTEKH_BIOME" and room.grid_size == Vector2i.ONE and not room.has_meta("flat_count"):
 		PARTS.plaque(interior,Vector3(3.42,1.8,6),Vector3.LEFT,"АРТЕЛЬ САНТЕХМОНТАЖ · ПОДАЧА",2.7)
+	if ordinary or (style=="apartments" and not landmark):
+		var names:Array=BLOCK_NAMES.get(style,[])
+		if not names.is_empty(): room.set_meta("block_title",names[posmod(hash([address,rng.seed,"title"]),names.size())])
+		if room.has_meta("waiting_hall"): room.set_meta("block_title","Зал ожидания")
+		if room.has_meta("gallery_axis"): room.set_meta("block_title","Проходная галерея")
 	if not room.has_meta("waiting_hall"):
 		work.populate(room,interior,style,rng.seed,address,memory,landmark)
 	if work is GREENHOUSE:

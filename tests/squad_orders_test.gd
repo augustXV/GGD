@@ -79,6 +79,10 @@ func _run() -> void:
 	check(ai.interact_target in crates, "Other member keeps assignment")
 	for frame in range(6):
 		await get_tree().physics_frame
+	check(not crates[0].is_looted and not crates[1].is_looted and ai.work_time>0, "Search occupies the assigned scout")
+	for frame in range(130):
+		if crates[0].is_looted and crates[1].is_looted: break
+		await get_tree().physics_frame
 	check(crates[0].is_looted and crates[1].is_looted and ExpeditionManager.carried_supplies.get("parts") == 2, "Area looted once")
 	var cargo := get_tree().get_first_node_in_group("heavy_cargo") as HeavyCargo
 	cargo.global_position = scout.global_position
@@ -87,7 +91,8 @@ func _run() -> void:
 	mgr.selected_mate = scout
 	mgr.issue_command(SquadMateAI.Command.INTERACT)
 	check(ai.interact_target == cargo, "Assign cargo to one carrier")
-	for frame in range(3):
+	for frame in range(65):
+		if cargo.carrier_front==scout: break
 		await get_tree().physics_frame
 	check(cargo.carrier_front == scout, "Selected carrier picked up cargo")
 	mgr.issue_command(SquadMateAI.Command.FOLLOW)

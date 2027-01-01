@@ -74,12 +74,12 @@ static func _band(parent: Node3D, ruined := false) -> void:
 	for child in parent.get_children():
 		if child is CSGBox3D:
 			var bottom := maxf(0,child.position.y-child.size.y*0.5)
-			child.material = P.SURFACE.wall_material_from(concrete,child.size.y,bottom,false,true)
+			child.material = P.SURFACE.wall_material_from(concrete,child.size.y,bottom,false,false,false,true)
 		elif child is StaticBody3D:
 			for mesh in child.get_children():
 				if mesh.is_in_group("base_wall_visuals"):
 					var glass: bool = mesh.is_in_group("glass_block_visuals")
-					mesh.material_override = P.SURFACE.wall_material_from(null if glass else concrete,mesh.mesh.size.y,0,glass,true)
+					mesh.material_override = P.SURFACE.wall_material_from(null if glass else concrete,mesh.mesh.size.y,0,glass,false,false,true)
 
 func dress(room: ModularRoom, interior: Node3D, material: ShaderMaterial) -> void:
 	marks = Image.create(42*SCALE,42*SCALE,false,Image.FORMAT_RGBA8)

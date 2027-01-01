@@ -41,7 +41,7 @@ extends Resource
 
 @export_group("Угроза")
 @export var enemies_per_danger_room: int = 1
-@export var max_enemies: int = 14
+@export var max_enemies: int = 30
 @export var siren_extra_enemies: int = 2
 @export var samosbor_extra_enemies: int = 3
 @export var background_hp_per_sec: float = 0.4

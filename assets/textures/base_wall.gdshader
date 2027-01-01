@@ -25,11 +25,10 @@ instance uniform vec4 residential_finish = vec4(0.0);
 #endif
 uniform float wall_height = 2.5;
 uniform float wall_bottom = 0.0;
-uniform vec4 room_clip = vec4(0.0);
+uniform bool cutaway_enabled = false;
+uniform bool across_x = false;
+uniform vec4 room_edges = vec4(0.0);
 uniform vec3 fade_center = vec3(100000.0);
-uniform float fade_inner = 3.8;
-uniform float fade_radius = 6.0;
-uniform float min_opacity = 0.0;
 uniform vec3 fade_camera = vec3(0.57735, 0.57735, 0.57735);
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -39,9 +38,67 @@ varying vec3 tangent_x;
 varying vec3 tangent_z;
 varying vec3 vertical_axis;
 
+// Project the player's sightline onto each wall column. The wall only lowers
+// where that column can cover the player; approaching it lowers the cut.
+const float CUT_RADIUS = 8.0;
+float cut_weight(vec3 p, float floor_y) {
+	if (!cutaway_enabled) return 0.0;
+	float horizontal = length(fade_camera.xz);
+	if (horizontal < 0.01) return 0.0;
+	vec2 dir = fade_camera.xz / horizontal;
+	vec2 d = p.xz - fade_center.xz;
+	float forward = dot(d, dir);
+	float lateral = abs(d.x * dir.y - d.y * dir.x);
+	float slope = max(fade_camera.y / horizontal, 0.12);
+	float reach = clamp((floor_y + wall_height - fade_center.y - 0.08) / slope, 0.0, CUT_RADIUS);
+	if (reach <= 0.0) return 0.0;
+	float front = smoothstep(-0.45, -0.08, forward);
+	float side = 1.0 - smoothstep(0.35, 0.90, lateral);
+	float depth = 1.0 - smoothstep(max(0.0, reach - 0.35), reach + 0.05, forward);
+	float floor_match = 1.0 - smoothstep(0.7, 1.3, abs(floor_y - fade_center.y));
+	return front * side * depth * floor_match;
+}
+
+float cut_top(vec3 p, float floor_y, bool faces_x) {
+	// World-space room edges are independent of camera zoom.
+	if (room_edges.z > room_edges.x && room_edges.w > room_edges.y) {
+		vec2 edge = mix(room_edges.xy, room_edges.zw, step(vec2(0.0), fade_camera.xz));
+		vec2 delta = abs(p.xz - edge);
+		vec2 outside = max(room_edges.xy - p.xz, p.xz - room_edges.zw);
+		bool front_x = faces_x && abs(fade_camera.x) > 0.05 && delta.x <= 0.68 && outside.y <= 0.12;
+		bool front_z = !faces_x && abs(fade_camera.z) > 0.05 && delta.y <= 0.68 && outside.x <= 0.12;
+		if ((front_x || front_z) && abs(floor_y - fade_center.y) < 1.05) {
+			return min(0.48, wall_height);
+		}
+		return wall_height;
+	}
+	float weight = cut_weight(p, floor_y);
+	if (weight <= 0.0) return wall_height;
+	vec2 dir = normalize(fade_camera.xz);
+	float forward = dot(p.xz - fade_center.xz, dir);
+	float slope = max(fade_camera.y / length(fade_camera.xz), 0.12);
+	float clear_height = clamp(fade_center.y + max(forward, 0.0) * slope - floor_y - 0.08, min(0.15, wall_height), wall_height);
+	return mix(wall_height, clear_height, weight);
+}
+
 void vertex() {
-	local_pos = VERTEX;
 	local_normal = NORMAL;
+	if (cutaway_enabled) {
+		vec3 original = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float floor_y = original.y - VERTEX.y - wall_height * 0.5;
+		bool faces_x = abs(MODEL_MATRIX[0].x) > 0.5 ? across_x : !across_x;
+		float top = cut_top(original, floor_y, faces_x);
+		float fraction = (VERTEX.y + wall_height * 0.5) / wall_height;
+		VERTEX.y = -wall_height * 0.5 + fraction * top;
+		if (NORMAL.y > 0.5) {
+			vec3 tx = normalize(MODEL_MATRIX[0].xyz) * 0.04;
+			vec3 tz = normalize(MODEL_MATRIX[2].xyz) * 0.04;
+			float dx = (cut_top(original + tx, floor_y, faces_x) - cut_top(original - tx, floor_y, faces_x)) / 0.08;
+			float dz = (cut_top(original + tz, floor_y, faces_x) - cut_top(original - tz, floor_y, faces_x)) / 0.08;
+			NORMAL = normalize(vec3(-dx, 1.0, -dz));
+		}
+	}
+	local_pos = VERTEX;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wall_distance = vec2(dot(world_pos, normalize(MODEL_MATRIX[0].xyz)), -dot(world_pos, normalize(MODEL_MATRIX[2].xyz)));
 	tangent_x = normalize(MODELVIEW_MATRIX[0].xyz);
@@ -175,30 +232,8 @@ void fragment() {
 		}
 	}
 
-	// The height of the wall projects an interval onto the floor behind it.
-	// Full circular clearing, extended toward camera by the wall projection.
-	vec2 direction = normalize(fade_camera.xz + vec2(0.00001));
-	vec2 offset = world_pos.xz - fade_center.xz;
-	float forward = dot(offset, direction);
-	float full_height = wall_height + wall_bottom;
-	float reach = full_height * length(fade_camera.xz) / max(fade_camera.y, 0.2);
-	float projected_distance = length(offset - direction * clamp(forward, 0.0, reach));
-	float floor_y = world_pos.y - local_pos.y - wall_height * 0.5 - wall_bottom;
-	float same_floor = 1.0 - smoothstep(0.9, 1.5, abs(floor_y - fade_center.y));
-	float reveal = (1.0 - smoothstep(fade_inner, fade_radius, projected_distance)) * same_floor;
-	if (room_clip.z > room_clip.x) {
-		// Only cut the camera-facing perimeter of the occupied space.
-		vec2 lo = world_pos.xz - room_clip.xy;
-		vec2 hi = room_clip.zw - world_pos.xz;
-		vec2 edge = mix(lo, hi, step(vec2(0.0), direction));
-		bool in_room = min(min(lo.x,lo.y), min(hi.x,hi.y)) >= -0.34;
-		bool front = (abs(edge.x)<0.36 && abs(direction.x)>0.01)
-			|| (abs(edge.y)<0.36 && abs(direction.y)>0.01);
-		reveal = (in_room && front) ? 1.0 : 0.0;
-	}
-	float cut_height = mix(full_height + 0.18, 0.27, reveal);
-	float above = smoothstep(cut_height - 0.09, cut_height + 0.14, local_pos.y + wall_height * 0.5 + wall_bottom);
-	ALPHA = glass_alpha * (1.0 - (1.0 - min_opacity) * above * smoothstep(0.0, 0.30, reveal));
+	// Geometry is cut in the vertex stage; only real glass is translucent.
+	ALPHA = glass_alpha;
 	if (ALPHA < 0.012) {
 		discard;
 	}

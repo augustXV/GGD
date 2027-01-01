@@ -130,7 +130,8 @@ func install(site: ExpeditionSector, floor_seed: int) -> void:
 		rng.seed = hash([floor_seed,room.get_center_cell(),"lighting"])
 		_furnish(room)
 		for anchor in room.get_meta("passage_lamps",[]):
-			_add(room,anchor,"tube")
+			var wall:=_add(room,anchor.at,"wall")
+			wall.global_basis=anchor.basis
 	for panel: TechPanel in circuits:
 		panel.network = self
 		panel.room_count = circuits[panel].size()
@@ -204,7 +205,11 @@ func _furnish(room: ModularRoom) -> void:
 			_add(room,old.global_position,"pendant" if factory else ("cage" if room.has_meta("flat_count") else "tube"),old.has_meta("phytolamp"))
 		old.hide()
 	for anchor in room.get_meta("lamp_anchors",[]):
-		_add(room,room.to_global(anchor.at),anchor.kind)
+		var placed:=_add(room,room.to_global(anchor.at),anchor.kind)
+		if anchor.has("yaw"): placed.rotation.y=room.global_rotation.y+anchor.yaw
+	for stand in room.find_children("*","Node3D",true,false):
+		if stand.has_meta("reading_light"):
+			_add(room,stand.to_global(stand.get_meta("reading_light")),"desk")
 	for item in room.find_children("*","HeavyCargo",true,false):
 		if not item.is_in_group("household_items") or item.record.kind not in ["table","desk"]: continue
 		var lamp_pos: Vector3 = item.to_global(Vector3(-0.56 if item.record.kind=="desk" else 0.45,0.8,0))

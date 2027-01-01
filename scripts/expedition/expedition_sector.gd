@@ -13,6 +13,7 @@ const TECH_PANEL := preload("res://scripts/expedition/tech_panel.gd")
 
 const LOOT_SCRIPT_PATH := "res://scripts/interactables/loot_container.gd"
 const EXIT_SCRIPT_PATH := "res://scripts/expedition/expedition_exit.gd"
+const PATROLS := preload("res://scripts/expedition/patrol_distribution.gd")
 const ENEMY_SCENE_PATH := "res://scenes/enemy_possessed.tscn"
 const PHYSICAL_ENEMY_SCENE_PATH := "res://scenes/enemy_physics.tscn"
 const RESIDENT_SCENE_PATH := "res://scenes/resident.tscn"
@@ -44,6 +45,8 @@ var entry_cluster: Node3D = null
 var passages: Array[Rect2] = []
 var passage_titles: Array[String] = []
 var room_bounds := {}
+var wing_bounds := {}
+var wing_titles := {}
 var sight_rooms := {}
 
 func _sight_bounds(at: Vector3) -> Rect2:
@@ -59,6 +62,10 @@ func _sight_bounds(at: Vector3) -> Rect2:
 				if rect.has_point(p): return rect
 		return Rect2()
 	var area: Rect2 = room_bounds[module]
+	if not area.has_point(p):
+		for wing: Rect2 in wing_bounds:
+			if wing.has_point(p): return wing
+		return Rect2()
 	# In a corridor, stop at the nearest side room in each direction.
 	var low := area.position
 	var high := area.end
@@ -70,6 +77,15 @@ func _sight_bounds(at: Vector3) -> Rect2:
 		if p.y>=rect.position.y and p.y<rect.end.y:
 			if rect.end.x<=p.x: low.x = maxf(low.x,rect.end.x)
 			if rect.position.x>p.x: high.x = minf(high.x,rect.position.x)
+	# At a four-way crossing the full span would lower distant outer walls.
+	if module.has_meta("flat_count"):
+		var mid := area.get_center()
+		if absf(p.x-mid.x)<=2.8:
+			low.x = mid.x-2.8
+			high.x = mid.x+2.8
+		if absf(p.y-mid.y)<=2.8:
+			low.y = mid.y-2.8
+			high.y = mid.y+2.8
 	return Rect2(low,high-low)
 
 
@@ -77,6 +93,8 @@ func _room_at(at: Vector3) -> ModularRoom:
 	var point := Vector2(at.x,at.z)
 	for room in room_bounds:
 		if room_bounds[room].has_point(point): return room
+	for wing:Rect2 in wing_bounds:
+		if wing.has_point(point): return wing_bounds[wing]
 	return null
 
 var _entry_room: ModularRoom = null
@@ -100,7 +118,7 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 		_floor_rng.randomize()
 	else:
 		_floor_rng.seed = floor_seed
-	floor_display_name = "Секретный сектор (вентиляция)" if kind == "secret" else "Сектор вылазки (%s)" % kind
+	floor_display_name = "Этаж " + str(floor_memory.get("floor_number",floor_seed))
 
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion3D"
@@ -127,7 +145,13 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 	nav_region.add_child(generator)
 
 	var t_generation := Time.get_ticks_usec()
+	# Pin the physical size on first visit, independently of the tariff.
+	if floor_memory.has("layout_cells"):
+		generator.base_target_cells = int(floor_memory.layout_cells)
+		generator.size_variance = 0.0
 	generation_stats = generator.generate_floor(biome_id, floor_seed)
+	if generation_stats.has("target_cells"):
+		floor_memory["layout_cells"] = generation_stats.target_cells
 	fill_stage_usec["generation"] = Time.get_ticks_usec()-t_generation
 	var fill_start := Time.get_ticks_usec()
 	generation_stats["biome"] = biome_id
@@ -169,9 +193,6 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 				var end: Vector3 = bay.to_global(Vector3(18.2,0,7.8))
 				zones.append(Rect2(Vector2(start.x,start.z),Vector2(end.x-start.x,end.z-start.z)).abs())
 		sight_rooms[module] = zones
-	var t_fade := Time.get_ticks_usec()
-	_enable_wall_fade()
-	fill_stage_usec["fade"] = Time.get_ticks_usec()-t_fade
 	var t_coplanar := Time.get_ticks_usec()
 	generation_stats["coplanar_faces_removed"] = preload("res://scripts/building/coplanar_face_cleanup.gd").expedition(_get_all_modular_rooms())
 	fill_stage_usec["coplanar"] = Time.get_ticks_usec()-t_coplanar
@@ -192,6 +213,10 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 		_ensure_initial_enemy()
 	if sector_kind == "deep":
 		generation_stats["marked_extra_enemies"] = spawn_threat_wave(mini(2, maxi(0, expedition_config.max_enemies - _count_own_enemies())))
+	preload("res://scripts/expedition/block_wings.gd").build(self,_get_non_entry_rooms(),floor_seed)
+	var t_fade := Time.get_ticks_usec()
+	_enable_wall_fade()
+	fill_stage_usec["fade"] = Time.get_ticks_usec()-t_fade
 	_place_patrols(floor_seed)
 	lighting = preload("res://scripts/expedition/raid_lighting.gd").new()
 	add_child(lighting)
@@ -218,14 +243,16 @@ func build(kind: String, cfg: ExpeditionConfig, target_biome: String = "DEFAULT"
 		decor_batch_stats = preload("res://scripts/expedition/static_decor_batch.gd").apply(_get_all_modular_rooms())
 	fill_usec = Time.get_ticks_usec() - fill_start
 
+func _patrol_room_allowed(room: ModularRoom) -> bool:
+	return (room!=null and room!=_entry_room and room!=_landmark
+		and not room.has_meta("community_id") and not room.has_meta("assigned_faction_anchor")
+		and room.get_meta("incident","")!="Привал смены" and room.get_meta("route_role","")!="arrival")
+
 func _place_patrols(floor_seed: int) -> void:
 	var sites: Array[ModularRoom] = []
 	for room in _get_non_entry_rooms():
-		if room.has_meta("community_id") or room.has_meta("assigned_faction_anchor") or room == _landmark:
-			continue
-		if room.get_meta("incident","") == "Привал смены" or room.get_meta("route_role","") == "arrival":
-			continue
-		sites.append(room)
+		if _patrol_room_allowed(room):
+			sites.append(room)
 	var order := RandomNumberGenerator.new()
 	order.seed = hash([floor_seed,"patrol"])
 	for i in range(sites.size()-1,0,-1):
@@ -235,7 +262,15 @@ func _place_patrols(floor_seed: int) -> void:
 		sites[j] = swap
 	var limit := 14 if sector_kind == "deep" else (9 if FLOOR_PROFILE.is_quiet(biome_id) else 12)
 	limit = int(FLOOR_PROFILE.DATA.patrol_limits.get(biome_id,limit))
-	var count := mini(sites.size(),mini(limit,expedition_config.max_enemies) - _count_own_enemies())
+	limit=ceili(limit*1.65)
+	var reserved:=0
+	var post=GameManager.service_post
+	if GameManager.liquidator and is_instance_valid(post) and post.orders.grade==0:
+		var job:Dictionary=post.orders.active
+		if not job.is_empty() and job.number==str(floor_memory.get("floor_number","")):
+			reserved=(2 if job.kind=="clear" else 0)+int(job.get("route_plan",{}).get("count",0))
+			limit+=reserved
+	var count := maxi(0,mini(limit,expedition_config.max_enemies) - _count_own_enemies() - reserved)
 	var special_types: Array = FLOOR_PROFILE.DATA.patrol_special.get(biome_id, [])
 	if FLOOR_PROFILE.DATA.patrol_special_chance.has(biome_id) and order.randf() >= float(FLOOR_PROFILE.DATA.patrol_special_chance[biome_id]):
 		special_types = []
@@ -256,32 +291,44 @@ func _place_patrols(floor_seed: int) -> void:
 			installed += 1
 	generation_stats["lore_monsters"] = installed
 	var used := preload("res://scripts/expedition/floor_fauna.gd").populate(self,sites,floor_seed,count-installed)
-	count = mini(sites.size(),maxi(0,count-installed-used))
-	var indoors: Array[ModularRoom] = []
-	for candidate in sites:
-		if candidate.has_meta("patrol_sites"):
-			indoors.append(candidate)
-	for candidate in indoors:
-		sites.erase(candidate)
-	sites = indoors+sites
-	var inside := 0
-	for i in range(count):
-		var room := sites[i]
-		var enemy := (load(ENEMY_SCENE_PATH) as PackedScene).instantiate() as PossessedEnemy
-		var axis := Vector3.BACK if i % 2 == 0 else Vector3.RIGHT
-		var spawn := room.to_global(-axis * order.randf_range(3.0,12.0) + Vector3.UP * 0.1)
-		var places: Array = room.get_meta("patrol_sites",[])
-		if not places.is_empty():
-			spawn = room.to_global(places[0].position)
-			var destination := room.to_global(places[-1].position) if places.size()>1 else room.global_position
-			enemy.patrol = [destination,spawn]
-			inside += 1
-		else:
-			enemy.patrol = [room.to_global(-axis*14),room.to_global(axis*14)]
-		_add_field_enemy(enemy)
-		enemy.global_position = spawn
-	generation_stats["indoor_patrols"] = inside
-	generation_stats["patrols"] = maxi(0,count)
+	count=maxi(0,count-installed-used)
+	var groups:=0
+	var inside:=0
+	var placed:=0
+	# Use several rooms of the same block. Never assign the same destination to the whole group.
+	var districts := {}
+	for group in PATROLS.distribute(sites,count):
+		var room: ModularRoom = group.room
+		districts[room.get_meta("district",0)] = true
+		var points:Array=room.get_meta("patrol_sites",[]).duplicate()
+		var furnished:=points.size()>=2
+		if not furnished:
+			# Main aisles are kept clear by the layout. Leave the intersection itself free.
+			for offset:Vector3 in [Vector3(0,0.1,9),Vector3(0,0.1,-9),Vector3(11,0.1,0)]:
+				points.append({"position":offset})
+		var size: int = group["size"]
+		var first:=order.randi_range(0,points.size()-1)
+		var cluster:Array[PossessedEnemy]=[]
+		for j in size:
+			var index: int=(first+j)%points.size()
+			var spawn:=room.to_global(points[index].position)
+			var next:=room.to_global(points[(index+1)%points.size()].position)
+			var home:=room.to_global(points[(index+points.size()-1)%points.size()].position) if furnished else room.to_global(Vector3(0,0.1,0))
+			var enemy:=(load(ENEMY_SCENE_PATH) as PackedScene).instantiate() as PossessedEnemy
+			enemy.patrol.assign([next,spawn] if points.size()==2 else ([next,home,spawn] if j%2==0 else [home,next,spawn]))
+			_add_field_enemy(enemy)
+			enemy.global_position=spawn
+			var mode := PATROLS.posture(points[index],j,order)
+			enemy.start_behavior(mode)
+			cluster.append(enemy)
+			placed+=1
+			if furnished: inside+=1
+		if cluster.size()>1: groups+=1
+		for enemy in cluster: enemy.neighbors=cluster
+	generation_stats["patrol_districts"]=districts.size()
+	generation_stats["patrol_groups"]=groups
+	generation_stats["indoor_patrols"]=inside
+	generation_stats["patrols"]=placed
 
 func _spawn_special_monster(room: ModularRoom, kind: String) -> bool:
 	var enemy: CharacterBody3D
@@ -330,10 +377,16 @@ func _enable_wall_fade() -> void:
 				if wall.is_queued_for_deletion():
 					continue
 				var bottom := maxf(0.0, room.to_local(wall.global_position).y - wall.size.y * 0.5)
-				if not (wall.material is ShaderMaterial and wall.material.shader==SURFACE.WALL_SHADER):
-					wall.material = SURFACE.wall_material_from(wall.material as StandardMaterial3D, wall.size.y, bottom)
+				if wall.material is ShaderMaterial and wall.material.shader==SURFACE.WALL_SHADER:
+					continue
+				var cut: bool = not str(wall.name).to_lower().contains("lintel") and SURFACE.can_cut(wall.size, bottom)
+				var material := SURFACE.wall_material_from(wall.material as StandardMaterial3D, wall.size.y, bottom, false, cut, wall.size.x<wall.size.z)
+				wall.material = material
 				wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				SURFACE.attach_wall_shadow(wall, wall.size)
+				if cut:
+					SURFACE.cutaway_csg(wall, material)
+				else:
+					SURFACE.attach_wall_shadow(wall, wall.size)
 
 func _configure_generator_pools() -> void:
 	if ResourceLoader.exists(expedition_config.entry_room_path):
@@ -393,27 +446,44 @@ func is_position_in_lit_room(world_pos: Vector3) -> bool:
 
 func spawn_threat_wave(count: int, noise_pos: Vector3 = Vector3.INF) -> int:
 	var cap: int = expedition_config.max_enemies + expedition_config.siren_extra_enemies + expedition_config.samosbor_extra_enemies
-	var to_spawn: int = mini(count, maxi(0, cap - _count_own_enemies()))
-	if to_spawn <= 0 or not ResourceLoader.exists(ENEMY_SCENE_PATH):
+	var to_spawn := mini(count,maxi(0,cap-_count_own_enemies()))
+	if to_spawn<=0 or not ResourceLoader.exists(ENEMY_SCENE_PATH):
 		return 0
-	var enemy_packed: PackedScene = load(ENEMY_SCENE_PATH) as PackedScene
-	var candidates: Array[ModularRoom] = _get_non_entry_rooms()
-	candidates = candidates.filter(func(r: ModularRoom) -> bool: return not r.has_meta("community_id"))
-	if biome_id == "QUIET_DEN":
-		candidates = candidates.filter(func(r: ModularRoom) -> bool: return r != _landmark)
+	var packed: PackedScene = load(ENEMY_SCENE_PATH)
+	var candidates := _get_non_entry_rooms().filter(_patrol_room_allowed)
 	if candidates.is_empty():
 		return 0
-	if noise_pos != Vector3.INF:
-		candidates.sort_custom(func(a: ModularRoom, b: ModularRoom) -> bool: return a.global_position.distance_squared_to(noise_pos) < b.global_position.distance_squared_to(noise_pos))
-		candidates = candidates.filter(func(r: ModularRoom) -> bool: return _get_room_spawn_point(r).distance_to(noise_pos) > 9.0)
-		if candidates.is_empty():
-			return 0
-	var spawned: int = 0
-	for _i: int in range(to_spawn):
-		var room: ModularRoom = candidates[_floor_rng.randi_range(0, mini(candidates.size() - 1, 3) if noise_pos != Vector3.INF else candidates.size() - 1)]
-		var enemy: PossessedEnemy = enemy_packed.instantiate() as PossessedEnemy
+	if noise_pos!=Vector3.INF:
+		candidates.sort_custom(func(a: ModularRoom,b: ModularRoom): return a.global_position.distance_squared_to(noise_pos)<b.global_position.distance_squared_to(noise_pos))
+	var occupied: Array[Vector3] = []
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if is_ancestor_of(enemy):
+			occupied.append(enemy.global_position)
+	var spawned := 0
+	for i in to_spawn:
+		var first := _floor_rng.randi_range(0,mini(candidates.size()-1,3) if noise_pos!=Vector3.INF else candidates.size()-1)
+		var point := Vector3.INF
+		for step in candidates.size():
+			var room: ModularRoom = candidates[(first+step)%candidates.size()]
+			var places: Array = room.get_meta("patrol_sites",[]).duplicate()
+			if places.is_empty():
+				places = [{"position":Vector3(0,0.1,0)},{"position":Vector3(0,0.1,9)},{"position":Vector3(0,0.1,-9)}]
+			for place: Dictionary in places:
+				var at := room.to_global(place.position)
+				if at.distance_to(get_entry_position())<15 or (noise_pos!=Vector3.INF and at.distance_to(noise_pos)<9):
+					continue
+				if occupied.any(func(other: Vector3): return other.distance_to(at)<1.8):
+					continue
+				point = at
+				break
+			if point.is_finite():
+				break
+		if not point.is_finite():
+			break
+		var enemy: PossessedEnemy = packed.instantiate() as PossessedEnemy
 		_add_field_enemy(enemy)
-		enemy.global_position = _get_room_spawn_point(room)
+		enemy.global_position = point
+		occupied.append(point)
 		spawned += 1
 	return spawned
 
@@ -444,6 +514,12 @@ func _process(delta: float) -> void:
 		if title.is_empty(): return
 	if room:
 		title = str(FLOOR_PROFILE.STYLE_TITLES.get(str(room.get_meta("room_style", "")), "Лифт"))
+		title=room.get_meta("block_title",title)
+		var at:=Vector2(player.global_position.x,player.global_position.z)
+		for bounds:Rect2 in wing_titles:
+			if bounds.has_point(at):
+				title=wing_titles[bounds]
+				break
 		title += " · "+str(room.get_meta("route_label",""))
 	if title != current_room_title:
 		current_room_title = title
@@ -685,14 +761,22 @@ func _signpost_exit_routes() -> void:
 				neighbor = neighbor.get_parent()
 			if not neighbor is ModularRoom:
 				continue
+			# Preserve the complete return graph; paint only meaningful turns.
+			var to_lift: bool = routes.get(room) == socket
+			var junction: bool = room.get_meta("route_role","") == "junction"
+			var named: bool = neighbor == _landmark or neighbor.has_meta("community_id")
+			if neighbor != _entry_room and not named and not (to_lift and (junction or room == _landmark)):
+				if not junction or posmod(hash([room.get_center_cell(),socket.name,"wayfinding"]),4)!=0:
+					continue
 			var title := "Лифт" if neighbor == _entry_room else str(FLOOR_PROFILE.STYLE_TITLES.get(str(neighbor.get_meta("room_style", "")), "Проход"))
+			title=neighbor.get_meta("block_title",title)
 			if neighbor == _landmark:
 				title = str(FLOOR_PROFILE.TITLES.get(biome_id, title))
 			var address := str(neighbor.get_meta("route_label", ""))
 			var text := title if address.is_empty() else "%s · %s" % [address, title]
-			if socket.has_meta("passage"):
+			if socket.has_meta("passage") and not to_lift:
 				text += "\n"+str(socket.get_meta("passage"))
-			if routes.get(room) == socket:
+			if to_lift:
 				text += "\nК лифту · %d" % int(distances[room])
 			var half_gap := 1.8
 			match socket.socket_type:

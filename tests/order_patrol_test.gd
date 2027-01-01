@@ -3,6 +3,7 @@ extends Node
 # A fresh district per incident. Only the initial problem is seeded.
 const CASES := ["route","cargo","network","escort","seal","search","draft","clear","isolate","signal","team","boss","survey"]
 var failed:=0
+var isolate_combat:=false
 var post
 var jobs
 var task
@@ -21,8 +22,13 @@ func check(ok:bool,msg:String)->bool:
 
 func _ready()->void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
+	get_tree().node_added.connect(_freeze_unrelated_combat)
 	call_deferred("run")
 
+# Freeze unrelated combat at spawn in these order-lifecycle fixtures.
+func _freeze_unrelated_combat(node:Node)->void:
+	if isolate_combat and (node is PossessedEnemy or node is PhysicalEnemy or node is SquadMateAI):
+		node.process_mode=Node.PROCESS_MODE_DISABLED
 func frames(n:int)->void:
 	for i in n: await get_tree().physics_frame
 
@@ -34,6 +40,7 @@ func run()->void:
 	for k in CASES:
 		if not args.is_empty() and k not in args: continue
 		kind=k
+		isolate_combat=k in ["escort","search","draft","seal"]
 		var before:=failed
 		print("BEGIN ",k)
 		GameManager.current_floor_id="54321"
@@ -113,19 +120,22 @@ func play()->void:
 	post.board._select(choices[0])
 	n=post.target
 	var trust:int=block.trust
+	EconomyManager.add_resource("fuel",30)
 	post.board.open("lift")
 	post.board._launch()
 	get_tree().get_first_node_in_group("expedition_overlay")._launch(n)
 	await frames(15)
 	task=jobs.field
-	if not check(task!=null and task.order.kind==kind,"deployed"): return
+	if not check(task!=null and task.order.kind==kind,"deployed"):
+		print("DEPLOY n=",n," phase=",GameManager.current_phase," fuel=",EconomyManager.get_amount("fuel")," active=",ExpeditionManager.is_expedition_active," destination=",ExpeditionManager.current_destination," dispatch=",post.dispatch_floor," notice=",post.notice)
+		return
 	sector=ExpeditionManager.active_sector
 	leader=ExpeditionManager.squad_manager.get_active_leader()
 	leader.set_physics_process(false)
 	origin=sector.get_entry_position()
 	var nav:=sector.nav_region
 	for i in 500:
-		if not nav.is_baking() and NavigationServer3D.map_get_iteration_id(nav.get_navigation_map())>0 and NavigationServer3D.map_get_closest_point(nav.get_navigation_map(),origin).distance_to(origin)<4: break
+		if sector.generator.build_metrics.has("nav_bake_usec") and not nav.is_baking() and NavigationServer3D.map_get_iteration_id(nav.get_navigation_map())>0 and NavigationServer3D.map_get_closest_point(nav.get_navigation_map(),origin).distance_to(origin)<4: break
 		await frames(1)
 	match kind:
 		"survey":
@@ -241,12 +251,22 @@ func revisit(n:String)->void:
 	ExpeditionManager.evacuate()
 	await frames(8)
 
-func follow(npc:ResidentController,goal:Vector3)->void:
+func follow(npc: Variant,goal:Vector3)->void:
 	leader.global_position=goal
-	var last:=npc.global_position
+	if not is_instance_valid(npc):
+		check(false,"follower disappeared before departure")
+		return
+	var last:Vector3=npc.global_position
 	for i in 14000:
+		if not is_instance_valid(npc):
+			check(false,"follower disappeared during route")
+			return
 		if i%600==599:
-			if last.distance_to(npc.global_position)<0.4: break
+			if last.distance_to(npc.global_position)<0.4:
+				var map:RID=npc.nav_agent.get_navigation_map()
+				var path:=NavigationServer3D.map_get_path(map,npc.global_position,goal,true)
+				print("FOLLOW DEBUG accepted=",npc.get_meta("recruit_accepted",false)," game_over=",GameManager.is_game_over," dialogue=",DialogueManager.is_dialogue_active," process=",npc.is_physics_processing()," nav_finished=",npc.nav_agent.is_navigation_finished()," path=",path.size()," last=",path[-1] if not path.is_empty() else Vector3.INF," position=",npc.global_position," goal=",goal," leader=",leader.global_position)
+				break
 			last=npc.global_position
 		if npc.global_position.distance_to(goal)<3.8: return
 		await frames(1)

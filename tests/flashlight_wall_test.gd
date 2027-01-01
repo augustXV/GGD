@@ -48,7 +48,7 @@ func _run() -> void:
 	var wall := SURFACE.wall_visual(Vector3(8,2.7,0.30), "wall_shared_concrete_panel")
 	wall.position = Vector3(0,1.35,0)
 	fixture.add_child(wall)
-	SURFACE.update_wall_fade(Vector3(0,0.4,3.5), Vector3(0.577,0.577,0.577))
+	SURFACE.update_wall_fade(Vector3(0,0.4,-0.7), Vector3(0.577,0.577,0.577))
 	check(wall.call("opacity_at", Vector3(0,2.0,0.05)) < 0.05, "Wall visually hidden at near distance")
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0,1.4,3.5)

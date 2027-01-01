@@ -47,6 +47,16 @@ func _run() -> void:
 	enemy._on_noise_made(actor.global_position,10.0)
 	for i: int in range(25): enemy._physics_process(1.0/60)
 	check(actor.current_hp<hp,"Warning resolves once despite repeated noise")
+	# A despawned actor must not be passed to a typed target check.
+	var retired := Node3D.new()
+	lab.arena.add_child(retired)
+	enemy._target_entity = retired
+	retired.free()
+	enemy._look_left = 1.0
+	enemy._alert_timer = 0.0
+	enemy._memory_left = 0.0
+	enemy._process_chase(1.0/60)
+	check(not is_instance_valid(enemy._target_entity),"Freed chase target is discarded")
 	await setup({"squad":2,"enemies":1,"ammo":24})
 	var mgr: SquadManager = lab.squad
 	actor = mgr.members[1]
@@ -74,7 +84,12 @@ func _run() -> void:
 	actor._physics_process(actor._attack_cooldown+0.001)
 	shots = gun.shots
 	ai.set_command(SquadMateAI.Command.HOLD,actor.position)
-	ai._process_tactical_aim_and_combat(enemy,null)
+	# Frozen AI needs the same recognition and turning ticks as the live controller.
+	for tick in 120:
+		ai.awareness.track(actor,enemy,1.0/Engine.physics_ticks_per_second)
+		ai._process_tactical_aim_and_combat(enemy,null)
+		if gun.shots>shots: break
+		await frames(1)
 	check(gun.shots==shots+1 and ai.current_command==SquadMateAI.Command.HOLD,"Hold still permits existing defensive action")
 	await setup({"squad":1,"enemies":1,"scenario":1,"ammo":10})
 	actor = lab.squad.members[0]

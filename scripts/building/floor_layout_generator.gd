@@ -5,7 +5,6 @@ const CONFIG_PATH := "res://data/default_floor_layout_config.tres"
 const RESIDENT_SCENE_PATH := "res://scenes/resident.tscn"
 const SYSTEM_PANEL_SCENE_PATH := "res://scenes/interactables/system_panel.tscn"
 const TRASH_CHUTE_SCENE_PATH := "res://scenes/apartments/trash_chute.tscn"
-const VENT_SCENE_PATH := "res://scenes/interactables/secret_vent_entry.tscn"
 const RUBBLE_SCENE_PATH := "res://scenes/apartments/rubble_pile.tscn"
 
 var _rng := RandomNumberGenerator.new()
@@ -69,7 +68,6 @@ func _generate() -> void:
 			slot.decorate_resident(resident)
 		idx += 1
 
-	var vent_left: int = config.vent_in_rubble
 	var rubble_end: int = mini(idx + config.rubble_rooms, slots.size())
 	while idx < rubble_end:
 		var slot: ApartmentSlot = slots[idx]
@@ -78,13 +76,6 @@ func _generate() -> void:
 		rubble.cost_parts = _rng.randi_range(config.rubble_cost_min, config.rubble_cost_max)
 		rubble.target_slot = slot
 		slot.add_child(rubble)
-		if vent_left > 0:
-			vent_left -= 1
-			var vent: SecretVentEntry = load(VENT_SCENE_PATH).instantiate() as SecretVentEntry
-			vent.visible = false
-			slot.add_child(vent)
-			vent.position = Vector3(2.0, 0.0, 2.0)
-			rubble.hidden_vent = vent
 		idx += 1
 
 var _anomaly_done: bool = false
@@ -139,12 +130,6 @@ func _generate_rogue_contents(slots: Array[ApartmentSlot], floor_node: BuildingF
 		rubble.target_slot = slot
 		slot.add_child(rubble)
 		rubble.cleared.connect(floor_node.reveal_masonry.bind(signi(roundi(slot.global_position.x - floor_node.global_position.x))), CONNECT_ONE_SHOT)
-		if i == occupied_count:
-			var vent := (load(VENT_SCENE_PATH) as PackedScene).instantiate() as SecretVentEntry
-			vent.visible = false
-			slot.add_child(vent)
-			vent.position = Vector3(0.9, 0, 1.4)
-			rubble.hidden_vent = vent
 	var systems: Array[String] = ["power", "ventilation", "pipes"]
 	floor_node.damage_system(systems[_rng.randi_range(0, 2)], float(_rng.randi_range(12, 30)))
 	GameManager.day_started.connect(_on_rogue_day)

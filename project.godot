@@ -37,6 +37,8 @@ window/stretch/aspect="expand"
 
 [gui]
 
+theme/custom="res://scenes/ui/dispatch_theme.tres"
+
 common/auto_focus_strategy=1
 
 [input]

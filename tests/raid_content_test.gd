@@ -43,6 +43,11 @@ func _run() -> void:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy is PossessedEnemy and not enemy.patrol.is_empty():
 			patrols[enemy] = enemy.global_position
+	var grouped:=0
+	for enemy in patrols:
+		if enemy.neighbors.size()>=2 and enemy.patrol.size()>=2 and enemy.patrol[0].distance_to(enemy.patrol[-1])>1.0:
+			grouped+=1
+	check(grouped>=2,"Patrols sharing a block with distinct waypoints %d"%grouped)
 	check(patrols.size() >= 4,"Patrols %d" % patrols.size())
 	var stalls := get_tree().get_nodes_in_group("hall_stalls")
 	var items := get_tree().get_nodes_in_group("field_supplies")

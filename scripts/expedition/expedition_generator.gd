@@ -90,4 +90,4 @@ func _bake_navigation_async() -> void:
 	if is_instance_valid(nav_region) and not nav_region.is_baking():
 		var bake_start := Time.get_ticks_usec()
 		nav_region.bake_finished.connect(func(): build_metrics["nav_bake_usec"] = Time.get_ticks_usec()-bake_start,CONNECT_ONE_SHOT)
-		nav_region.bake_navigation_mesh(true)
+		preload("res://scripts/expedition/navigation_baker.gd").bake(nav_region)

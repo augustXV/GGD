@@ -22,6 +22,41 @@ var _state: State = State.SEEK_DOOR
 var _target_door: BlastDoor = null
 var _target_entity: Node3D = null
 var patrol: Array[Vector3] = []
+var neighbors:Array[PossessedEnemy]=[]
+var _call_left:=0.0
+var resting:=false
+var _wake_check:=0.0
+var _ambush_distance:=3.2
+var _grip_cooldown:=0.0
+var _held:PlayerController
+
+func start_behavior(mode: String) -> void:
+	resting=mode in ["rest","feed","hide"]
+	if resting:
+		_ambush_distance=5.0 if mode=="feed" else 3.0
+		visual_mesh.rotation.x=1.35 if mode=="rest" else 0.48
+	elif mode=="agitated":
+		_breath_timer=0.2
+		_state=State.CHASE_TARGET
+		_memory_left=3
+		_last_seen=patrol.front() if not patrol.is_empty() else global_position
+
+func wake() -> void:
+	if not resting: return
+	resting=false
+	visual_mesh.rotation.x=0
+	_state=State.CHASE_TARGET
+	_look_left=0
+	AudioManager.play_at("enemy_presence",global_position,-6.0,16.0)
+
+func release_grip() -> void:
+	if is_instance_valid(_held) and _held.get_meta("weapon_pinned",0)==get_instance_id():
+		_held.remove_meta("weapon_pinned")
+	_held=null
+
+func _exit_tree() -> void:
+	release_grip()
+
 var _patrol_index := 0
 var _attack_timer: float = 0.0
 var _breath_timer: float = 5.0
@@ -72,6 +107,19 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	_call_left-=delta
+	_grip_cooldown-=delta
+	if is_instance_valid(_held) and (_grip_cooldown<4.0 or _held.current_hp<=0 or _horizontal_distance_to(_held.global_position)>1.9):
+		release_grip()
+	if resting:
+		_wake_check-=delta
+		if _wake_check<=0:
+			_wake_check=0.18
+			var close:=_find_chase_target()
+			if close and _horizontal_distance_to(close.global_position)<_ambush_distance: wake()
+		if resting:
+			move_and_slide()
+			return
 	_attack_timer -= delta
 	_breath_timer -= delta
 	if _breath_timer<=0.0:
@@ -111,6 +159,8 @@ func take_damage(amount: int) -> void:
 	if _is_dead:
 		return
 	if amount<=0: return
+	wake()
+	release_grip()
 	var final_damage: int = amount
 	if has_slime_cuirass:
 		final_damage = ceili(float(amount) * 0.55)
@@ -209,7 +259,7 @@ func _can_track(target: Node3D) -> bool:
 func _process_chase(delta: float) -> void:
 	# Hearing gives a point, not knowledge of the live actor through geometry.
 	# A directly visible target always supersedes the older noise location.
-	if not _can_track(_target_entity):
+	if not is_instance_valid(_target_entity) or not _can_track(_target_entity):
 		_target_entity = null
 		_cancel_windup()
 	if _look_left <= 0.0:
@@ -219,6 +269,12 @@ func _process_chase(delta: float) -> void:
 		if _windup_left<=0.0 or not is_instance_valid(_windup_target):
 			_target_entity = candidate
 	if is_instance_valid(_target_entity):
+		if _call_left<=0 and neighbors.size()>1:
+			_call_left=6.0
+			AudioManager.play_at("enemy_presence",global_position,-5.0,24.0)
+			for other in neighbors:
+				if is_instance_valid(other) and other!=self and not is_instance_valid(other._target_entity):
+					other._on_noise_made(global_position,19.0)
 		_alert_timer = 0.0
 		_last_seen = _target_entity.global_position
 		_memory_left = 4.0
@@ -306,6 +362,11 @@ func _attack_step(target: Node3D, delta: float) -> void:
 func _attack_target(target: Node3D) -> void:
 	if target is PlayerController:
 		(target as PlayerController).take_damage(config.target_damage)
+		if _grip_cooldown<=0 and target.current_hp>0 and Armory.ready_rounds(target)>0 and not target.has_meta("weapon_pinned") and ExpeditionManager.is_expedition_active:
+			_held=target
+			_grip_cooldown=5.0
+			target.set_meta("weapon_pinned",get_instance_id())
+			EconomyManager.status_message.emit("Одержимый держит оружие! Отойдите или сбейте захват попаданием")
 		AudioManager.play_at("enemy_attack",global_position,-5.0,20.0)
 	elif target is ResidentController:
 		var resident: ResidentController = target as ResidentController
@@ -395,9 +456,25 @@ func _on_noise_made(world_pos: Vector3, radius: float) -> void:
 		return
 	if absf(world_pos.y - global_position.y) > 2.0:
 		return
-	if _horizontal_distance_to(world_pos) <= radius:
+	var distance:=_horizontal_distance_to(world_pos)
+	if distance>radius*1.6: return
+	if get_parent() is ExpeditionSector:
+		var ray:=PhysicsRayQueryParameters3D.create(global_position+Vector3.UP,world_pos+Vector3.UP,1,[get_rid()])
+		var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty(): radius*=1.6
+		elif hit.collider is BlastDoor or hit.collider.name=="HermeticGate": return
+		else: radius*=0.38
+		var site:=get_parent() as ExpeditionSector
+		var source:=site._room_at(world_pos)
+		var listener:=site._room_at(global_position)
+		if source and source.is_lit and source.get_meta("room_style","") in ["service","workshop"]:
+			radius*=0.7
+		if source and listener and listener!=source and source.get_meta("room_style","")=="service" and listener.get_meta("room_style","")=="service" and GameManager.district.home_system_available("ventilation"):
+			radius=maxf(radius,24.0)
+	if distance <= radius:
+		wake()
 		_alert_pos = world_pos
-		_alert_timer = config.noise_alert_duration
+		_alert_timer = maxf(config.noise_alert_duration,distance/config.move_speed+1.0)
 		# A current visible-contact warning is not interrupted by sound.
 		if _state!=State.ATTACK_DOOR or _windup_left<=0.0:
 			_state = State.CHASE_TARGET

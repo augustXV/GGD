@@ -9,32 +9,42 @@ extends CanvasLayer
 
 var _roster: Array[ResidentData] = []
 var initial_leader := 0
+var back:=Callable()
 var _include_warden: bool = true
 var _auto_fill_roster: bool = true
 
 func _ready() -> void:
 	add_to_group("expedition_overlay")
 	panel.visible = false
-	close_btn.pressed.connect(close)
+	close_btn.pressed.connect(_back)
+	close_btn.text="Закрыть  [Esc]"
 
-func open_elevator(squad_roster: Array[ResidentData] = [], include_warden: bool = true, auto_fill_roster: bool = true) -> void:
+func _back() -> void:
+	var previous:=back
+	close()
+	if previous.is_valid(): previous.call()
+
+func _input(event:InputEvent) -> void:
+	if panel.visible and event.is_action_pressed("ui_cancel"):
+		_back()
+		get_viewport().set_input_as_handled()
+
+func open_elevator(squad_roster: Array[ResidentData] = [], include_warden: bool = true, auto_fill_roster: bool = true, previous:=Callable()) -> void:
+	back=previous
+	close_btn.text="Назад  [Esc]" if back.is_valid() else "Закрыть  [Esc]"
 	initial_leader = 0
 	_roster = squad_roster.duplicate()
 	_include_warden = include_warden
 	_auto_fill_roster = auto_fill_roster
-	hint_lbl.text = "Выбери номер этажа. Пометки — сведения о необычных сигналах. Груз доставляется при эвакуации."
-	_fill(ExpeditionManager.get_floor_destinations(), "Панель лифта — доступные этажи")
+	hint_lbl.text = "Выберите этаж и состав отряда."
+	_fill(ExpeditionManager.get_floor_destinations(), "Лифт")
 
 func open_secret() -> void:
-	initial_leader = 0
-	_roster.clear()
-	_include_warden = true
-	_auto_fill_roster = true
-	var profiles: Array[Dictionary] = [ExpeditionManager.get_secret_profile()]
-	hint_lbl.text = "Тайный проход. Топливо не требуется. Груз доставляется при возвращении."
-	_fill(profiles, "Сервисный лаз")
+	# Legacy vent scenes no longer expose a separate travel mode.
+	EconomyManager.status_message.emit("Проход закрыт.")
 
 func close() -> void:
+	back=Callable()
 	panel.visible = false
 
 func _fill(destinations: Array[Dictionary], title: String) -> void:
@@ -59,11 +69,18 @@ func _fill(destinations: Array[Dictionary], title: String) -> void:
 			btn.text = "Марочные · "+btn.text
 			btn.add_theme_color_override("font_color",Color("ffd470"))
 		btn.disabled = (not cost.is_empty() and not EconomyManager.has_resources(cost)) or ExpeditionManager.is_expedition_active or GameManager.current_phase != GameManager.Phase.DAY
-		btn.custom_minimum_size.y = 56
+		btn.custom_minimum_size.y = 48
+		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		if btn.disabled:
+			btn.text+="   ·   "+("Нет топлива" if not EconomyManager.has_resources(cost) else "Лифт закрыт")
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var destination_id: String = str(destination.id)
 		btn.pressed.connect(_launch.bind(destination_id))
 		profiles_box.add_child(btn)
+		if GameManager.liquidator and destination.id==GameManager.service_post.target:
+			profiles_box.move_child(btn,0)
+			btn.theme_type_variation="ActiveChoice"
+			if not btn.disabled: first_available=btn
 		if first_available == null and not btn.disabled:
 			first_available = btn
 	panel.visible = true
@@ -73,11 +90,7 @@ func _fill(destinations: Array[Dictionary], title: String) -> void:
 		close_btn.grab_focus()
 
 func _launch(destination_id: String) -> void:
-	var started: bool = false
-	if destination_id == "secret":
-		started = ExpeditionManager.start_expedition("secret")
-	else:
-		started = ExpeditionManager.start_destination(destination_id, _roster, _include_warden, _auto_fill_roster)
+	var started := ExpeditionManager.start_destination(destination_id, _roster, _include_warden, _auto_fill_roster)
 	if started:
 		ExpeditionManager.squad_manager.select_leader(initial_leader)
 		close()

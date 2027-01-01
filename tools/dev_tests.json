@@ -9,6 +9,22 @@
     "graphics"
   ],
   "tests": [
+    {"id": "greenhouse_visual_probe", "file": "res://tests/greenhouse_visual_probe.tscn", "groups": ["generation","graphics"], "quick": false, "headless": false, "args": [], "gpu": ["1280x800"], "timeout": 180},
+    {"id": "raid_walk_test", "file": "res://tests/raid_walk_test.tscn", "groups": ["generation","npc"], "quick": false, "headless": true, "gpu": ["1280x720"], "timeout": 360},
+    {"id": "interior_history_test", "file": "res://tests/interior_history_test.tscn", "groups": ["generation"], "quick": false, "headless": true, "args": [], "timeout": 180},
+    {"id": "patrol_distribution_test", "file": "res://tests/patrol_distribution_test.tscn", "groups": ["generation","npc"], "quick": false, "headless": true, "args": [], "timeout": 480},
+    {"id": "worksite_preview", "file": "res://tests/worksite_preview.tscn", "groups": ["generation","graphics"], "quick": false, "headless": false, "args": [], "gpu": ["1280x800"], "timeout": 240},
+    {"id": "worksite_variants_test", "file": "res://tests/worksite_variants_test.tscn", "groups": ["generation"], "quick": false, "headless": true, "args": [], "timeout": 600},
+    {"id": "apartment_furniture_cargo_test", "file": "res://tests/apartment_furniture_cargo_test.tscn", "groups": ["generation"], "quick": false, "headless": true, "args": [], "timeout": 300},
+    {"id": "apartment_furniture_test", "file": "res://tests/apartment_furniture_test.tscn", "groups": ["generation"], "quick": false, "headless": true, "args": [], "timeout": 600},
+    {"id": "apartment_catalog_test", "file": "res://tests/apartment_catalog_test.tscn", "groups": ["generation"], "quick": false, "headless": true, "args": [], "timeout": 600},
+    {"id": "apartment_preview", "file": "res://tests/apartment_preview.tscn", "groups": ["generation","graphics"], "quick": false, "headless": false, "args": [], "gpu": ["1280x800"], "timeout": 180},
+    {"id": "menu_flow_test", "file": "res://tests/menu_flow_test.gd", "groups": ["ui"], "quick": false, "headless": true, "args": [], "timeout": 90},
+    {"id": "menu_prototype_test", "file": "res://tests/menu_prototype_test.gd", "groups": ["ui", "graphics"], "quick": false, "headless": true, "args": [], "timeout": 150, "gpu": ["1280x720"], "gpu_args": ["--visual"]},
+    {"id": "menu_resource_lifecycle_test", "file": "res://tests/menu_resource_lifecycle_test.gd", "groups": ["ui", "base"], "quick": false, "headless": true, "args": [], "timeout": 150},
+    {"id": "navigation_baker_test", "file": "res://tests/navigation_baker_test.gd", "groups": ["generation", "npc"], "quick": false, "headless": true, "args": [], "timeout": 60},
+    {"id": "wall_projection_test", "file": "res://tests/wall_projection_test.gd", "groups": ["graphics"], "quick": true, "headless": true, "args": [], "timeout": 60},
+    {"id": "radio_journal_test", "file": "res://tests/radio_journal_test.tscn", "groups": ["ui", "base"], "quick": true, "headless": true, "args": [], "timeout": 180, "gpu": ["1280x720", "1600x900", "1920x1080", "1024x768"], "gpu_args": ["--capture-radio"]},
     {
       "id": "fight_core_perf_test",
       "file": "res://tests/fight_core_perf_test.tscn",
@@ -1141,6 +1157,7 @@
     }
   ],
   "excluded": {
+    "menu_prototype_record": "Capture-only menu walkthrough; no regression assertions.",
     "armory_visual_gallery": "capture-only gallery; no regression assertions",
     "base_visual_probe": "capture-only camera survey, no pass/fail assertions",
     "dev_sandbox_timing": "timing probe, no regression criteria beyond start; dev_sandbox_test covers behavior",

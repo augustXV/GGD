@@ -1,7 +1,7 @@
 extends InteractableBase
 
 const P := preload("res://scripts/expedition/interior_parts.gd")
-const TITLES := {"chandelier":"Люстра","floor":"Торшер","desk":"Настольная лампа","cage":"Защитный плафон","tube":"Светильник ЛБ","pendant":"Цеховой светильник","alarm":"Аварийная лампа"}
+const TITLES := {"wall":"Бра","chandelier":"Люстра","floor":"Торшер","desk":"Настольная лампа","cage":"Защитный плафон","tube":"Светильник ЛБ","pendant":"Цеховой светильник","alarm":"Аварийная лампа"}
 const CONDITION := {"normal":"исправна","dim":"тусклая","blink":"мерцает","burnt":"перегорела","broken":"разбита","empty":"патрон пуст"}
 const METAL := Color("494c43")
 var kind: String
@@ -60,56 +60,40 @@ func setup(owner_room: ModularRoom, at: Vector3, model: String, id: String, netw
 		"desk","floor": reach = 3.6
 		"cage": reach = 4.4
 	display_name = TITLES[kind]
-	collision_layer = PhysicsManager.TRIGGER_LAYER
+	collision_layer = 0
 	collision_mask = 0
 	# Keep nonblocking interaction triggers out of the navigation bake.
 	grid.add_child(self)
 	global_position = at
 	add_to_group("raid_lamps")
+	if kind not in ["wall","floor","desk"]: return
+	if not working(): collision_layer=PhysicsManager.TRIGGER_LAYER
 	if not trigger:
 		trigger = BoxShape3D.new()
 		trigger.size = Vector3(0.42,1.35,0.42)
 	var shape := CollisionShape3D.new()
 	shape.shape = trigger
-	shape.position.y = -0.3 if kind=="desk" else (-0.6 if kind=="floor" else -1.5)
+	shape.position.y = -0.3 if kind=="desk" else (-0.6 if kind=="floor" else -0.55)
 	add_child(shape)
 
 func working() -> bool:
 	return state in ["normal","dim","blink"]
 
 func get_prompt_text() -> String:
-	var power := "" if fed or kind=="alarm" else " · нет тока"
-	var task := "Выкрутить" if working() else "Вставить лампочку"
-	if state=="broken": task = "Починить · 1 дет."
-	return "[SPACE] %s · %s (%s)%s" % [task,display_name,CONDITION[state],power]
+	if working() or collision_layer==0: return ""
+	return "[SPACE] Починить · %s (%s) · 1 дет." % [display_name,CONDITION[state]]
 
 func interact(actor: Node3D) -> void:
-	if not is_instance_valid(actor) or global_position.distance_to(actor.global_position)>4.0:
+	if working() or collision_layer==0 or not is_instance_valid(actor) or global_position.distance_to(actor.global_position)>4.0: return
+	if not ExpeditionManager.spend_field_resources({"parts":1}):
+		EconomyManager.status_message.emit("Для ремонта нужна одна деталь.")
 		return
-	if working():
-		if not BaseEventManager.collect_item("light_bulb"):
-			EconomyManager.status_message.emit("В рюкзаке нет места для лампочки.")
-			return
-		change("empty")
-	elif state=="broken":
-		if not ExpeditionManager.spend_field_resources({"parts":1}):
-			EconomyManager.status_message.emit("Для ремонта патрона нужна одна деталь.")
-			return
-		change("empty")
-	else:
-		var bag := BaseEventManager.carried_items
-		var n := int(bag.get("light_bulb",0))
-		if n<1:
-			EconomyManager.status_message.emit("Нужна лампочка. Выкрутите её из другого светильника.")
-			return
-		if n==1: bag.erase("light_bulb")
-		else: bag.light_bulb = n-1
-		change("normal")
-		ExpeditionManager.cargo_changed.emit()
+	change("normal")
 	AudioManager.play_at("repair",global_position,-13,7)
 
 func change(value: String) -> void:
 	state = value
+	collision_layer=PhysicsManager.TRIGGER_LAYER if not working() and kind in ["wall","floor","desk"] else 0
 	grid.changes[key] = value
 	refresh(grid.clock,grid.surge)
 	_notify_prompt_updated()
@@ -156,6 +140,10 @@ func refresh(now: float, alarm: bool) -> void:
 func build_visual(phyto := false) -> void:
 	visual = Node3D.new()
 	add_child(visual)
+	if not phyto and kind not in ["wall","floor","desk"]:
+		visual.hide()
+		refresh(grid.clock,grid.surge)
+		return
 	var size := Vector3(0.32,0.23,0.32)
 	match kind:
 		"tube":
@@ -177,34 +165,24 @@ func build_visual(phyto := false) -> void:
 					refresh(grid.clock,grid.surge)
 					return
 			size = Vector3(1.4,0.085,0.22)
+		"wall":
+			P.part(visual,Vector3(0,0,-0.1),Vector3(0.31,0.42,0.08),METAL)
+			P.part(visual,Vector3(0,0.18,0),Vector3(0.36,0.055,0.28),METAL)
+			size=Vector3(0.24,0.28,0.19)
 		"desk","floor":
 			var h := 1.48 if kind=="floor" else 0.38
 			P.part(visual,Vector3.DOWN*h,Vector3(0.34,0.05,0.34),METAL)
 			P.part(visual,Vector3.DOWN*h/2,Vector3(0.044,h,0.044),METAL)
 			P.part(visual,Vector3.UP*0.09,Vector3(0.41,0.16,0.41),Color("58634b"))
-		"chandelier":
-			P.part(visual,Vector3.UP*0.23,Vector3(0.05,0.42,0.05),METAL)
-			P.part(visual,Vector3.UP*0.1,Vector3(0.24,0.13,0.24),Color("997e4e"))
-			size = Vector3(0.68,0.21,0.68)
-		"pendant":
-			P.part(visual,Vector3.UP*0.38,Vector3(0.045,0.7,0.045),METAL)
-			P.part(visual,Vector3.UP*0.18,Vector3(0.44,0.25,0.44),METAL)
-			P.part(visual,Vector3.UP*0.09,Vector3(0.91,0.08,0.91),METAL)
-			size = Vector3(0.52,0.21,0.52)
-		_:
-			P.part(visual,Vector3.UP*0.15,Vector3(0.4,0.08,0.4),METAL)
-			for x in [-0.12,0,0.12]:
-				P.part(visual,Vector3(x,0,0),Vector3(0.026,0.3,0.36),METAL)
 	glass = P.part(visual,Vector3.ZERO,size,Color("676556"))
-	if kind in ["chandelier","floor","desk","pendant"]:
+	if kind in ["floor","desk"]:
 		var shade := CylinderMesh.new()
 		shade.radial_segments = 12
 		shade.rings = 1
 		shade.height = size.y
-		shade.top_radius = size.x*(0.5 if kind=="chandelier" else 0.38)
-		shade.bottom_radius = size.x*(0.31 if kind=="chandelier" else 0.58)
+		shade.top_radius = size.x*0.38
+		shade.bottom_radius = size.x*0.58
 		glass.mesh = shade
 	on_material = grid.material_for(tint)
 	dim_material = grid.material_for(tint.darkened(0.4))
 	refresh(grid.clock,grid.surge)
-
